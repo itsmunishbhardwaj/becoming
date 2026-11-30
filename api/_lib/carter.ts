@@ -2,7 +2,7 @@ import { GoogleGenerativeAI, FunctionCallingMode, SchemaType } from '@google/gen
 import type { Content, Part, FunctionDeclaration } from '@google/generative-ai';
 import { serviceSupabase } from './supabase';
 
-const MODEL = 'gemini-flash-lite-latest';
+const MODEL = 'gemini-2.5-flash';
 const HISTORY_LIMIT = 20;
 
 function todayISO(): string {
@@ -213,6 +213,19 @@ async function executeTool(name: string, input: Record<string, unknown>, userId:
 
 // ── Main agent loop ─────────────────────────────────────────────────────────
 
+async function sendWithRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const is503 = err instanceof Error && err.message.includes('503');
+      if (!is503 || i === attempts - 1) throw err;
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
+    }
+  }
+  throw new Error('unreachable');
+}
+
 export interface CarterMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -241,7 +254,7 @@ export async function runCarter(
 
   const chat = model.startChat({ history: chatHistory });
 
-  let result = await chat.sendMessage(userMessage);
+  let result = await sendWithRetry(() => chat.sendMessage(userMessage));
 
   // Agentic loop: keep calling tools until no more function calls
   while (true) {
@@ -262,7 +275,7 @@ export async function runCarter(
       })
     );
 
-    result = await chat.sendMessage(parts);
+    result = await sendWithRetry(() => chat.sendMessage(parts));
   }
 
   return result.response.text();
