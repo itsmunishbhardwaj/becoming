@@ -1,9 +1,9 @@
-import { GoogleGenerativeAI, FunctionCallingMode, SchemaType } from '@google/generative-ai';
-import type { Content, Part, FunctionDeclaration } from '@google/generative-ai';
+import OpenAI from 'openai';
+import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources';
 import { serviceSupabase } from './supabase';
 
-const MODEL = 'gemini-2.5-flash';
-const HISTORY_LIMIT = 20;
+const DEFAULT_MODEL = 'qwen/qwen3.8-27b';
+const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
@@ -38,164 +38,106 @@ Always call a tool before replying about data — never make up goal names, coun
 
 // ── Tool definitions ────────────────────────────────────────────────────────
 
-const FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
-  // ── Goals ──────────────────────────────────────────────────────────────
+const TOOLS: ChatCompletionTool[] = [
+  // Goals
+  { type: 'function', function: { name: 'list_goals', description: "List the user's active and drift goals.", parameters: { type: 'object', properties: {} } } },
   {
-    name: 'list_goals',
-    description: "List the user's active and drift goals.",
-    parameters: { type: SchemaType.OBJECT, properties: {} },
-  },
-  {
-    name: 'create_goal',
-    description: 'Create a new goal for the user.',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        name: { type: SchemaType.STRING, description: 'Short goal name.' },
-        ambition: { type: SchemaType.STRING, description: "Why this matters, in the user's own words." },
-        cat: {
-          type: SchemaType.STRING,
-          enum: ['health', 'work', 'finance', 'relationships', 'growth', 'creative', 'other'],
-          description: 'Life category.',
-        },
-        end_date: { type: SchemaType.STRING, description: 'ISO date YYYY-MM-DD when this goal ends.' },
-      },
-      required: ['name', 'cat'],
+    type: 'function', function: {
+      name: 'create_goal', description: 'Create a new goal for the user.',
+      parameters: { type: 'object', required: ['name', 'cat'], properties: {
+        name: { type: 'string', description: 'Short goal name.' },
+        ambition: { type: 'string', description: "Why this matters, in the user's own words." },
+        cat: { type: 'string', enum: ['health', 'work', 'finance', 'relationships', 'growth', 'creative', 'other'] },
+        end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+      }},
     },
   },
   {
-    name: 'update_goal_state',
-    description: 'Change the state of a goal (e.g. mark it completed, retire it, pause it).',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        goal_id: { type: SchemaType.STRING, description: 'The goal id to update.' },
-        state: {
-          type: SchemaType.STRING,
-          enum: ['active', 'drift', 'dormant', 'completed', 'retired'],
-          description: 'New state. dormant = intentional pause. retired = abandoned. completed = done.',
-        },
-      },
-      required: ['goal_id', 'state'],
+    type: 'function', function: {
+      name: 'update_goal_state', description: 'Change the state of a goal.',
+      parameters: { type: 'object', required: ['goal_id', 'state'], properties: {
+        goal_id: { type: 'string' },
+        state: { type: 'string', enum: ['active', 'drift', 'dormant', 'completed', 'retired'] },
+      }},
     },
   },
   {
-    name: 'get_goal_history',
-    description: 'Get recent activity log for a specific goal to show progress.',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        goal_id: { type: SchemaType.STRING, description: 'The goal id.' },
-        days: { type: SchemaType.NUMBER, description: 'How many past days to look back. Default 30.' },
-      },
-      required: ['goal_id'],
+    type: 'function', function: {
+      name: 'get_goal_history', description: 'Get recent activity log for a specific goal.',
+      parameters: { type: 'object', required: ['goal_id'], properties: {
+        goal_id: { type: 'string' },
+        days: { type: 'number', description: 'How many past days to look back. Default 30.' },
+      }},
     },
   },
-  // ── Logging ─────────────────────────────────────────────────────────────
+  // Logging
+  { type: 'function', function: { name: 'get_today_log', description: 'Get everything already logged for the user today.', parameters: { type: 'object', properties: {} } } },
   {
-    name: 'get_today_log',
-    description: 'Get everything already logged for the user today.',
-    parameters: { type: SchemaType.OBJECT, properties: {} },
-  },
-  {
-    name: 'log_goal',
-    description: 'Log that the user worked on a goal. Always call list_goals first to get the correct goal_id.',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        goal_id: { type: SchemaType.STRING, description: 'The goal id to log against.' },
-        payload: { type: SchemaType.STRING, description: 'Short note about what they did, e.g. "30 laps", "45 min", "". Empty string if nothing specific.' },
-        date: { type: SchemaType.STRING, description: 'ISO date YYYY-MM-DD. Defaults to today.' },
-      },
-      required: ['goal_id', 'payload'],
+    type: 'function', function: {
+      name: 'log_goal', description: 'Log that the user worked on a goal. Always call list_goals first to get the correct goal_id.',
+      parameters: { type: 'object', required: ['goal_id', 'payload'], properties: {
+        goal_id: { type: 'string' },
+        payload: { type: 'string', description: 'Short note about what they did. Empty string if nothing specific.' },
+        date: { type: 'string', description: 'ISO date YYYY-MM-DD. Defaults to today.' },
+      }},
     },
   },
   {
-    name: 'save_note',
-    description: 'Save a freeform note for a goal on a specific date.',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        goal_id: { type: SchemaType.STRING },
-        text: { type: SchemaType.STRING, description: 'Note text. Empty string deletes the note.' },
-        date: { type: SchemaType.STRING, description: 'ISO date. Defaults to today.' },
-      },
-      required: ['goal_id', 'text'],
+    type: 'function', function: {
+      name: 'save_note', description: 'Save a freeform note for a goal on a specific date.',
+      parameters: { type: 'object', required: ['goal_id', 'text'], properties: {
+        goal_id: { type: 'string' },
+        text: { type: 'string', description: 'Note text. Empty string deletes the note.' },
+        date: { type: 'string', description: 'ISO date. Defaults to today.' },
+      }},
     },
   },
-  // ── Tasks ───────────────────────────────────────────────────────────────
+  // Tasks
   {
-    name: 'list_tasks',
-    description: "List the user's tasks for a date.",
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        date: { type: SchemaType.STRING, description: 'ISO date. Defaults to today.' },
-      },
+    type: 'function', function: {
+      name: 'list_tasks', description: "List the user's tasks for a date.",
+      parameters: { type: 'object', properties: { date: { type: 'string', description: 'ISO date. Defaults to today.' } } },
     },
   },
   {
-    name: 'add_task',
-    description: "Add a task to the user's to-do list.",
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        title: { type: SchemaType.STRING },
-        date: { type: SchemaType.STRING, description: 'ISO date. Defaults to today.' },
-        goal_id: { type: SchemaType.STRING, description: 'Optional goal to link the task to.' },
-      },
-      required: ['title'],
+    type: 'function', function: {
+      name: 'add_task', description: "Add a task to the user's to-do list.",
+      parameters: { type: 'object', required: ['title'], properties: {
+        title: { type: 'string' },
+        date: { type: 'string', description: 'ISO date. Defaults to today.' },
+        goal_id: { type: 'string', description: 'Optional goal to link the task to.' },
+      }},
     },
   },
   {
-    name: 'complete_task',
-    description: 'Mark a task done or undone. Call list_tasks first to get the task id.',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        task_id: { type: SchemaType.STRING, description: 'The task UUID from list_tasks.' },
-        done: { type: SchemaType.BOOLEAN, description: 'true to mark done, false to unmark.' },
-      },
-      required: ['task_id', 'done'],
+    type: 'function', function: {
+      name: 'complete_task', description: 'Mark a task done or undone. Call list_tasks first to get the task id.',
+      parameters: { type: 'object', required: ['task_id', 'done'], properties: {
+        task_id: { type: 'string', description: 'The task UUID from list_tasks.' },
+        done: { type: 'boolean' },
+      }},
     },
   },
-  // ── Journal ─────────────────────────────────────────────────────────────
+  // Journal
   {
-    name: 'write_journal',
-    description: 'Write a journal entry for a date.',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        text: { type: SchemaType.STRING, description: 'Journal entry text.' },
-        date: { type: SchemaType.STRING, description: 'ISO date. Defaults to today.' },
-        prompt: {
-          type: SchemaType.STRING,
-          enum: ['highlight', 'remember'],
-          description: 'Optional: highlight = best thing today, remember = something to keep.',
-        },
-        goal_ids: {
-          type: SchemaType.STRING,
-          description: 'Comma-separated goal IDs this entry relates to. Optional.',
-        },
-      },
-      required: ['text'],
+    type: 'function', function: {
+      name: 'write_journal', description: 'Write a journal entry for a date.',
+      parameters: { type: 'object', required: ['text'], properties: {
+        text: { type: 'string' },
+        date: { type: 'string', description: 'ISO date. Defaults to today.' },
+        prompt: { type: 'string', enum: ['highlight', 'remember'] },
+        goal_ids: { type: 'string', description: 'Comma-separated goal IDs. Optional.' },
+      }},
     },
   },
-  // ── Navigation ──────────────────────────────────────────────────────────
+  // Navigation
   {
-    name: 'get_insight_link',
-    description: 'Get the web UI link to show the user their insights, calendar, or a specific goal.',
-    parameters: {
-      type: SchemaType.OBJECT,
-      properties: {
-        view: {
-          type: SchemaType.STRING,
-          enum: ['calendar', 'insights', 'goals', 'month', 'journal'],
-          description: 'Which view to link to.',
-        },
-        goal_id: { type: SchemaType.STRING, description: 'If linking to a specific goal page.' },
-      },
-      required: ['view'],
+    type: 'function', function: {
+      name: 'get_insight_link', description: 'Get a deep link to a UI view.',
+      parameters: { type: 'object', required: ['view'], properties: {
+        view: { type: 'string', enum: ['calendar', 'insights', 'goals', 'month', 'journal'] },
+        goal_id: { type: 'string', description: 'If linking to a specific goal page.' },
+      }},
     },
   },
 ];
@@ -206,15 +148,8 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   const sb = serviceSupabase();
   const today = todayISO();
 
-  // ── Goals ──────────────────────────────────────────────────────────────
-
   if (name === 'list_goals') {
-    const { data, error } = await sb
-      .from('goals')
-      .select('id,name,cat,state,goal_time,ambition,end_date')
-      .eq('user_id', userId)
-      .in('state', ['active', 'drift'])
-      .order('created_at');
+    const { data, error } = await sb.from('goals').select('id,name,cat,state,goal_time,ambition,end_date').eq('user_id', userId).in('state', ['active', 'drift']).order('created_at');
     if (error) throw error;
     if (!data?.length) return 'No active goals found.';
     return JSON.stringify(data);
@@ -252,26 +187,14 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const goalId = input['goal_id'] as string;
     const days = (input['days'] as number) ?? 30;
     const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
-    const { data, error } = await sb
-      .from('log_events')
-      .select('date,payload')
-      .eq('user_id', userId)
-      .eq('goal_id', goalId)
-      .gte('date', since)
-      .order('date', { ascending: false });
+    const { data, error } = await sb.from('log_events').select('date,payload').eq('user_id', userId).eq('goal_id', goalId).gte('date', since).order('date', { ascending: false });
     if (error) throw error;
     if (!data?.length) return `No logs for ${goalId} in the last ${days} days.`;
     return JSON.stringify(data);
   }
 
-  // ── Logging ─────────────────────────────────────────────────────────────
-
   if (name === 'get_today_log') {
-    const { data, error } = await sb
-      .from('log_events')
-      .select('goal_id,verb,payload')
-      .eq('user_id', userId)
-      .eq('date', today);
+    const { data, error } = await sb.from('log_events').select('goal_id,verb,payload').eq('user_id', userId).eq('date', today);
     if (error) throw error;
     if (!data?.length) return 'Nothing logged today yet.';
     return JSON.stringify(data);
@@ -295,23 +218,14 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     if (!text) {
       await sb.from('log_notes').delete().eq('user_id', userId).eq('date', date).eq('goal_id', goalId);
     } else {
-      await sb.from('log_notes').upsert({
-        user_id: userId, date, goal_id: goalId, text, updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id,date,goal_id' });
+      await sb.from('log_notes').upsert({ user_id: userId, date, goal_id: goalId, text, updated_at: new Date().toISOString() }, { onConflict: 'user_id,date,goal_id' });
     }
     return `Note saved for ${goalId} on ${date}.`;
   }
 
-  // ── Tasks ───────────────────────────────────────────────────────────────
-
   if (name === 'list_tasks') {
     const date = (input['date'] as string) ?? today;
-    const { data, error } = await sb
-      .from('tasks')
-      .select('id,title,done,due_time,goal_id')
-      .eq('user_id', userId)
-      .eq('date', date)
-      .order('order');
+    const { data, error } = await sb.from('tasks').select('id,title,done,due_time,goal_id').eq('user_id', userId).eq('date', date).order('order');
     if (error) throw error;
     if (!data?.length) return `No tasks for ${date}.`;
     return JSON.stringify(data);
@@ -331,31 +245,20 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (name === 'complete_task') {
     const taskId = input['task_id'] as string;
     const done = input['done'] as boolean;
-    const { error } = await sb.from('tasks')
-      .update({ done, done_at: done ? new Date().toISOString() : null })
-      .eq('user_id', userId)
-      .eq('id', taskId);
+    const { error } = await sb.from('tasks').update({ done, done_at: done ? new Date().toISOString() : null }).eq('user_id', userId).eq('id', taskId);
     if (error) throw error;
     return `Task ${taskId} marked ${done ? 'done' : 'undone'}.`;
   }
-
-  // ── Journal ─────────────────────────────────────────────────────────────
 
   if (name === 'write_journal') {
     const text = input['text'] as string;
     const date = (input['date'] as string) ?? today;
     const prompt = (input['prompt'] as string) ?? null;
-    const goalIds = input['goal_ids']
-      ? (input['goal_ids'] as string).split(',').map((s) => s.trim()).filter(Boolean)
-      : [];
-    const { error } = await sb.from('journal_entries').insert({
-      user_id: userId, date, text, prompt, goal_ids: goalIds,
-    });
+    const goalIds = input['goal_ids'] ? (input['goal_ids'] as string).split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const { error } = await sb.from('journal_entries').insert({ user_id: userId, date, text, prompt, goal_ids: goalIds });
     if (error) throw error;
     return `Journal entry saved for ${date}.`;
   }
-
-  // ── Navigation ──────────────────────────────────────────────────────────
 
   if (name === 'get_insight_link') {
     const view = input['view'] as string;
@@ -384,9 +287,7 @@ async function executeTool(name: string, input: Record<string, unknown>, userId:
     throw err;
   } finally {
     sb.from('carter_tool_calls').insert({
-      user_id: userId,
-      tool_name: name,
-      input,
+      user_id: userId, tool_name: name, input,
       output: output?.slice(0, 2000) ?? null,
       error: error ?? null,
       duration_ms: Date.now() - start,
@@ -395,19 +296,6 @@ async function executeTool(name: string, input: Record<string, unknown>, userId:
 }
 
 // ── Main agent loop ─────────────────────────────────────────────────────────
-
-async function sendWithRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
-  for (let i = 0; i < attempts; i++) {
-    try {
-      return await fn();
-    } catch (err) {
-      const is503 = err instanceof Error && err.message.includes('503');
-      if (!is503 || i === attempts - 1) throw err;
-      await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
-    }
-  }
-  throw new Error('unreachable');
-}
 
 export interface CarterMessage {
   role: 'user' | 'assistant';
@@ -419,50 +307,52 @@ export async function runCarter(
   history: CarterMessage[],
   userMessage: string,
 ): Promise<string> {
-  const apiKey = process.env['GEMINI_API_KEY'];
-  if (!apiKey) throw new Error('Missing GEMINI_API_KEY');
+  const apiKey = process.env['CARTER_LLM_API_KEY'];
+  if (!apiKey) throw new Error('Missing CARTER_LLM_API_KEY');
+  const baseURL = process.env['CARTER_LLM_BASE_URL'] ?? DEFAULT_BASE_URL;
+  const model = process.env['CARTER_LLM_MODEL'] ?? DEFAULT_MODEL;
 
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: MODEL,
-    systemInstruction: `${SYSTEM_PROMPT}\nToday's date: ${todayISO()}`,
-    tools: [{ functionDeclarations: FUNCTION_DECLARATIONS }],
-    toolConfig: { functionCallingConfig: { mode: FunctionCallingMode.AUTO } },
-  });
+  const client = new OpenAI({ apiKey, baseURL });
 
-  let chatHistory: Content[] = history.map((m) => ({
-    role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: m.content }],
-  }));
-  // Gemini requires history to start with 'user' role
-  while (chatHistory.length > 0 && chatHistory[0].role === 'model') {
-    chatHistory = chatHistory.slice(1);
-  }
-
-  const chat = model.startChat({ history: chatHistory });
-
-  let result = await sendWithRetry(() => chat.sendMessage(userMessage));
+  const messages: ChatCompletionMessageParam[] = [
+    { role: 'system', content: `${SYSTEM_PROMPT}\nToday's date: ${todayISO()}` },
+    ...history.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
+    { role: 'user', content: userMessage },
+  ];
 
   while (true) {
-    const fns = result.response.functionCalls();
-    if (!fns || fns.length === 0) break;
+    const response = await client.chat.completions.create({
+      model,
+      messages,
+      tools: TOOLS,
+      tool_choice: 'auto',
+    });
 
-    const parts: Part[] = await Promise.all(
-      fns.map(async (fc) => {
+    const choice = response.choices[0];
+    messages.push(choice.message);
+
+    if (choice.finish_reason !== 'tool_calls' || !choice.message.tool_calls?.length) {
+      return choice.message.content || '✓';
+    }
+
+    // Execute all tool calls in parallel
+    const toolResults = await Promise.all(
+      choice.message.tool_calls.map(async (tc) => {
         let output: string;
         try {
-          output = await executeTool(fc.name, fc.args as Record<string, unknown>, userId);
+          const input = JSON.parse(tc.function.arguments) as Record<string, unknown>;
+          output = await executeTool(tc.function.name, input, userId);
         } catch (err) {
           output = `Error: ${err instanceof Error ? err.message : String(err)}`;
         }
         return {
-          functionResponse: { name: fc.name, response: { output } },
-        } as Part;
+          role: 'tool' as const,
+          tool_call_id: tc.id,
+          content: output,
+        };
       })
     );
 
-    result = await sendWithRetry(() => chat.sendMessage(parts));
+    messages.push(...toolResults);
   }
-
-  return result.response.text() || '✓';
 }
