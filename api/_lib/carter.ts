@@ -303,5 +303,5 @@ export async function runCarter(
     result = await sendWithRetry(() => chat.sendMessage(parts));
   }
 
-  return result.response.text();
+  return result.response.text() || '✓';
 }
