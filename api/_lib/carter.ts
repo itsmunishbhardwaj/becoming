@@ -54,6 +54,18 @@ const TOOLS: ChatCompletionTool[] = [
   },
   {
     type: 'function', function: {
+      name: 'update_goal', description: 'Update editable fields on a goal: name, ambition, end_date, or color.',
+      parameters: { type: 'object', required: ['goal_id'], properties: {
+        goal_id: { type: 'string' },
+        name: { type: 'string', description: 'New goal name.' },
+        ambition: { type: 'string', description: "Why this matters." },
+        end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+        color: { type: 'string', description: 'Hex color string, e.g. #84A8BA.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
       name: 'update_goal_state', description: 'Change the state of a goal.',
       parameters: { type: 'object', required: ['goal_id', 'state'], properties: {
         goal_id: { type: 'string' },
@@ -173,6 +185,19 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     }, { onConflict: 'user_id,id' });
     if (error) throw error;
     return `Goal created: "${goalName}" (id: ${id}).`;
+  }
+
+  if (name === 'update_goal') {
+    const goalId = input['goal_id'] as string;
+    const patch: Record<string, unknown> = {};
+    if (input['name']) patch['name'] = input['name'];
+    if (input['ambition']) patch['ambition'] = input['ambition'];
+    if (input['end_date']) patch['end_date'] = input['end_date'];
+    if (input['color']) patch['color'] = input['color'];
+    if (!Object.keys(patch).length) return 'No fields to update.';
+    const { error } = await sb.from('goals').update(patch).eq('user_id', userId).eq('id', goalId);
+    if (error) throw error;
+    return `Goal ${goalId} updated: ${Object.keys(patch).join(', ')}.`;
   }
 
   if (name === 'update_goal_state') {
@@ -329,6 +354,7 @@ export async function runCarter(
     });
 
     const choice = response.choices[0];
+    console.log('[carter:llm]', JSON.stringify({ finish_reason: choice.finish_reason, content: choice.message.content?.slice(0, 200), tool_calls: choice.message.tool_calls?.map(tc => tc.function.name) }));
     messages.push(choice.message);
 
     if (choice.finish_reason !== 'tool_calls' || !choice.message.tool_calls?.length) {
