@@ -12,22 +12,23 @@
     <circle [attr.cx]="c" [attr.cy]="c" r="11.5" fill="#2B2B2B"/>
   }
 
-  @if (showText || showHalo) {
-    <text [attr.x]="c" y="16" text-anchor="middle"
-          font-family="Inter,system-ui,sans-serif"
-          font-size="9" [attr.font-weight]="showHalo ? '600' : '400'"
-          [attr.fill]="showHalo ? '#FFFFFF' : '#2B2B2B'"
-          [attr.opacity]="showHalo ? '1' : '0.4'"
-          style="font-variant-numeric:tabular-nums">
-      {{ dayIdx + 1 }}
-    </text>
-  }
-
   @for (m of marks; track m.g.id) {
     <g appBlob class="blob-enter"
        [cx]="m.cx" [cy]="m.cy"
        [color]="m.color" [seed]="m.seed"
        [big]="m.big" [opacity]="m.op" [scale]="blobScale">
     </g>
+  }
+
+  @if (showText || showHalo) {
+    <text [attr.x]="c" [attr.y]="showHalo ? 16 : (hasContent ? 8 : 16)" text-anchor="middle"
+          font-family="Inter,system-ui,sans-serif"
+          [attr.font-size]="hasContent && !showHalo ? 7 : 9"
+          [attr.font-weight]="showHalo ? '600' : '400'"
+          [attr.fill]="showHalo ? '#FFFFFF' : '#2B2B2B'"
+          [attr.opacity]="showHalo ? '1' : (hasContent ? 0.6 : 0.4)"
+          style="font-variant-numeric:tabular-nums">
+      {{ dayIdx + 1 }}
+    </text>
   }
 </svg>
