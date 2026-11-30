@@ -1,0 +1,23 @@
+<div class="wa-link">
+  @switch (state()) {
+    @case ('loading') {
+      <div class="wa-link__icon">⏳</div>
+      <h1>Linking your account…</h1>
+    }
+    @case ('success') {
+      <div class="wa-link__icon">✓</div>
+      <h1>You're linked.</h1>
+      <p>Go back to WhatsApp. Carter is ready.</p>
+    }
+    @case ('expired') {
+      <div class="wa-link__icon">✕</div>
+      <h1>Link expired.</h1>
+      <p>Send Carter another message on WhatsApp to get a fresh link.</p>
+    }
+    @case ('error') {
+      <div class="wa-link__icon">✕</div>
+      <h1>Something went wrong.</h1>
+      <p>{{ error() ?? 'Try the link again or message Carter on WhatsApp.' }}</p>
+    }
+  }
+</div>
