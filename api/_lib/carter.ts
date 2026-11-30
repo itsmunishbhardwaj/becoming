@@ -1,7 +1,8 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenerativeAI, FunctionCallingMode, SchemaType } from '@google/generative-ai';
+import type { Content, Part, FunctionDeclaration } from '@google/generative-ai';
 import { serviceSupabase } from './supabase';
 
-const MODEL = 'claude-sonnet-4-6';
+const MODEL = 'gemini-2.0-flash';
 const HISTORY_LIMIT = 20;
 
 function todayISO(): string {
@@ -32,26 +33,26 @@ Always call a tool before replying about data — never make up goal names, coun
 
 // ── Tool definitions ────────────────────────────────────────────────────────
 
-const TOOLS: Anthropic.Tool[] = [
+const FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'list_goals',
-    description: 'List the user\'s active and drift goals.',
-    input_schema: { type: 'object' as const, properties: {}, required: [] },
+    description: "List the user's active and drift goals.",
+    parameters: { type: SchemaType.OBJECT, properties: {} },
   },
   {
     name: 'get_today_log',
     description: 'Get everything already logged for the user today.',
-    input_schema: { type: 'object' as const, properties: {}, required: [] },
+    parameters: { type: SchemaType.OBJECT, properties: {} },
   },
   {
     name: 'log_goal',
     description: 'Log that the user worked on a goal today.',
-    input_schema: {
-      type: 'object' as const,
+    parameters: {
+      type: SchemaType.OBJECT,
       properties: {
-        goal_id: { type: 'string', description: 'The goal id to log against.' },
-        payload: { type: 'string', description: 'Short note about what they did, e.g. "30 laps", "45 min", "". Empty string if nothing specific.' },
-        date: { type: 'string', description: 'ISO date YYYY-MM-DD. Defaults to today.' },
+        goal_id: { type: SchemaType.STRING, description: 'The goal id to log against.' },
+        payload: { type: SchemaType.STRING, description: 'Short note about what they did, e.g. "30 laps", "45 min", "". Empty string if nothing specific.' },
+        date: { type: SchemaType.STRING, description: 'ISO date YYYY-MM-DD. Defaults to today.' },
       },
       required: ['goal_id', 'payload'],
     },
@@ -59,25 +60,25 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'save_note',
     description: 'Save a note for a goal on a specific date.',
-    input_schema: {
-      type: 'object' as const,
+    parameters: {
+      type: SchemaType.OBJECT,
       properties: {
-        goal_id: { type: 'string' },
-        text: { type: 'string' },
-        date: { type: 'string', description: 'ISO date. Defaults to today.' },
+        goal_id: { type: SchemaType.STRING },
+        text: { type: SchemaType.STRING },
+        date: { type: SchemaType.STRING, description: 'ISO date. Defaults to today.' },
       },
       required: ['goal_id', 'text'],
     },
   },
   {
     name: 'add_task',
-    description: 'Add a task to the user\'s to-do list.',
-    input_schema: {
-      type: 'object' as const,
+    description: "Add a task to the user's to-do list.",
+    parameters: {
+      type: SchemaType.OBJECT,
       properties: {
-        title: { type: 'string' },
-        date: { type: 'string', description: 'ISO date. Defaults to today.' },
-        goal_id: { type: 'string', description: 'Optional goal to link the task to.' },
+        title: { type: SchemaType.STRING },
+        date: { type: SchemaType.STRING, description: 'ISO date. Defaults to today.' },
+        goal_id: { type: SchemaType.STRING, description: 'Optional goal to link the task to.' },
       },
       required: ['title'],
     },
@@ -85,17 +86,17 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'create_goal',
     description: 'Create a new goal for the user.',
-    input_schema: {
-      type: 'object' as const,
+    parameters: {
+      type: SchemaType.OBJECT,
       properties: {
-        name: { type: 'string', description: 'Short goal name.' },
-        ambition: { type: 'string', description: 'Why this matters, in the user\'s own words.' },
+        name: { type: SchemaType.STRING, description: 'Short goal name.' },
+        ambition: { type: SchemaType.STRING, description: "Why this matters, in the user's own words." },
         cat: {
-          type: 'string',
+          type: SchemaType.STRING,
           enum: ['health', 'work', 'finance', 'relationships', 'growth', 'creative', 'other'],
           description: 'Life category.',
         },
-        end_date: { type: 'string', description: 'ISO date YYYY-MM-DD when this goal ends.' },
+        end_date: { type: SchemaType.STRING, description: 'ISO date YYYY-MM-DD when this goal ends.' },
       },
       required: ['name', 'cat'],
     },
@@ -103,15 +104,15 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'get_insight_link',
     description: 'Get the web UI link to show the user their insights, calendar, or a specific goal.',
-    input_schema: {
-      type: 'object' as const,
+    parameters: {
+      type: SchemaType.OBJECT,
       properties: {
         view: {
-          type: 'string',
+          type: SchemaType.STRING,
           enum: ['calendar', 'insights', 'goals', 'month', 'journal'],
           description: 'Which view to link to.',
         },
-        goal_id: { type: 'string', description: 'If linking to a specific goal page.' },
+        goal_id: { type: SchemaType.STRING, description: 'If linking to a specific goal page.' },
       },
       required: ['view'],
     },
@@ -222,48 +223,47 @@ export async function runCarter(
   history: CarterMessage[],
   userMessage: string,
 ): Promise<string> {
-  const client = new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
+  const apiKey = process.env['GEMINI_API_KEY'];
+  if (!apiKey) throw new Error('Missing GEMINI_API_KEY');
 
-  const messages: Anthropic.MessageParam[] = [
-    ...history.map((m) => ({ role: m.role, content: m.content })),
-    { role: 'user', content: userMessage },
-  ];
-
-  let response = await client.messages.create({
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const model = genAI.getGenerativeModel({
     model: MODEL,
-    max_tokens: 1024,
-    system: `${SYSTEM_PROMPT}\nToday's date: ${todayISO()}`,
-    tools: TOOLS,
-    messages,
+    systemInstruction: `${SYSTEM_PROMPT}\nToday's date: ${todayISO()}`,
+    tools: [{ functionDeclarations: FUNCTION_DECLARATIONS }],
+    toolConfig: { functionCallingConfig: { mode: FunctionCallingMode.AUTO } },
   });
 
-  // Agentic loop: keep calling tools until stop_reason is 'end_turn'
-  while (response.stop_reason === 'tool_use') {
-    const toolUseBlocks = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
-    const toolResults: Anthropic.ToolResultBlockParam[] = [];
+  const chatHistory: Content[] = history.map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.content }],
+  }));
 
-    for (const block of toolUseBlocks) {
-      let result: string;
-      try {
-        result = await executeTool(block.name, block.input as Record<string, unknown>, userId);
-      } catch (err) {
-        result = `Error: ${err instanceof Error ? err.message : String(err)}`;
-      }
-      toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: result });
-    }
+  const chat = model.startChat({ history: chatHistory });
 
-    messages.push({ role: 'assistant', content: response.content });
-    messages.push({ role: 'user', content: toolResults });
+  let result = await chat.sendMessage(userMessage);
 
-    response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 1024,
-      system: SYSTEM_PROMPT,
-      tools: TOOLS,
-      messages,
-    });
+  // Agentic loop: keep calling tools until no more function calls
+  while (true) {
+    const fns = result.response.functionCalls();
+    if (!fns || fns.length === 0) break;
+
+    const parts: Part[] = await Promise.all(
+      fns.map(async (fc) => {
+        let output: string;
+        try {
+          output = await executeTool(fc.name, fc.args as Record<string, unknown>, userId);
+        } catch (err) {
+          output = `Error: ${err instanceof Error ? err.message : String(err)}`;
+        }
+        return {
+          functionResponse: { name: fc.name, response: { output } },
+        } as Part;
+      })
+    );
+
+    result = await chat.sendMessage(parts);
   }
 
-  const textBlock = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text');
-  return textBlock?.text ?? '';
+  return result.response.text();
 }
