@@ -81,7 +81,7 @@ export class DayCellComponent implements OnChanges {
     });
 
     this.hasContent = this.marks.length > 0;
-    this.showText = !this.hasContent && !this.hideDayNumber;
+    this.showText = !this.hideDayNumber;
   }
 
   emitTip(): void {
