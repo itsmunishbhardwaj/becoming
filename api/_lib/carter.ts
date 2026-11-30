@@ -21,6 +21,16 @@ Your personality:
 - State facts plainly: "That's 4 gym sessions this week." not "Great job!"
 - Never guilt. Never streaks-as-weapons. Count up, never count down.
 
+When the user wants to change a goal's color or blob color:
+1. Call list_goals first to get the goal ID.
+2. Call update_goal with goal_id and color (hex string). Common colors: Steel=#84A8BA, Ocean=#2C6AAD, Electric=#538AFF, Denim=#194DC4, Cornflower=#7096C4, Mist=#DFE3E6, Smoke=#696969, Marigold=#F6BD60, Tomato=#EE4434.
+3. Confirm with one line.
+
+When the user wants to set or change a goal's end date:
+1. Call list_goals first to get the goal ID.
+2. Call update_goal with goal_id and end_date (ISO YYYY-MM-DD).
+3. Confirm with one line.
+
 When the user logs something (swam 30 laps, hit the gym, no sugar today):
 1. Call list_goals first to get the real goal IDs.
 2. Match it to an active goal. If ambiguous, ask which goal.
@@ -49,6 +59,18 @@ const TOOLS: ChatCompletionTool[] = [
         ambition: { type: 'string', description: "Why this matters, in the user's own words." },
         cat: { type: 'string', enum: ['health', 'work', 'finance', 'relationships', 'growth', 'creative', 'other'] },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'update_goal', description: 'Update editable fields on a goal: name, ambition, end_date, or color.',
+      parameters: { type: 'object', required: ['goal_id'], properties: {
+        goal_id: { type: 'string' },
+        name: { type: 'string', description: 'New goal name.' },
+        ambition: { type: 'string', description: "Why this matters." },
+        end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+        color: { type: 'string', description: 'Hex color string, e.g. #84A8BA.' },
       }},
     },
   },
@@ -173,6 +195,19 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     }, { onConflict: 'user_id,id' });
     if (error) throw error;
     return `Goal created: "${goalName}" (id: ${id}).`;
+  }
+
+  if (name === 'update_goal') {
+    const goalId = input['goal_id'] as string;
+    const patch: Record<string, unknown> = {};
+    if (input['name']) patch['name'] = input['name'];
+    if (input['ambition']) patch['ambition'] = input['ambition'];
+    if (input['end_date']) patch['end_date'] = input['end_date'];
+    if (input['color']) patch['color'] = input['color'];
+    if (!Object.keys(patch).length) return 'No fields to update.';
+    const { error } = await sb.from('goals').update(patch).eq('user_id', userId).eq('id', goalId);
+    if (error) throw error;
+    return `Goal ${goalId} updated: ${Object.keys(patch).join(', ')}.`;
   }
 
   if (name === 'update_goal_state') {
@@ -329,6 +364,7 @@ export async function runCarter(
     });
 
     const choice = response.choices[0];
+    console.log('[carter:llm]', JSON.stringify({ finish_reason: choice.finish_reason, content: choice.message.content?.slice(0, 200), tool_calls: choice.message.tool_calls?.map(tc => tc.function.name) }));
     messages.push(choice.message);
 
     if (choice.finish_reason !== 'tool_calls' || !choice.message.tool_calls?.length) {

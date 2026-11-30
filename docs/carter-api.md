@@ -8,6 +8,7 @@ Carter is the Becoming AI coach, accessible via Telegram. It uses these tools to
 |---|---|---|
 | `list_goals` | List active + drift goals | — |
 | `create_goal` | Create a new goal | `name` (req), `cat` (req), `ambition`, `end_date` |
+| `update_goal` | Update goal fields (name, ambition, end_date, color) | `goal_id` (req), plus any of: `name`, `ambition`, `end_date`, `color` (hex) |
 | `update_goal_state` | Change goal state | `goal_id` (req), `state` (req): `active` / `drift` / `dormant` / `completed` / `retired` |
 | `get_goal_history` | Recent log activity for a goal | `goal_id` (req), `days` (default 30) |
 
