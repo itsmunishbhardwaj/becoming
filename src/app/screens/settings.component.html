@@ -1,0 +1,43 @@
+<section class="settings">
+  <header class="settings__header">
+    <div class="settings__kicker">Settings</div>
+    <h1>Integrations</h1>
+    <p>Connect Becoming to the tools you already use. Your data stays in your account; we only write to places you authorize.</p>
+  </header>
+
+  @if (callbackMessage(); as msg) {
+    <div class="banner" [class.banner--success]="msg.tone === 'success'" [class.banner--error]="msg.tone === 'error'">
+      <span>{{ msg.text }}</span>
+      <button type="button" (click)="dismissCallback()" aria-label="Dismiss">×</button>
+    </div>
+  }
+
+  <div class="card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">Google Calendar</div>
+        <div class="card__sub">
+          @if (sync.status().connected) {
+            {{ connectedLabel() }} · Logs, goals and tasks will sync to the Becoming calendar in your Google account.
+          } @else {
+            Mirror every log, goal and task to a dedicated "Becoming" calendar. Your primary calendar is never touched.
+          }
+        </div>
+      </div>
+      <div class="card__right">
+        @if (sync.status().connected) {
+          <button type="button" class="btn btn--ghost" (click)="sync.disconnect()" [disabled]="sync.loading()">
+            {{ sync.loading() ? 'Working…' : 'Disconnect' }}
+          </button>
+        } @else {
+          <button type="button" class="btn btn--primary" (click)="sync.connect()" [disabled]="sync.loading()">
+            {{ sync.loading() ? 'Connecting…' : 'Connect Google Calendar' }}
+          </button>
+        }
+      </div>
+    </div>
+    @if (sync.error()) {
+      <div class="card__error">{{ sync.error() }}</div>
+    }
+  </div>
+</section>

@@ -20,6 +20,7 @@
           } @else {
             <div class="profile-info">{{ auth.session()?.user?.email }}</div>
           }
+          <a routerLink="/settings" class="profile-item" (click)="profileOpen.set(false)">Settings</a>
           <button class="profile-item profile-item--danger" (click)="signOut()">Sign out</button>
         </div>
         <div class="profile-backdrop" (click)="profileOpen.set(false)"></div>
