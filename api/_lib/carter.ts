@@ -122,6 +122,7 @@ const FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
 // ── Tool execution ──────────────────────────────────────────────────────────
 
 async function executeTool(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
+  console.log('[carter:tool]', name, JSON.stringify(input));
   const sb = serviceSupabase();
   const today = todayISO();
 
@@ -266,8 +267,10 @@ export async function runCarter(
         let output: string;
         try {
           output = await executeTool(fc.name, fc.args as Record<string, unknown>, userId);
+          console.log('[carter:tool:ok]', fc.name, output.slice(0, 200));
         } catch (err) {
           output = `Error: ${err instanceof Error ? err.message : String(err)}`;
+          console.log('[carter:tool:err]', fc.name, output);
         }
         return {
           functionResponse: { name: fc.name, response: { output } },
