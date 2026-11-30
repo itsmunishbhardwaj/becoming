@@ -13,6 +13,7 @@ import { TodoComponent }        from './screens/todo.component';
 import { InsightsComponent }    from './screens/insights.component';
 import { CoachCarterComponent } from './screens/coach-carter.component';
 import { OnboardComponent }     from './screens/onboard.component';
+import { SettingsComponent }    from './screens/settings.component';
 import { SignInComponent }      from './screens/sign-in.component';
 
 export const routes: Routes = [
@@ -38,6 +39,7 @@ export const routes: Routes = [
       { path: 'insights',       component: InsightsComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },
       { path: 'onboard',        component: OnboardComponent },
+      { path: 'settings',       component: SettingsComponent },
       { path: '**',             redirectTo: 'calendar' },
     ],
   },
