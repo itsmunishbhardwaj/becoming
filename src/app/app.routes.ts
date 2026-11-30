@@ -14,10 +14,12 @@ import { InsightsComponent }    from './screens/insights.component';
 import { CoachCarterComponent } from './screens/coach-carter.component';
 import { OnboardComponent }     from './screens/onboard.component';
 import { SettingsComponent }    from './screens/settings.component';
+import { WaLinkComponent }      from './screens/wa-link.component';
 import { SignInComponent }      from './screens/sign-in.component';
 
 export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
+  { path: 'link',    component: WaLinkComponent },
   {
     path: '',
     component: NavShellComponent,
