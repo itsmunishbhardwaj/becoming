@@ -7,6 +7,22 @@ async function uid(): Promise<string> {
   return session.user.id;
 }
 
+async function accessToken(): Promise<string | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
+
+function gcalMirror(body: Record<string, unknown>): void {
+  accessToken().then((token) => {
+    if (!token) return;
+    fetch('/api/gcal/mirror', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    }).catch(() => undefined);
+  }).catch(() => undefined);
+}
+
 function eventPayload(e: LogEvent): string {
   if (e.payload != null) return e.payload;
   if (e.verb === 'wake' && e.time) return e.time;
@@ -131,6 +147,7 @@ export async function appendLog(date: string, event: LogEvent): Promise<void> {
     user_id: userId, date, goal_id: event.goalId, verb: event.verb,
     payload, time: event.time || null, duration_min: event.durationMin ?? null,
   }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true });
+  gcalMirror({ kind: 'log', goalId: event.goalId, payload, date });
 }
 
 export async function deleteLogEvent(date: string, event: LogEvent): Promise<void> {
@@ -223,6 +240,7 @@ export async function addTask(date: string, title: string, goalId: string | null
   const nextOrder = (existing as Record<string, unknown>[] | null)?.length ? ((existing as Record<string, unknown>[])[0]['order'] as number + 1) : 0;
   const { data, error } = await supabase.from('tasks').insert({ user_id: userId, title, date, order: nextOrder, goal_id: goalId }).select().single();
   if (error) throw new Error(`addTask: ${error.message}`);
+  gcalMirror({ kind: 'task', title, date });
   return rowToTask(data as Record<string, unknown>);
 }
 
