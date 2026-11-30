@@ -1,8 +1,9 @@
 import OpenAI from 'openai';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources';
 import { serviceSupabase } from './supabase';
+import { calendarLogEvent, calendarAddTask } from './googleCalendar';
 
-const DEFAULT_MODEL = 'qwen/qwen3.8-27b';
+const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
 const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
 
 function todayISO(): string {
@@ -40,6 +41,15 @@ When the user logs something (swam 30 laps, hit the gym, no sugar today):
 When the user asks to complete a task:
 1. Call list_tasks first to get the task IDs.
 2. Call complete_task with the matching task ID.
+
+When the user asks for a streak or how many times they've done something:
+1. Call get_streak with the goal_id (get it from list_goals first if needed).
+2. Report the count plainly: "7 days this month. 23 total this year."
+
+When the user wants to break a goal into steps or milestones:
+1. Call list_goals to get the goal.
+2. Call break_down_goal with goal_id and a steps array.
+3. Each step becomes a task due today unless a date is specified.
 
 When the user wants to see their progress or insights, give a short summary
 AND send the web UI link: https://becoming-virid.vercel.app
@@ -89,6 +99,24 @@ const TOOLS: ChatCompletionTool[] = [
       parameters: { type: 'object', required: ['goal_id'], properties: {
         goal_id: { type: 'string' },
         days: { type: 'number', description: 'How many past days to look back. Default 30.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'get_streak', description: 'Get streak and total count for a goal. Returns current streak (consecutive days ending today), longest streak, and total logged days this month and year.',
+      parameters: { type: 'object', required: ['goal_id'], properties: {
+        goal_id: { type: 'string' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'break_down_goal', description: 'Break a goal into concrete action steps. Each step is added as a task.',
+      parameters: { type: 'object', required: ['goal_id', 'steps'], properties: {
+        goal_id: { type: 'string' },
+        steps: { type: 'array', items: { type: 'string' }, description: 'List of step titles (3-7 concrete actions).' },
+        start_date: { type: 'string', description: 'ISO date for first step. Defaults to today.' },
       }},
     },
   },
@@ -228,6 +256,69 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     return JSON.stringify(data);
   }
 
+  if (name === 'get_streak') {
+    const goalId = input['goal_id'] as string;
+    const yearStart = `${today.slice(0, 4)}-01-01`;
+    const monthStart = `${today.slice(0, 7)}-01`;
+
+    const { data, error } = await sb
+      .from('log_events')
+      .select('date')
+      .eq('user_id', userId)
+      .eq('goal_id', goalId)
+      .gte('date', yearStart)
+      .order('date', { ascending: false });
+    if (error) throw error;
+
+    const dates = [...new Set((data ?? []).map((r) => r['date'] as string))].sort().reverse();
+    const totalYear = dates.length;
+    const totalMonth = dates.filter((d) => d >= monthStart).length;
+
+    // Current streak: consecutive days ending at today or yesterday
+    let streak = 0;
+    let cur = today;
+    for (const d of dates) {
+      if (d === cur) {
+        streak++;
+        cur = new Date(new Date(cur + 'T00:00:00Z').getTime() - 86400000).toISOString().slice(0, 10);
+      } else if (d < cur) break;
+    }
+
+    // Longest streak in the year
+    let longest = 0, run = 0, prev = '';
+    for (const d of [...dates].reverse()) {
+      if (!prev) { run = 1; }
+      else {
+        const diff = (new Date(d + 'T00:00:00Z').getTime() - new Date(prev + 'T00:00:00Z').getTime()) / 86400000;
+        run = diff === 1 ? run + 1 : 1;
+      }
+      longest = Math.max(longest, run);
+      prev = d;
+    }
+
+    return JSON.stringify({ current_streak: streak, longest_streak: longest, total_this_month: totalMonth, total_this_year: totalYear });
+  }
+
+  if (name === 'break_down_goal') {
+    const goalId = input['goal_id'] as string;
+    const steps = input['steps'] as string[];
+    const startDate = (input['start_date'] as string) ?? today;
+
+    const { data: existing } = await sb.from('tasks').select('order').eq('user_id', userId).eq('date', startDate).order('order', { ascending: false }).limit(1);
+    let nextOrder = existing?.length ? (existing[0].order as number) + 1 : 0;
+
+    for (const title of steps) {
+      await sb.from('tasks').insert({ user_id: userId, title, date: startDate, order: nextOrder, goal_id: goalId });
+      nextOrder++;
+    }
+
+    // Mirror to Google Tasks (fire-and-forget)
+    calendarAddTask(userId, { title: `[${goalId}] ${steps.length} steps added`, date: startDate })
+      .catch(() => undefined);
+
+    return `${steps.length} steps added as tasks for ${startDate}: ${steps.join(', ')}.`;
+  }
+
   if (name === 'get_today_log') {
     const { data, error } = await sb.from('log_events').select('goal_id,verb,payload').eq('user_id', userId).eq('date', today);
     if (error) throw error;
@@ -243,6 +334,16 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       user_id: userId, date, goal_id: goalId, verb: 'tap', payload,
     }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true });
     if (error) throw error;
+
+    // Mirror to Google Calendar (fire-and-forget — don't block reply if GCal fails)
+    const { data: goalRow } = await sb.from('goals').select('name').eq('user_id', userId).eq('id', goalId).single();
+    const goalName = (goalRow as { name?: string } | null)?.name ?? goalId;
+    calendarLogEvent(userId, {
+      summary: goalName + (payload ? `: ${payload}` : ''),
+      date,
+      description: payload || undefined,
+    }).catch(() => undefined);
+
     return `Logged ${goalId} for ${date}.`;
   }
 
@@ -274,6 +375,10 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const nextOrder = existing?.length ? (existing[0].order as number) + 1 : 0;
     const { error } = await sb.from('tasks').insert({ user_id: userId, title, date, order: nextOrder, goal_id: goalId });
     if (error) throw error;
+
+    // Mirror to Google Tasks (fire-and-forget)
+    calendarAddTask(userId, { title, date }).catch(() => undefined);
+
     return `Task added: "${title}" for ${date}.`;
   }
 
