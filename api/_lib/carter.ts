@@ -2,7 +2,7 @@ import { GoogleGenerativeAI, FunctionCallingMode, SchemaType } from '@google/gen
 import type { Content, Part, FunctionDeclaration } from '@google/generative-ai';
 import { serviceSupabase } from './supabase';
 
-const MODEL = 'gemini-3.8-flash';
+const MODEL = 'gemini-flash-latest';
 const HISTORY_LIMIT = 20;
 
 function todayISO(): string {

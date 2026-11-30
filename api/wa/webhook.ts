@@ -40,10 +40,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  // Acknowledge immediately — Meta expects 200 within 20s
-  res.status(200).json({ ok: true });
-
-  // Process messages async (after responding)
   const messages = parseWebhook(req.body);
   for (const msg of messages) {
     try {
@@ -52,6 +48,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error('[carter] processMessage error:', err);
     }
   }
+
+  res.status(200).json({ ok: true });
 }
 
 async function processMessage(waId: string, messageId: string, text: string): Promise<void> {
