@@ -121,8 +121,7 @@ const FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
 
 // ── Tool execution ──────────────────────────────────────────────────────────
 
-async function executeTool(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
-  console.log('[carter:tool]', name, JSON.stringify(input));
+async function executeToolInner(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
   const sb = serviceSupabase();
   const today = todayISO();
 
@@ -212,6 +211,31 @@ async function executeTool(name: string, input: Record<string, unknown>, userId:
   return `Unknown tool: ${name}`;
 }
 
+async function executeTool(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
+  const sb = serviceSupabase();
+  const start = Date.now();
+  let output: string | undefined;
+  let error: string | undefined;
+  try {
+    output = await executeToolInner(name, input, userId);
+    console.log('[carter:tool:ok]', name, JSON.stringify(input), output.slice(0, 200));
+    return output;
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+    console.log('[carter:tool:err]', name, error);
+    throw err;
+  } finally {
+    sb.from('carter_tool_calls').insert({
+      user_id: userId,
+      tool_name: name,
+      input,
+      output: output?.slice(0, 2000) ?? null,
+      error: error ?? null,
+      duration_ms: Date.now() - start,
+    }).then(() => undefined).catch(() => undefined);
+  }
+}
+
 // ── Main agent loop ─────────────────────────────────────────────────────────
 
 async function sendWithRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
@@ -267,10 +291,8 @@ export async function runCarter(
         let output: string;
         try {
           output = await executeTool(fc.name, fc.args as Record<string, unknown>, userId);
-          console.log('[carter:tool:ok]', fc.name, output.slice(0, 200));
         } catch (err) {
           output = `Error: ${err instanceof Error ? err.message : String(err)}`;
-          console.log('[carter:tool:err]', fc.name, output);
         }
         return {
           functionResponse: { name: fc.name, response: { output } },
