@@ -43,12 +43,20 @@ export interface InboundMessage {
 export function parseUpdate(body: unknown): InboundMessage[] {
   const update = body as Record<string, unknown>;
   const message = update['message'] as Record<string, unknown> | undefined;
-  if (!message || typeof message['text'] !== 'string') return [];
+  if (!message) return [];
   const chat = message['chat'] as Record<string, unknown>;
-  return [{
-    messageId: String(update['update_id']),
-    tgId: String(chat['id']),
-    text: (message['text'] as string).trim(),
-    timestamp: message['date'] as number,
-  }];
+  const tgId = String(chat['id']);
+  const messageId = String(update['update_id']);
+  const timestamp = message['date'] as number;
+
+  if (typeof message['text'] === 'string') {
+    return [{ messageId, tgId, text: message['text'].trim(), timestamp }];
+  }
+
+  // Voice / audio — reply with a prompt to type instead
+  if (message['voice'] || message['audio']) {
+    return [{ messageId, tgId, text: '__unsupported_audio__', timestamp }];
+  }
+
+  return [];
 }

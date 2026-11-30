@@ -43,6 +43,12 @@ async function processMessage(tgId: string, messageId: string, text: string): Pr
     throw dedupError;
   }
 
+  // Audio not supported yet
+  if (text === '__unsupported_audio__') {
+    await sendText(tgId, "Voice messages aren't supported yet. Type your message.");
+    return;
+  }
+
   // Look up linked user
   const { data: waUser } = await sb.from('wa_users').select('user_id').eq('wa_id', tgId).maybeSingle();
 

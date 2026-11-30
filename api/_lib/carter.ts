@@ -430,10 +430,14 @@ export async function runCarter(
     toolConfig: { functionCallingConfig: { mode: FunctionCallingMode.AUTO } },
   });
 
-  const chatHistory: Content[] = history.map((m) => ({
+  let chatHistory: Content[] = history.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
   }));
+  // Gemini requires history to start with 'user' role
+  while (chatHistory.length > 0 && chatHistory[0].role === 'model') {
+    chatHistory = chatHistory.slice(1);
+  }
 
   const chat = model.startChat({ history: chatHistory });
 
