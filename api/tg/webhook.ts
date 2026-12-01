@@ -26,7 +26,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (msg.voiceFileId) {
         try {
           text = await transcribeVoice(msg.voiceFileId);
-          console.log(`[carter:voice] transcribed ${msg.voiceFileId.slice(0, 8)}…: "${text.slice(0, 80)}"`);
+          console.log(`[carter:voice] transcribed ${msg.voiceFileId.slice(0, 8)}… for ${msg.tgId.slice(0, 6)}…: "${text.slice(0, 80)}"`);
         } catch (err) {
           console.error('[carter:voice] transcription failed:', err);
           await sendText(msg.tgId, "Couldn't transcribe that. Try again or type your message.");
@@ -37,6 +37,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await processMessage(msg.tgId, msg.messageId, text);
     } catch (err) {
       console.error('[carter] processMessage error:', err);
+      // Cap attempts at 3 to prevent infinite retry on persistent failure
+      const sb = serviceSupabase();
+      await sb.from('wa_messages').update({ attempts: 3 })
+        .eq('wa_id', msg.tgId).eq('message_id', msg.messageId);
     }
   }
 
@@ -46,17 +50,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 async function processMessage(tgId: string, messageId: string, text: string): Promise<void> {
   const sb = serviceSupabase();
 
-  // Deduplicate
+  // Deduplicate: insert with attempts=0
   const { error: dedupError } = await sb.from('wa_messages').insert({
-    wa_id: tgId, message_id: messageId, role: 'user', content: text,
+    wa_id: tgId, message_id: messageId, role: 'user', content: text, attempts: 0,
   });
-  if (dedupError) {
-    if (dedupError.code === '23505') return;
-    throw dedupError;
-  }
+  if (dedupError?.code === '23505') return; // duplicate message_id — already processed or in-flight
+  if (dedupError) throw dedupError;
 
-  // Look up linked user
-  const { data: waUser } = await sb.from('wa_users').select('user_id').eq('wa_id', tgId).maybeSingle();
+  // Claim processing slot (prevents concurrent redelivery from running twice)
+  const { data: claimed } = await sb
+    .from('wa_messages')
+    .update({ attempts: 1 })
+    .eq('wa_id', tgId).eq('message_id', messageId).eq('attempts', 0)
+    .select('message_id')
+    .maybeSingle();
+  if (!claimed) return; // another worker claimed it
+
+  // Look up linked user (exclude unlinked chats)
+  const { data: waUser } = await sb.from('wa_users').select('user_id').eq('wa_id', tgId).is('unlinked_at', null).maybeSingle();
 
   if (!waUser) {
     await handleUnlinkedUser(tgId, sb);
@@ -88,6 +99,10 @@ async function processMessage(tgId: string, messageId: string, text: string): Pr
   });
 
   await sendText(tgId, reply);
+
+  await sb.from('wa_messages')
+    .update({ processed_at: new Date().toISOString() })
+    .eq('wa_id', tgId).eq('message_id', messageId);
 }
 
 async function handleUnlinkedUser(tgId: string, sb: ReturnType<typeof serviceSupabase>): Promise<void> {

@@ -86,6 +86,25 @@ export interface InboundMessage {
 
 export function parseUpdate(body: unknown): InboundMessage[] {
   const update = body as Record<string, unknown>;
+
+  if (update['callback_query']) {
+    const cq = update['callback_query'] as Record<string, unknown>;
+    const from = cq['from'] as Record<string, unknown>;
+    const tgId = String(from['id']);
+    // Answer the callback query to clear the spinner (fire-and-forget)
+    void fetch(`https://api.telegram.org/bot${botToken()}/answerCallbackQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callback_query_id: cq['id'] }),
+    });
+    return [{
+      messageId: `cq-${String(cq['id'])}`,
+      tgId,
+      text: (cq['data'] as string | undefined) ?? '',
+      timestamp: Date.now() / 1000,
+    }];
+  }
+
   const message = update['message'] as Record<string, unknown> | undefined;
   if (!message) return [];
   const chat = message['chat'] as Record<string, unknown>;
