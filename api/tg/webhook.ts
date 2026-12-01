@@ -54,8 +54,19 @@ async function processMessage(tgId: string, messageId: string, text: string): Pr
   const { error: dedupError } = await sb.from('wa_messages').insert({
     wa_id: tgId, message_id: messageId, role: 'user', content: text, attempts: 0,
   });
-  if (dedupError?.code === '23505') return; // duplicate message_id — already processed or in-flight
-  if (dedupError) throw dedupError;
+  if (dedupError) {
+    if (dedupError.code !== '23505') throw dedupError;
+    // Row already exists: prior delivery may have crashed before completing.
+    // Try to claim it only if unprocessed and not already claimed.
+    const { data: existing } = await sb
+      .from('wa_messages')
+      .select('processed_at,attempts')
+      .eq('wa_id', tgId).eq('message_id', messageId)
+      .maybeSingle();
+    const row = existing as { processed_at: string | null; attempts: number } | null;
+    if (!row || row.processed_at !== null || row.attempts >= 3) return;
+    // Fall through to claim below
+  }
 
   // Claim processing slot (prevents concurrent redelivery from running twice)
   const { data: claimed } = await sb

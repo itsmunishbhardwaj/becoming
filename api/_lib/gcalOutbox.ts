@@ -38,9 +38,10 @@ export async function drainOutbox(
       await executeOp(userId, r.kind as CalendarOp['kind'], r.payload);
       await sb.from('gcal_outbox').update({ status: 'done', processed_at: new Date().toISOString() }).eq('id', r.id);
     } catch (err) {
-      const status = (err as { code?: number; status?: number })?.status;
-      const code = (err as { code?: number })?.code;
-      const httpStatus = status ?? code;
+      // Googleapis wraps HTTP errors as GaxiosError with status in .response.status;
+      // some versions also set .code to the numeric HTTP status.
+      const e = err as { code?: number | string; status?: number; response?: { status?: number } };
+      const httpStatus = e.response?.status ?? (typeof e.code === 'number' ? e.code : undefined);
 
       if (httpStatus === 429 || httpStatus === 503) {
         // Back-pressure: leave pending, break drain loop
