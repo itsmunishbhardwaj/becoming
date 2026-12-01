@@ -2,13 +2,10 @@ import OpenAI from 'openai';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources';
 import { serviceSupabase } from './supabase';
 import { calendarLogEvent, calendarAddTask, calendarCompleteTask } from './googleCalendar';
+import { todayInZone, userTZ } from './time';
 
 const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
 const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
 
@@ -197,13 +194,21 @@ const TOOLS: ChatCompletionTool[] = [
       }},
     },
   },
+  {
+    type: 'function', function: {
+      name: 'set_timezone',
+      description: "Save the user's local timezone so Carter uses the right date. Call this once after linking if the user mentions a city or timezone, or ask \"What city are you in?\" and call it with the IANA name.",
+      parameters: { type: 'object', required: ['tz'], properties: {
+        tz: { type: 'string', description: 'IANA timezone name, e.g. Asia/Kolkata' },
+      }},
+    },
+  },
 ];
 
 // ── Tool execution ──────────────────────────────────────────────────────────
 
-async function executeToolInner(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
+async function executeToolInner(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
   const sb = serviceSupabase();
-  const today = todayISO();
 
   if (name === 'list_goals') {
     const { data, error } = await sb.from('goals').select('id,name,cat,state,goal_time,ambition,end_date').eq('user_id', userId).in('state', ['active', 'drift']).order('created_at');
@@ -431,16 +436,28 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     return `${base}/${view}`;
   }
 
+  if (name === 'set_timezone') {
+    const tz = input['tz'] as string;
+    // Validate before saving
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+    const { error } = await sb.from('user_prefs').upsert(
+      { user_id: userId, timezone: tz, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' },
+    );
+    if (error) throw error;
+    return `Timezone set to ${tz}.`;
+  }
+
   return `Unknown tool: ${name}`;
 }
 
-async function executeTool(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
+async function executeTool(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
   const sb = serviceSupabase();
   const start = Date.now();
   let output: string | undefined;
   let error: string | undefined;
   try {
-    output = await executeToolInner(name, input, userId);
+    output = await executeToolInner(name, input, userId, today);
     console.log('[carter:tool:ok]', name, JSON.stringify(input), output.slice(0, 200));
     return output;
   } catch (err) {
@@ -474,10 +491,14 @@ export async function runCarter(
   const baseURL = process.env['CARTER_LLM_BASE_URL'] ?? DEFAULT_BASE_URL;
   const model = process.env['CARTER_LLM_MODEL'] ?? DEFAULT_MODEL;
 
+  const sb = serviceSupabase();
+  const tz = await userTZ(userId, sb);
+  const today = todayInZone(tz);
+
   const client = new OpenAI({ apiKey, baseURL });
 
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: `${SYSTEM_PROMPT}\nToday's date: ${todayISO()}` },
+    { role: 'system', content: `${SYSTEM_PROMPT}\nToday's date: ${today}` },
     ...history.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
     { role: 'user', content: userMessage },
   ];
@@ -508,7 +529,7 @@ export async function runCarter(
         let output: string;
         try {
           const input = JSON.parse(tc.function.arguments) as Record<string, unknown>;
-          output = await executeTool(tc.function.name, input, userId);
+          output = await executeTool(tc.function.name, input, userId, today);
         } catch (err) {
           output = `Error: ${err instanceof Error ? err.message : String(err)}`;
         }
