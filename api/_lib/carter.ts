@@ -4,6 +4,10 @@ import { serviceSupabase } from './supabase';
 import { calendarAddTask, calendarCompleteTask } from './googleCalendar';
 import { enqueueCalendarOp, drainOutbox } from './gcalOutbox';
 import { todayInZone, userTZ } from './time';
+import { captureItems } from './memory/capture.js';
+import { recallItems } from './memory/recall.js';
+import { classifyItem, validateReady, refineItem, getOpenSession, upsertSession, closeSession } from './memory/refine.js';
+import type { MindItem } from './memory/types.js';
 
 export function goalSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
@@ -64,7 +68,23 @@ When the user wants to break a goal into steps or milestones:
 When the user wants to see their progress or insights, give a short summary
 AND send the web UI link via get_insight_link.
 
-Always call a tool before replying about data — never make up goal names, counts, or dates.`;
+Always call a tool before replying about data — never make up goal names, counts, or dates.
+
+When the user dumps a list of things on their mind — brain dump, inbox, random thoughts, todo brain, etc.:
+1. Call dump_memory with the raw text. It will split and store the items.
+2. Report how many items were captured, e.g. "Captured 5 items."
+3. If duplicates were detected, mention them: "Skipped 1 duplicate: <title>."
+
+When the user asks what's on their mind, what they need to do, or what's outstanding:
+1. Call recall_memory. Group the reply: "Ready to do" (ready items) and "Needs a finish line" (needsFinishLine items).
+2. Offer to refine if needsFinishLine is non-empty: "Want to sharpen one of these?"
+
+When the user wants to sharpen, clarify, or define a task:
+1. Call start_refine with the item_id.
+2. Ask the first question the tool returns. Wait for their answer.
+3. Call update_item with the answer. The tool returns the next question or null when done.
+4. When done, call finish_refine. Report: "Done — <title> is ready."
+At 3 attempts on the same item, say: "This has come up 3 times. Smaller, a different time, or let it go?" — equal weight to all three.`;
 
 // ── Tool definitions ────────────────────────────────────────────────────────
 
@@ -209,7 +229,68 @@ const TOOLS: ChatCompletionTool[] = [
       }},
     },
   },
+  // ── Memory tools ────────────────────────────────────────────────────────────
+  {
+    type: 'function', function: {
+      name: 'dump_memory',
+      description: "Save everything the user wants to get out of their head. Call this when they dump a list of things to do, remember, or figure out. Saves all items and shows them back.",
+      parameters: { type: 'object', required: ['text'], properties: {
+        text: { type: 'string', description: 'The raw dump text, verbatim from the user.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'recall_memory',
+      description: "Show the user what's in their memory. Use when they ask to see their brain dump, their list, or search for something in memory.",
+      parameters: { type: 'object', properties: {
+        query: { type: 'string', description: 'Optional search term.' },
+        page: { type: 'number', description: 'Page number, starts at 1.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'start_refine',
+      description: 'Begin sharpening a memory item. Call when the user picks an item to refine.',
+      parameters: { type: 'object', required: ['item_id'], properties: {
+        item_id: { type: 'string' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'update_item',
+      description: 'Set fields on a memory item during refine. Call after each user answer.',
+      parameters: { type: 'object', required: ['item_id'], properties: {
+        item_id: { type: 'string' },
+        title: { type: 'string' },
+        kind: { type: 'string', enum: ['task', 'project', 'habit', 'goal_seed', 'note'] },
+        done_when: { type: 'string' },
+        estimate_min: { type: 'number' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'release_item',
+      description: 'Let go of a memory item. Reversible.',
+      parameters: { type: 'object', required: ['item_id'], properties: {
+        item_id: { type: 'string' },
+        note: { type: 'string', description: 'Optional reason.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'finish_refine',
+      description: 'End the current refine session.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
 ];
+
+export const TOOL_NAMES = TOOLS.map((t) => (t as { type: 'function'; function: { name: string } }).function.name);
 
 // ── Tool execution ──────────────────────────────────────────────────────────
 
@@ -462,6 +543,112 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     return `Timezone set to ${tz}.`;
   }
 
+  // ── Memory tools ──────────────────────────────────────────────────────────
+
+  if (name === 'dump_memory') {
+    const rawText = input['text'] as string;
+    const result = await captureItems(userId, rawText, sb);
+    if (result.llmDown) {
+      return 'Saved. (Could not split right now — stored as one item. Try "sharpen my dump" later.)';
+    }
+    const lines = result.items.map((it, i) => `${i + 1}. ${it.title}`).join('\n');
+    const dupNote = result.duplicates.length
+      ? `\n\nHeads up — ${result.duplicates.length} of these look similar to something already in memory. I'll ask about them when you sharpen.`
+      : '';
+    return `Got ${result.items.length}. All in memory.\n${lines}${dupNote}`;
+  }
+
+  if (name === 'recall_memory') {
+    const result = await recallItems(userId, {
+      query: input['query'] as string | undefined,
+      page: (input['page'] as number | undefined) ?? 1,
+    }, sb);
+    if (!result.total) return 'Memory is empty.';
+    const fmt = (label: string, items: MindItem[]) =>
+      items.length ? `**${label}**\n${items.map((it, i) => `${i + 1}. ${it.title}`).join('\n')}` : '';
+    const sections = [
+      fmt('Ready', result.ready),
+      fmt('Needs a finish line', result.needsFinishLine),
+      fmt('Might be a goal', result.mightBeGoal),
+    ].filter(Boolean).join('\n\n');
+    return `${sections}\n\n${result.total} total. Page ${result.page}.`;
+  }
+
+  if (name === 'start_refine') {
+    const itemId = input['item_id'] as string;
+    const { data: item } = await sb
+      .from('mind_items')
+      .select('id,title,kind,status,done_when,estimate_min')
+      .eq('user_id', userId)
+      .eq('id', itemId)
+      .maybeSingle();
+    if (!item) return `Item ${itemId} not found.`;
+    const it = item as Pick<MindItem, 'id' | 'title' | 'kind' | 'status' | 'done_when' | 'estimate_min'>;
+    if (['released', 'done', 'became_goal'].includes(it.status)) {
+      return `Can't refine — this item is ${it.status}.`;
+    }
+    const detectedKind = classifyItem(it.title, it.done_when, it.estimate_min);
+    const validation = validateReady({ title: it.title, done_when: it.done_when, estimate_min: it.estimate_min });
+    await upsertSession(userId, 'refine', { item_id: itemId, questions: 0 }, sb);
+    const kindNote = detectedKind !== it.kind && detectedKind !== 'unsorted' ? ` Looks like a ${detectedKind}.` : '';
+    return `Sharpening: "${it.title}".${kindNote}${validation.gap ? `\n${validation.gap}` : '\nLooks ready — confirm or change anything.'}`;
+  }
+
+  if (name === 'update_item') {
+    const itemId = input['item_id'] as string;
+    const patch: Partial<Pick<MindItem, 'kind' | 'done_when' | 'estimate_min' | 'title'>> = {};
+    if (input['title']) patch['title'] = input['title'] as string;
+    if (input['kind']) patch['kind'] = input['kind'] as MindItem['kind'];
+    if (input['done_when'] !== undefined) patch['done_when'] = input['done_when'] as string;
+    if (input['estimate_min'] !== undefined) patch['estimate_min'] = input['estimate_min'] as number;
+
+    const updated = await refineItem(userId, itemId, patch, sb);
+
+    // Increment question count in session
+    const session = await getOpenSession(userId, sb);
+    if (session?.kind === 'refine') {
+      const q = ((session.state['questions'] as number) ?? 0) + 1;
+      await upsertSession(userId, 'refine', { ...session.state, questions: q }, sb);
+    }
+
+    if (updated.status === 'ready') {
+      await closeSession(userId, sb);
+      return `"${updated.title}" is ready. All set.`;
+    }
+    const nextGap = validateReady({ title: updated.title, done_when: updated.done_when, estimate_min: updated.estimate_min });
+    return nextGap.gap ?? 'Updated.';
+  }
+
+  if (name === 'release_item') {
+    const itemId = input['item_id'] as string;
+    const note = input['note'] as string | undefined;
+    const { data: item } = await sb
+      .from('mind_items')
+      .select('title')
+      .eq('user_id', userId)
+      .eq('id', itemId)
+      .maybeSingle();
+    const { error: releaseErr } = await sb.from('mind_items').update({
+      status: 'released',
+      released_note: note ?? null,
+      closed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq('user_id', userId).eq('id', itemId);
+    if (releaseErr) throw releaseErr;
+    // Only close the session if it's a refine session for this item
+    const session = await getOpenSession(userId, sb);
+    if (session?.kind === 'refine' && session.state['item_id'] === itemId) {
+      await closeSession(userId, sb);
+    }
+    const title = (item as { title?: string } | null)?.title ?? itemId;
+    return `Let go of "${title}".${note ? ` (${note})` : ''}`;
+  }
+
+  if (name === 'finish_refine') {
+    await closeSession(userId, sb);
+    return 'Done.';
+  }
+
   return `Unknown tool: ${name}`;
 }
 
@@ -509,10 +696,17 @@ export async function runCarter(
   const tz = await userTZ(userId, sb);
   const today = todayInZone(tz);
 
+  const openSession = await getOpenSession(userId, sb);
+  let systemSuffix = '';
+  if (openSession?.kind === 'refine') {
+    const { item_id, questions } = openSession.state as { item_id: string; questions: number };
+    systemSuffix = `\n\nActive refine session: you are sharpening item ${item_id} (${questions}/3 questions asked). Continue unless the user changes subject.`;
+  }
+
   const client = new OpenAI({ apiKey, baseURL });
 
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: `${SYSTEM_PROMPT}\nToday's date: ${today}` },
+    { role: 'system', content: `${SYSTEM_PROMPT}${systemSuffix}\nToday's date: ${today}` },
     ...history.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
     { role: 'user', content: userMessage },
   ];
