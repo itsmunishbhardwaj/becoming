@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { serviceSupabase, userIdFromAuthHeader } from '../_lib/supabase';
-import { sendText } from '../_lib/whatsapp';
+import { sendText } from '../_lib/telegram';
 
 const APP_ORIGIN = process.env['APP_ORIGIN'] ?? 'https://becoming-virid.vercel.app';
 
