@@ -171,30 +171,49 @@ export interface SyncChange {
   kind: string | null;        // becoming.kind extended property
 }
 
-export async function calendarSyncChanges(userId: string): Promise<{ changes: SyncChange[]; nextSyncToken: string | null }> {
+export async function calendarSyncChanges(userId: string, syncToken?: string | null): Promise<{ changes: SyncChange[]; nextSyncToken: string | null }> {
   const ctx = await authedClient(userId);
   if (!ctx) return { changes: [], nextSyncToken: null };
 
   const sb = serviceSupabase();
-  const { data: tokenRow } = await sb
-    .from('google_sync_tokens')
-    .select('sync_token')
-    .eq('user_id', userId)
-    .maybeSingle();
+
+  // Resolve token: caller may pass one (for recursive retry); otherwise load from DB
+  let token = syncToken !== undefined ? syncToken : null;
+  if (syncToken === undefined) {
+    const { data: tokenRow } = await sb
+      .from('google_sync_tokens')
+      .select('sync_token')
+      .eq('user_id', userId)
+      .maybeSingle();
+    token = tokenRow?.sync_token ?? null;
+  }
 
   const cal = google.calendar({ version: 'v3', auth: ctx.client });
 
   try {
-    const params: Record<string, unknown> = {
-      calendarId: ctx.calendarId,
-      privateExtendedProperty: 'becoming=v1',
-      showDeleted: true,
-    };
-    if (tokenRow?.sync_token) params['syncToken'] = tokenRow.sync_token;
+    // Google disallows combining syncToken with privateExtendedProperty.
+    // Use TypeScript filtering after fetching all pages.
+    const allItems: Array<Record<string, unknown>> = [];
+    let pageToken: string | undefined;
+    let nextSyncToken: string | null = null;
 
-    const res = await cal.events.list(params as Parameters<typeof cal.events.list>[0]);
-    const items = res.data.items ?? [];
-    const nextSyncToken = res.data.nextSyncToken ?? null;
+    do {
+      const res = await cal.events.list({
+        calendarId: ctx.calendarId,
+        showDeleted: true,
+        ...(token ? { syncToken: token } : {}),
+        ...(pageToken ? { pageToken } : {}),
+      });
+      allItems.push(...(res.data.items ?? []) as Array<Record<string, unknown>>);
+      pageToken = res.data.nextPageToken ?? undefined;
+      if (!pageToken) nextSyncToken = res.data.nextSyncToken ?? null;
+    } while (pageToken);
+
+    // Filter in TypeScript — only Becoming-tagged events
+    type EventLike = { extendedProperties?: { private?: Record<string, string> } | null; id?: string; status?: string; summary?: string | null; start?: { date?: string } };
+    const becomingItems = (allItems as EventLike[]).filter(
+      (e) => (e.extendedProperties?.private ?? {})['becoming'] === 'v1',
+    );
 
     if (nextSyncToken) {
       await sb.from('google_sync_tokens').upsert({
@@ -202,7 +221,7 @@ export async function calendarSyncChanges(userId: string): Promise<{ changes: Sy
       }, { onConflict: 'user_id' });
     }
 
-    const changes: SyncChange[] = items.map((e) => {
+    const changes: SyncChange[] = becomingItems.map((e) => {
       const priv = (e.extendedProperties?.private ?? {}) as Record<string, string>;
       const startDate = e.start?.date ?? null;
       return {
@@ -216,10 +235,13 @@ export async function calendarSyncChanges(userId: string): Promise<{ changes: Sy
     });
 
     return { changes, nextSyncToken };
-  } catch (err: unknown) {
-    // 410 Gone = sync token expired, do a full sync next time
-    if ((err as { code?: number }).code === 410) {
+  } catch (e: unknown) {
+    // 410 Gone = sync token expired — clear token and retry with a full sync
+    if ((e as { code?: number }).code === 410) {
       await sb.from('google_sync_tokens').delete().eq('user_id', userId);
+      if (token !== null) {
+        return calendarSyncChanges(userId, null);
+      }
     }
     return { changes: [], nextSyncToken: null };
   }

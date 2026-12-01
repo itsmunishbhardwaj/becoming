@@ -34,7 +34,7 @@ export function authUrl(state: string): string {
   });
 }
 
-export async function createBecomingCalendar(client: OAuth2Client): Promise<string> {
+export async function createBecomingCalendar(client: OAuth2Client, tz = 'Asia/Kolkata'): Promise<string> {
   const calendar = google.calendar({ version: 'v3', auth: client });
   const existing = await calendar.calendarList.list({ maxResults: 250 });
   const match = existing.data.items?.find((c) => c.summary === 'Becoming');
@@ -44,7 +44,7 @@ export async function createBecomingCalendar(client: OAuth2Client): Promise<stri
     requestBody: {
       summary: 'Becoming',
       description: 'Habits, goals, and daily logs from the Becoming app.',
-      timeZone: 'UTC',
+      timeZone: tz,
     },
   });
   if (!created.data.id) throw new Error('Calendar creation returned no id');

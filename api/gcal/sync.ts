@@ -20,6 +20,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
+  const secret = (req.headers['x-cron-secret'] as string | undefined)
+    ?? (req.headers['authorization'] as string | undefined)?.replace('Bearer ', '');
+  if (!secret || secret !== process.env['CRON_SECRET']) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
   const sb = serviceSupabase();
 
   // Fetch all currently connected users
@@ -57,11 +64,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         if (change.kind !== 'log' && change.kind !== null) continue; // only handle log events
 
         if (change.refId) {
-          // Known event — update or delete
+          // Known event — update date if moved; never delete (Phase 0 — google_deleted_at added in Phase 6)
           if (change.status === 'cancelled') {
-            await sb.from('log_events').delete()
-              .eq('id', change.refId)
-              .eq('user_id', userId);
+            continue;
           } else if (change.date) {
             await sb.from('log_events').update({ date: change.date })
               .eq('id', change.refId)

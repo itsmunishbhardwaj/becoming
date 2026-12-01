@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { serviceSupabase } from '../_lib/supabase';
 import { verifyState } from '../_lib/oauthState';
 import { oauthClient, createBecomingCalendar, createBecomingTasklist } from '../_lib/google';
+import { userTZ } from '../_lib/time';
 
 function appOrigin(req: VercelRequest): string {
   const configured = process.env['APP_ORIGIN'];
@@ -53,8 +54,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     client.setCredentials(tokens);
 
+    const tz = await userTZ(payload.userId, serviceSupabase());
     const [calendarId, tasklistId] = await Promise.all([
-      createBecomingCalendar(client),
+      createBecomingCalendar(client, tz),
       createBecomingTasklist(client),
     ]);
 

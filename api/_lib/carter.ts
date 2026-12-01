@@ -1,14 +1,17 @@
 import OpenAI from 'openai';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources';
 import { serviceSupabase } from './supabase';
-import { calendarLogEvent, calendarAddTask, calendarCompleteTask } from './googleCalendar';
+import { calendarAddTask, calendarCompleteTask } from './googleCalendar';
+import { enqueueCalendarOp, drainOutbox } from './gcalOutbox';
+import { todayInZone, userTZ } from './time';
 
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
-const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+export function goalSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
 }
+
+const DEFAULT_MODEL = 'openai/gpt-oss-120b';
+const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+export const MAX_ROUNDS = 10;
 
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
 
@@ -74,7 +77,7 @@ const TOOLS: ChatCompletionTool[] = [
       parameters: { type: 'object', required: ['name', 'cat'], properties: {
         name: { type: 'string', description: 'Short goal name.' },
         ambition: { type: 'string', description: "Why this matters, in the user's own words." },
-        cat: { type: 'string', enum: ['health', 'work', 'finance', 'relationships', 'growth', 'creative', 'other'] },
+        cat: { type: 'string', enum: ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'], description: "Use 'career' for work/job goals, 'creativity' for creative goals, 'reading' for learning/books." },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
       }},
     },
@@ -197,13 +200,21 @@ const TOOLS: ChatCompletionTool[] = [
       }},
     },
   },
+  {
+    type: 'function', function: {
+      name: 'set_timezone',
+      description: "Save the user's local timezone so Carter uses the right date. Call this once after linking if the user mentions a city or timezone, or ask \"What city are you in?\" and call it with the IANA name.",
+      parameters: { type: 'object', required: ['tz'], properties: {
+        tz: { type: 'string', description: 'IANA timezone name, e.g. Asia/Kolkata' },
+      }},
+    },
+  },
 ];
 
 // ── Tool execution ──────────────────────────────────────────────────────────
 
-async function executeToolInner(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
+async function executeToolInner(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
   const sb = serviceSupabase();
-  const today = todayISO();
 
   if (name === 'list_goals') {
     const { data, error } = await sb.from('goals').select('id,name,cat,state,goal_time,ambition,end_date').eq('user_id', userId).in('state', ['active', 'drift']).order('created_at');
@@ -217,8 +228,13 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const cat = (input['cat'] as string) ?? 'other';
     const ambition = (input['ambition'] as string) ?? goalName;
     const endDate = (input['end_date'] as string) ?? `${new Date().getFullYear()}-12-31`;
-    const id = goalName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
-    const { error } = await sb.from('goals').upsert({
+    const id = goalSlug(goalName);
+
+    // No-overwrite: check for existing goal first
+    const { data: existing } = await sb.from('goals').select('id').eq('user_id', userId).eq('id', id).maybeSingle();
+    if (existing) return `Goal "${goalName}" already exists (id: ${id}).`;
+
+    const { error } = await sb.from('goals').insert({
       id, user_id: userId, name: goalName, cat,
       type: 'tracker', state: 'active',
       baseline: null, target: null,
@@ -227,7 +243,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       rounds: [], how_we_get_there: '',
       indicators: { right: [], wrong: [], stall: [] },
       goal_time: null,
-    }, { onConflict: 'user_id,id' });
+    });
     if (error) throw error;
     return `Goal created: "${goalName}" (id: ${id}).`;
   }
@@ -337,25 +353,28 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const goalId = input['goal_id'] as string;
     const payload = (input['payload'] as string) ?? '';
     const date = (input['date'] as string) ?? today;
-    const { data: logRow, error } = await sb.from('log_events').upsert({
+
+    // Insert; on duplicate key ignore and fetch existing
+    const { error: insertErr } = await sb.from('log_events').insert({
       user_id: userId, date, goal_id: goalId, verb: 'tap', payload,
-    }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true }).select('id').single();
-    if (error) throw error;
+    });
+    if (insertErr && insertErr.code !== '23505') throw insertErr;
+
+    const { data: logRow } = await sb.from('log_events')
+      .select('id')
+      .eq('user_id', userId).eq('date', date).eq('goal_id', goalId).eq('verb', 'tap').eq('payload', payload)
+      .maybeSingle();
     const logEventId = (logRow as { id?: string } | null)?.id;
 
-    // Mirror to Google Calendar; store event ID back for future delete/update
+    // Mirror to Google Calendar via outbox (durable, not fire-and-forget)
     const { data: goalRow } = await sb.from('goals').select('name').eq('user_id', userId).eq('id', goalId).single();
     const goalName = (goalRow as { name?: string } | null)?.name ?? goalId;
-    calendarLogEvent(userId, {
-      summary: `✓ ${goalName}${payload ? ` · ${payload}` : ''}`,
-      date,
-      description: payload || undefined,
-      refId: logEventId,
-    }).then(async (eventId) => {
-      if (eventId && logEventId) {
-        await sb.from('log_events').update({ google_event_id: eventId }).eq('id', logEventId).eq('user_id', userId);
-      }
-    }).catch(() => undefined);
+    await enqueueCalendarOp({
+      kind: 'log',
+      userId,
+      payload: { summary: `✓ ${goalName}${payload ? ` · ${payload}` : ''}`, date, description: payload || undefined, refId: logEventId },
+    }, sb);
+    try { await drainOutbox(userId, sb); } catch { /* non-fatal */ }
 
     return `Logged ${goalId} for ${date}.`;
   }
@@ -431,16 +450,28 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     return `${base}/${view}`;
   }
 
+  if (name === 'set_timezone') {
+    const tz = input['tz'] as string;
+    // Validate before saving
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+    const { error } = await sb.from('user_prefs').upsert(
+      { user_id: userId, timezone: tz, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' },
+    );
+    if (error) throw error;
+    return `Timezone set to ${tz}.`;
+  }
+
   return `Unknown tool: ${name}`;
 }
 
-async function executeTool(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
+async function executeTool(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
   const sb = serviceSupabase();
   const start = Date.now();
   let output: string | undefined;
   let error: string | undefined;
   try {
-    output = await executeToolInner(name, input, userId);
+    output = await executeToolInner(name, input, userId, today);
     console.log('[carter:tool:ok]', name, JSON.stringify(input), output.slice(0, 200));
     return output;
   } catch (err) {
@@ -448,12 +479,12 @@ async function executeTool(name: string, input: Record<string, unknown>, userId:
     console.log('[carter:tool:err]', name, error);
     throw err;
   } finally {
-    sb.from('carter_tool_calls').insert({
+    void Promise.resolve(sb.from('carter_tool_calls').insert({
       user_id: userId, tool_name: name, input,
       output: output?.slice(0, 2000) ?? null,
       error: error ?? null,
       duration_ms: Date.now() - start,
-    }).then(() => undefined).catch(() => undefined);
+    })).catch(() => undefined);
   }
 }
 
@@ -474,15 +505,20 @@ export async function runCarter(
   const baseURL = process.env['CARTER_LLM_BASE_URL'] ?? DEFAULT_BASE_URL;
   const model = process.env['CARTER_LLM_MODEL'] ?? DEFAULT_MODEL;
 
+  const sb = serviceSupabase();
+  const tz = await userTZ(userId, sb);
+  const today = todayInZone(tz);
+
   const client = new OpenAI({ apiKey, baseURL });
 
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: `${SYSTEM_PROMPT}\nToday's date: ${todayISO()}` },
+    { role: 'system', content: `${SYSTEM_PROMPT}\nToday's date: ${today}` },
     ...history.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
     { role: 'user', content: userMessage },
   ];
 
-  while (true) {
+  let round = 0;
+  while (round++ < MAX_ROUNDS) {
     const response = await client.chat.completions.create({
       model,
       messages,
@@ -491,20 +527,24 @@ export async function runCarter(
     });
 
     const choice = response.choices[0];
-    console.log('[carter:llm]', JSON.stringify({ finish_reason: choice.finish_reason, content: choice.message.content?.slice(0, 200), tool_calls: choice.message.tool_calls?.map(tc => tc.function.name) }));
     messages.push(choice.message);
 
     if (choice.finish_reason !== 'tool_calls' || !choice.message.tool_calls?.length) {
       return choice.message.content || '✓';
     }
 
+    const functionCalls = choice.message.tool_calls.filter(
+      (tc): tc is Extract<typeof tc, { type: 'function' }> => tc.type === 'function'
+    );
+    console.log('[carter:llm]', JSON.stringify({ finish_reason: choice.finish_reason, content: choice.message.content?.slice(0, 200), tool_calls: functionCalls.map(tc => tc.function.name) }));
+
     // Execute all tool calls in parallel
     const toolResults = await Promise.all(
-      choice.message.tool_calls.map(async (tc) => {
+      functionCalls.map(async (tc) => {
         let output: string;
         try {
           const input = JSON.parse(tc.function.arguments) as Record<string, unknown>;
-          output = await executeTool(tc.function.name, input, userId);
+          output = await executeTool(tc.function.name, input, userId, today);
         } catch (err) {
           output = `Error: ${err instanceof Error ? err.message : String(err)}`;
         }
@@ -518,4 +558,6 @@ export async function runCarter(
 
     messages.push(...toolResults);
   }
+
+  return '(Sorry, I ran out of thinking steps. Please try again.)';
 }

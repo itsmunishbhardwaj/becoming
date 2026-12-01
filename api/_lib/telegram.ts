@@ -15,9 +15,9 @@ function webhookSecret(): string {
 }
 
 function groqApiKey(): string {
-  const v = process.env['CARTER_LLM_API_KEY'];
-  if (!v) throw new Error('Missing CARTER_LLM_API_KEY');
-  return v;
+  const key = process.env['GROQ_API_KEY'] ?? process.env['CARTER_LLM_API_KEY'];
+  if (!key) throw new Error('GROQ_API_KEY not set');
+  return key;
 }
 
 export function verifySignature(sigHeader: string | undefined): boolean {
@@ -58,7 +58,7 @@ export async function transcribeVoice(fileId: string): Promise<string> {
 
   const fileName = filePath.split('/').pop() ?? 'voice.oga';
   const form = new globalThis.FormData();
-  form.append('file', new Blob([audioBuffer], { type: 'audio/ogg' }), fileName);
+  form.append('file', new Blob([new Uint8Array(audioBuffer)], { type: 'audio/ogg' }), fileName);
   form.append('model', 'whisper-large-v3-turbo');
   form.append('response_format', 'text');
 
@@ -86,6 +86,25 @@ export interface InboundMessage {
 
 export function parseUpdate(body: unknown): InboundMessage[] {
   const update = body as Record<string, unknown>;
+
+  if (update['callback_query']) {
+    const cq = update['callback_query'] as Record<string, unknown>;
+    const from = cq['from'] as Record<string, unknown>;
+    const tgId = String(from['id']);
+    // Answer the callback query to clear the spinner (fire-and-forget)
+    void fetch(`https://api.telegram.org/bot${botToken()}/answerCallbackQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callback_query_id: cq['id'] }),
+    });
+    return [{
+      messageId: `cq-${String(cq['id'])}`,
+      tgId,
+      text: (cq['data'] as string | undefined) ?? '',
+      timestamp: Date.now() / 1000,
+    }];
+  }
+
   const message = update['message'] as Record<string, unknown> | undefined;
   if (!message) return [];
   const chat = message['chat'] as Record<string, unknown>;
