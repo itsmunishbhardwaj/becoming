@@ -35,7 +35,6 @@ async function authedClient(userId: string): Promise<{ client: OAuth2Client; cal
     expiry_date: row.access_token_expires_at ? new Date(row.access_token_expires_at).getTime() : undefined,
   });
 
-  // Persist refreshed tokens back to DB
   client.on('tokens', async (tokens) => {
     const patch: Record<string, unknown> = { last_refreshed_at: new Date().toISOString() };
     if (tokens.access_token) patch['access_token'] = tokens.access_token;
@@ -46,17 +45,20 @@ async function authedClient(userId: string): Promise<{ client: OAuth2Client; cal
   return { client, calendarId: row.becoming_calendar_id, tasklistId: row.becoming_tasklist_id ?? '' };
 }
 
+// ── Calendar events ──────────────────────────────────────────────────────────
+
 export async function calendarLogEvent(userId: string, opts: {
   summary: string;
-  date: string;         // YYYY-MM-DD
+  date: string;
   description?: string;
-  colorId?: string;     // Google Calendar color id 1-11
-}): Promise<void> {
+  colorId?: string;
+  refId?: string;   // log_event UUID for extended properties + sync-back
+}): Promise<string | null> {
   const ctx = await authedClient(userId);
-  if (!ctx) return; // User hasn't connected Google — silent skip
+  if (!ctx) return null;
 
   const cal = google.calendar({ version: 'v3', auth: ctx.client });
-  await cal.events.insert({
+  const res = await cal.events.insert({
     calendarId: ctx.calendarId,
     requestBody: {
       summary: opts.summary,
@@ -64,23 +66,63 @@ export async function calendarLogEvent(userId: string, opts: {
       start: { date: opts.date },
       end: { date: opts.date },
       colorId: opts.colorId,
-      extendedProperties: { private: { becoming: 'v1', kind: 'log' } },
+      extendedProperties: {
+        private: {
+          becoming: 'v1',
+          kind: 'log',
+          ...(opts.refId ? { refId: opts.refId } : {}),
+        },
+      },
     },
   });
+  return res.data.id ?? null;
 }
 
-export async function calendarAddTask(userId: string, opts: {
-  title: string;
-  date: string;         // YYYY-MM-DD
-  tasklistId?: string;
+export async function calendarUpdateEvent(userId: string, eventId: string, opts: {
+  summary?: string;
+  description?: string;
+  date?: string;
 }): Promise<void> {
   const ctx = await authedClient(userId);
   if (!ctx) return;
 
+  const cal = google.calendar({ version: 'v3', auth: ctx.client });
+  const patch: Record<string, unknown> = {};
+  if (opts.summary !== undefined) patch['summary'] = opts.summary;
+  if (opts.description !== undefined) patch['description'] = opts.description;
+  if (opts.date !== undefined) {
+    patch['start'] = { date: opts.date };
+    patch['end'] = { date: opts.date };
+  }
+  await cal.events.patch({ calendarId: ctx.calendarId, eventId, requestBody: patch });
+}
+
+export async function calendarDeleteEvent(userId: string, eventId: string): Promise<void> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return;
+
+  const cal = google.calendar({ version: 'v3', auth: ctx.client });
+  await cal.events.delete({ calendarId: ctx.calendarId, eventId }).catch((err) => {
+    // 404 = already gone, 410 = permanently deleted — both are fine
+    if (err?.code === 404 || err?.code === 410) return;
+    throw err;
+  });
+}
+
+// ── Tasks ────────────────────────────────────────────────────────────────────
+
+export async function calendarAddTask(userId: string, opts: {
+  title: string;
+  date: string;
+  tasklistId?: string;
+}): Promise<string | null> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return null;
+
   const tasks = google.tasks({ version: 'v1', auth: ctx.client });
   const tl = opts.tasklistId ?? ctx.tasklistId;
-  if (!tl) return;
-  await tasks.tasks.insert({
+  if (!tl) return null;
+  const res = await tasks.tasks.insert({
     tasklist: tl,
     requestBody: {
       title: opts.title,
@@ -88,9 +130,97 @@ export async function calendarAddTask(userId: string, opts: {
       notes: 'Added via Becoming',
     },
   });
+  return res.data.id ?? null;
 }
 
-export async function calendarCompleteTask(_userId: string, _taskId: string): Promise<void> {
-  // Google Tasks completion not implemented in Phase C
-  // Task IDs in Supabase don't map to Google Task IDs without a sync table
+export async function calendarCompleteTask(userId: string, taskId: string, done: boolean): Promise<void> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return;
+
+  const tasks = google.tasks({ version: 'v1', auth: ctx.client });
+  const tl = ctx.tasklistId;
+  if (!tl) return;
+  await tasks.tasks.patch({
+    tasklist: tl,
+    task: taskId,
+    requestBody: { status: done ? 'completed' : 'needsAction' },
+  });
+}
+
+export async function calendarDeleteTask(userId: string, taskId: string): Promise<void> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return;
+
+  const tasks = google.tasks({ version: 'v1', auth: ctx.client });
+  const tl = ctx.tasklistId;
+  if (!tl) return;
+  await tasks.tasks.delete({ tasklist: tl, task: taskId }).catch((err) => {
+    if (err?.code === 404 || err?.code === 410) return;
+    throw err;
+  });
+}
+
+// ── Sync-back ────────────────────────────────────────────────────────────────
+
+export interface SyncChange {
+  eventId: string;
+  status: 'confirmed' | 'cancelled';
+  summary: string | null;
+  date: string | null;        // YYYY-MM-DD for all-day events
+  refId: string | null;       // becoming.refId extended property
+  kind: string | null;        // becoming.kind extended property
+}
+
+export async function calendarSyncChanges(userId: string): Promise<{ changes: SyncChange[]; nextSyncToken: string | null }> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return { changes: [], nextSyncToken: null };
+
+  const sb = serviceSupabase();
+  const { data: tokenRow } = await sb
+    .from('google_sync_tokens')
+    .select('sync_token')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  const cal = google.calendar({ version: 'v3', auth: ctx.client });
+
+  try {
+    const params: Record<string, unknown> = {
+      calendarId: ctx.calendarId,
+      privateExtendedProperty: 'becoming=v1',
+      showDeleted: true,
+    };
+    if (tokenRow?.sync_token) params['syncToken'] = tokenRow.sync_token;
+
+    const res = await cal.events.list(params as Parameters<typeof cal.events.list>[0]);
+    const items = res.data.items ?? [];
+    const nextSyncToken = res.data.nextSyncToken ?? null;
+
+    if (nextSyncToken) {
+      await sb.from('google_sync_tokens').upsert({
+        user_id: userId, sync_token: nextSyncToken, updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
+    }
+
+    const changes: SyncChange[] = items.map((e) => {
+      const priv = (e.extendedProperties?.private ?? {}) as Record<string, string>;
+      const startDate = e.start?.date ?? null;
+      return {
+        eventId: e.id ?? '',
+        status: (e.status === 'cancelled' ? 'cancelled' : 'confirmed') as SyncChange['status'],
+        summary: e.summary ?? null,
+        date: startDate,
+        refId: priv['refId'] ?? null,
+        kind: priv['kind'] ?? null,
+      };
+    });
+
+    return { changes, nextSyncToken };
+  } catch (err: unknown) {
+    // 410 Gone = sync token expired, do a full sync next time
+    if ((err as { code?: number }).code === 410) {
+      await sb.from('google_sync_tokens').delete().eq('user_id', userId);
+    }
+    return { changes: [], nextSyncToken: null };
+  }
 }

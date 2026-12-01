@@ -143,19 +143,23 @@ export async function readLogsInRange({ from, to }: { from: string; to: string }
 export async function appendLog(date: string, event: LogEvent): Promise<void> {
   const userId = await uid();
   const payload = eventPayload(event);
-  await supabase.from('log_events').upsert({
+  const { data } = await supabase.from('log_events').upsert({
     user_id: userId, date, goal_id: event.goalId, verb: event.verb,
     payload, time: event.time || null, duration_min: event.durationMin ?? null,
-  }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true });
-  gcalMirror({ kind: 'log', goalId: event.goalId, payload, date });
+  }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true }).select('id').single();
+  const logEventId = (data as { id?: string } | null)?.id;
+  gcalMirror({ op: 'log', logEventId, goalId: event.goalId, payload, date });
 }
 
 export async function deleteLogEvent(date: string, event: LogEvent): Promise<void> {
   const userId = await uid();
   const payload = eventPayload(event);
-  await supabase.from('log_events').delete()
+  const { data } = await supabase.from('log_events').delete()
     .eq('user_id', userId).eq('date', date).eq('goal_id', event.goalId)
-    .eq('verb', event.verb).eq('payload', payload);
+    .eq('verb', event.verb).eq('payload', payload)
+    .select('id').single();
+  const logEventId = (data as { id?: string } | null)?.id;
+  if (logEventId) gcalMirror({ op: 'delete-log', logEventId });
 }
 
 export async function saveNote(date: string, goalId: string, text: string): Promise<void> {
@@ -169,6 +173,7 @@ export async function saveNote(date: string, goalId: string, text: string): Prom
       updated_at: new Date().toISOString(),
     }, { onConflict: 'user_id,date,goal_id' });
   }
+  gcalMirror({ op: 'update-note', goalId, date, text: trimmed });
 }
 
 function rowToJournal(row: Record<string, unknown>): JournalEntry {
@@ -240,14 +245,16 @@ export async function addTask(date: string, title: string, goalId: string | null
   const nextOrder = (existing as Record<string, unknown>[] | null)?.length ? ((existing as Record<string, unknown>[])[0]['order'] as number + 1) : 0;
   const { data, error } = await supabase.from('tasks').insert({ user_id: userId, title, date, order: nextOrder, goal_id: goalId }).select().single();
   if (error) throw new Error(`addTask: ${error.message}`);
-  gcalMirror({ kind: 'task', title, date });
-  return rowToTask(data as Record<string, unknown>);
+  const task = rowToTask(data as Record<string, unknown>);
+  gcalMirror({ op: 'task', taskId: task.id, title, date });
+  return task;
 }
 
 export async function setTaskDone(id: string, done: boolean): Promise<Task> {
   const userId = await uid();
   const { data, error } = await supabase.from('tasks').update({ done, done_at: done ? new Date().toISOString() : null }).eq('user_id', userId).eq('id', id).select().single();
   if (error) throw new Error(`setTaskDone ${id}: ${error.message}`);
+  gcalMirror({ op: 'complete-task', taskId: id, done });
   return rowToTask(data as Record<string, unknown>);
 }
 
