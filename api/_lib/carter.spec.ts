@@ -17,4 +17,9 @@ describe('carter smoke', () => {
     expect(goalSlug('Morning run')).toBe('morning-run');
     expect(goalSlug('Morning run')).toBe(goalSlug('Morning run'));
   });
+
+  it('TOOL_NAMES includes dump_memory', async () => {
+    const { TOOL_NAMES } = await import('./carter.js');
+    expect(TOOL_NAMES).toContain('dump_memory');
+  });
 });
