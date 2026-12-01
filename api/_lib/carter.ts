@@ -1,7 +1,8 @@
 import OpenAI from 'openai';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources';
 import { serviceSupabase } from './supabase';
-import { calendarLogEvent, calendarAddTask, calendarCompleteTask } from './googleCalendar';
+import { calendarAddTask, calendarCompleteTask } from './googleCalendar';
+import { enqueueCalendarOp, drainOutbox } from './gcalOutbox';
 import { todayInZone, userTZ } from './time';
 
 export function goalSlug(name: string): string {
@@ -365,19 +366,15 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       .maybeSingle();
     const logEventId = (logRow as { id?: string } | null)?.id;
 
-    // Mirror to Google Calendar; store event ID back for future delete/update
+    // Mirror to Google Calendar via outbox (durable, not fire-and-forget)
     const { data: goalRow } = await sb.from('goals').select('name').eq('user_id', userId).eq('id', goalId).single();
     const goalName = (goalRow as { name?: string } | null)?.name ?? goalId;
-    calendarLogEvent(userId, {
-      summary: `✓ ${goalName}${payload ? ` · ${payload}` : ''}`,
-      date,
-      description: payload || undefined,
-      refId: logEventId,
-    }).then(async (eventId) => {
-      if (eventId && logEventId) {
-        await sb.from('log_events').update({ google_event_id: eventId }).eq('id', logEventId).eq('user_id', userId);
-      }
-    }).catch(() => undefined);
+    await enqueueCalendarOp({
+      kind: 'log',
+      userId,
+      payload: { summary: `✓ ${goalName}${payload ? ` · ${payload}` : ''}`, date, description: payload || undefined, refId: logEventId },
+    }, sb);
+    try { await drainOutbox(userId, sb); } catch { /* non-fatal */ }
 
     return `Logged ${goalId} for ${date}.`;
   }
