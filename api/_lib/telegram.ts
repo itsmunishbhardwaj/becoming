@@ -14,6 +14,12 @@ function webhookSecret(): string {
   return v;
 }
 
+function groqApiKey(): string {
+  const v = process.env['CARTER_LLM_API_KEY'];
+  if (!v) throw new Error('Missing CARTER_LLM_API_KEY');
+  return v;
+}
+
 export function verifySignature(sigHeader: string | undefined): boolean {
   if (!sigHeader) return false;
   const expected = webhookSecret();
@@ -33,11 +39,49 @@ export async function sendText(chatId: string, text: string): Promise<void> {
   }
 }
 
+async function getFilePath(fileId: string): Promise<string> {
+  const res = await fetch(`${BASE}/bot${botToken()}/getFile?file_id=${fileId}`);
+  if (!res.ok) throw new Error(`getFile failed ${res.status}`);
+  const json = await res.json() as { result: { file_path: string } };
+  return json.result.file_path;
+}
+
+async function downloadFile(filePath: string): Promise<Buffer> {
+  const res = await fetch(`${BASE}/file/bot${botToken()}/${filePath}`);
+  if (!res.ok) throw new Error(`downloadFile failed ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+export async function transcribeVoice(fileId: string): Promise<string> {
+  const filePath = await getFilePath(fileId);
+  const audioBuffer = await downloadFile(filePath);
+
+  const fileName = filePath.split('/').pop() ?? 'voice.oga';
+  const form = new globalThis.FormData();
+  form.append('file', new Blob([audioBuffer], { type: 'audio/ogg' }), fileName);
+  form.append('model', 'whisper-large-v3-turbo');
+  form.append('response_format', 'text');
+
+  const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${groqApiKey()}` },
+    body: form,
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Whisper transcription failed ${res.status}: ${body}`);
+  }
+
+  return (await res.text()).trim();
+}
+
 export interface InboundMessage {
   messageId: string;
   tgId: string;
   text: string;
   timestamp: number;
+  voiceFileId?: string;
 }
 
 export function parseUpdate(body: unknown): InboundMessage[] {
@@ -53,9 +97,10 @@ export function parseUpdate(body: unknown): InboundMessage[] {
     return [{ messageId, tgId, text: message['text'].trim(), timestamp }];
   }
 
-  // Voice / audio — reply with a prompt to type instead
   if (message['voice'] || message['audio']) {
-    return [{ messageId, tgId, text: '__unsupported_audio__', timestamp }];
+    const obj = (message['voice'] ?? message['audio']) as Record<string, unknown>;
+    const fileId = obj['file_id'] as string;
+    return [{ messageId, tgId, text: '', voiceFileId: fileId, timestamp }];
   }
 
   return [];

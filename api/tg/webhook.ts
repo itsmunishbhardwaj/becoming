@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { serviceSupabase } from '../_lib/supabase';
-import { verifySignature, sendText, parseUpdate } from '../_lib/telegram';
+import { verifySignature, sendText, transcribeVoice, parseUpdate } from '../_lib/telegram';
 import { runCarter } from '../_lib/carter';
 import type { CarterMessage } from '../_lib/carter';
 
@@ -22,7 +22,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const messages = parseUpdate(req.body);
   for (const msg of messages) {
     try {
-      await processMessage(msg.tgId, msg.messageId, msg.text);
+      let text = msg.text;
+      if (msg.voiceFileId) {
+        try {
+          text = await transcribeVoice(msg.voiceFileId);
+          console.log(`[carter:voice] transcribed ${msg.voiceFileId.slice(0, 8)}…: "${text.slice(0, 80)}"`);
+        } catch (err) {
+          console.error('[carter:voice] transcription failed:', err);
+          await sendText(msg.tgId, "Couldn't transcribe that. Try again or type your message.");
+          continue;
+        }
+      }
+      if (!text) continue;
+      await processMessage(msg.tgId, msg.messageId, text);
     } catch (err) {
       console.error('[carter] processMessage error:', err);
     }
@@ -41,12 +53,6 @@ async function processMessage(tgId: string, messageId: string, text: string): Pr
   if (dedupError) {
     if (dedupError.code === '23505') return;
     throw dedupError;
-  }
-
-  // Audio not supported yet
-  if (text === '__unsupported_audio__') {
-    await sendText(tgId, "Voice messages aren't supported yet. Type your message.");
-    return;
   }
 
   // Look up linked user
