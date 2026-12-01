@@ -185,14 +185,12 @@ export async function calendarSyncChanges(userId: string): Promise<{ changes: Sy
   const cal = google.calendar({ version: 'v3', auth: ctx.client });
 
   try {
-    const params: Record<string, unknown> = {
+    const res = await cal.events.list({
       calendarId: ctx.calendarId,
-      privateExtendedProperty: 'becoming=v1',
+      privateExtendedProperty: ['becoming=v1'],
       showDeleted: true,
-    };
-    if (tokenRow?.sync_token) params['syncToken'] = tokenRow.sync_token;
-
-    const res = await cal.events.list(params as Parameters<typeof cal.events.list>[0]);
+      ...(tokenRow?.sync_token ? { syncToken: tokenRow.sync_token } : {}),
+    });
     const items = res.data.items ?? [];
     const nextSyncToken = res.data.nextSyncToken ?? null;
 
@@ -216,9 +214,9 @@ export async function calendarSyncChanges(userId: string): Promise<{ changes: Sy
     });
 
     return { changes, nextSyncToken };
-  } catch (err: unknown) {
+  } catch (e: unknown) {
     // 410 Gone = sync token expired, do a full sync next time
-    if ((err as { code?: number }).code === 410) {
+    if ((e as { code?: number }).code === 410) {
       await sb.from('google_sync_tokens').delete().eq('user_id', userId);
     }
     return { changes: [], nextSyncToken: null };

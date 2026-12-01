@@ -58,7 +58,7 @@ export async function transcribeVoice(fileId: string): Promise<string> {
 
   const fileName = filePath.split('/').pop() ?? 'voice.oga';
   const form = new globalThis.FormData();
-  form.append('file', new Blob([audioBuffer], { type: 'audio/ogg' }), fileName);
+  form.append('file', new Blob([new Uint8Array(audioBuffer)], { type: 'audio/ogg' }), fileName);
   form.append('model', 'whisper-large-v3-turbo');
   form.append('response_format', 'text');
 

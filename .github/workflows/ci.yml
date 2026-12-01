@@ -27,3 +27,9 @@ jobs:
 
       - name: Build
         run: npx ng build --configuration=production
+
+      - name: API type-check
+        run: npx tsc -p api --noEmit
+
+      - name: API tests
+        run: cd api && npx vitest run

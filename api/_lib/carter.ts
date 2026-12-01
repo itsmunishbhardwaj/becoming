@@ -448,12 +448,12 @@ async function executeTool(name: string, input: Record<string, unknown>, userId:
     console.log('[carter:tool:err]', name, error);
     throw err;
   } finally {
-    sb.from('carter_tool_calls').insert({
+    void Promise.resolve(sb.from('carter_tool_calls').insert({
       user_id: userId, tool_name: name, input,
       output: output?.slice(0, 2000) ?? null,
       error: error ?? null,
       duration_ms: Date.now() - start,
-    }).then(() => undefined).catch(() => undefined);
+    })).catch(() => undefined);
   }
 }
 
@@ -491,16 +491,20 @@ export async function runCarter(
     });
 
     const choice = response.choices[0];
-    console.log('[carter:llm]', JSON.stringify({ finish_reason: choice.finish_reason, content: choice.message.content?.slice(0, 200), tool_calls: choice.message.tool_calls?.map(tc => tc.function.name) }));
     messages.push(choice.message);
 
     if (choice.finish_reason !== 'tool_calls' || !choice.message.tool_calls?.length) {
       return choice.message.content || '✓';
     }
 
+    const functionCalls = choice.message.tool_calls.filter(
+      (tc): tc is Extract<typeof tc, { type: 'function' }> => tc.type === 'function'
+    );
+    console.log('[carter:llm]', JSON.stringify({ finish_reason: choice.finish_reason, content: choice.message.content?.slice(0, 200), tool_calls: functionCalls.map(tc => tc.function.name) }));
+
     // Execute all tool calls in parallel
     const toolResults = await Promise.all(
-      choice.message.tool_calls.map(async (tc) => {
+      functionCalls.map(async (tc) => {
         let output: string;
         try {
           const input = JSON.parse(tc.function.arguments) as Record<string, unknown>;
