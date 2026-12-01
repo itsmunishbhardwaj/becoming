@@ -11,4 +11,10 @@ describe('carter smoke', () => {
     expect(typeof mod.MAX_ROUNDS).toBe('number');
     expect(mod.MAX_ROUNDS).toBeLessThanOrEqual(10);
   });
+
+  it('create_goal slug is deterministic for the same name', async () => {
+    const { goalSlug } = await import('./carter.js');
+    expect(goalSlug('Morning run')).toBe('morning-run');
+    expect(goalSlug('Morning run')).toBe(goalSlug('Morning run'));
+  });
 });

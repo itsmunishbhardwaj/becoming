@@ -4,6 +4,10 @@ import { serviceSupabase } from './supabase';
 import { calendarLogEvent, calendarAddTask, calendarCompleteTask } from './googleCalendar';
 import { todayInZone, userTZ } from './time';
 
+export function goalSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
+}
+
 const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const MAX_ROUNDS = 10;
@@ -72,7 +76,7 @@ const TOOLS: ChatCompletionTool[] = [
       parameters: { type: 'object', required: ['name', 'cat'], properties: {
         name: { type: 'string', description: 'Short goal name.' },
         ambition: { type: 'string', description: "Why this matters, in the user's own words." },
-        cat: { type: 'string', enum: ['health', 'work', 'finance', 'relationships', 'growth', 'creative', 'other'] },
+        cat: { type: 'string', enum: ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'], description: "Use 'career' for work/job goals, 'creativity' for creative goals, 'reading' for learning/books." },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
       }},
     },
@@ -223,8 +227,13 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const cat = (input['cat'] as string) ?? 'other';
     const ambition = (input['ambition'] as string) ?? goalName;
     const endDate = (input['end_date'] as string) ?? `${new Date().getFullYear()}-12-31`;
-    const id = goalName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
-    const { error } = await sb.from('goals').upsert({
+    const id = goalSlug(goalName);
+
+    // No-overwrite: check for existing goal first
+    const { data: existing } = await sb.from('goals').select('id').eq('user_id', userId).eq('id', id).maybeSingle();
+    if (existing) return `Goal "${goalName}" already exists (id: ${id}).`;
+
+    const { error } = await sb.from('goals').insert({
       id, user_id: userId, name: goalName, cat,
       type: 'tracker', state: 'active',
       baseline: null, target: null,
@@ -233,7 +242,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       rounds: [], how_we_get_there: '',
       indicators: { right: [], wrong: [], stall: [] },
       goal_time: null,
-    }, { onConflict: 'user_id,id' });
+    });
     if (error) throw error;
     return `Goal created: "${goalName}" (id: ${id}).`;
   }
@@ -343,10 +352,17 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const goalId = input['goal_id'] as string;
     const payload = (input['payload'] as string) ?? '';
     const date = (input['date'] as string) ?? today;
-    const { data: logRow, error } = await sb.from('log_events').upsert({
+
+    // Insert; on duplicate key ignore and fetch existing
+    const { error: insertErr } = await sb.from('log_events').insert({
       user_id: userId, date, goal_id: goalId, verb: 'tap', payload,
-    }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true }).select('id').single();
-    if (error) throw error;
+    });
+    if (insertErr && insertErr.code !== '23505') throw insertErr;
+
+    const { data: logRow } = await sb.from('log_events')
+      .select('id')
+      .eq('user_id', userId).eq('date', date).eq('goal_id', goalId).eq('verb', 'tap').eq('payload', payload)
+      .maybeSingle();
     const logEventId = (logRow as { id?: string } | null)?.id;
 
     // Mirror to Google Calendar; store event ID back for future delete/update
