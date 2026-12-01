@@ -83,7 +83,8 @@ When the user wants to sharpen, clarify, or define a task:
 1. Call start_refine with the item_id.
 2. Ask the first question the tool returns. Wait for their answer.
 3. Call update_item with the answer. The tool returns the next question or null when done.
-4. When done, call finish_refine. Report: "Done — <title> is ready."`;
+4. When done, call finish_refine. Report: "Done — <title> is ready."
+At 3 attempts on the same item, say: "This has come up 3 times. Smaller, a different time, or let it go?" — equal weight to all three.`;
 
 // ── Tool definitions ────────────────────────────────────────────────────────
 

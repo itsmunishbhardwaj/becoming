@@ -22,4 +22,12 @@ describe('carter smoke', () => {
     const { TOOL_NAMES } = await import('./carter.js');
     expect(TOOL_NAMES).toContain('dump_memory');
   });
+
+  it('TOOL_NAMES includes refine tools', async () => {
+    const { TOOL_NAMES } = await import('./carter.js');
+    expect(TOOL_NAMES).toContain('start_refine');
+    expect(TOOL_NAMES).toContain('update_item');
+    expect(TOOL_NAMES).toContain('release_item');
+    expect(TOOL_NAMES).toContain('finish_refine');
+  });
 });
