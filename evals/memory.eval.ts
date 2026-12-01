@@ -22,7 +22,8 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
 const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY) as ReturnType<typeof createClient>;
 
 // Eval user — must exist in profiles table or be created
-const EVAL_USER_ID = 'eval-memory-00000000-0000-0000-0000-000000000000';
+// Must exist in auth.users — create once via Supabase dashboard or migration
+const EVAL_USER_ID = process.env['EVAL_USER_ID'] ?? '00000000-0000-0000-0000-000000000001';
 
 interface Result {
   index: number;

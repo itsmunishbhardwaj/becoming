@@ -23,7 +23,7 @@ const ACTION_VERBS = new Set([
 ]);
 
 const REPEAT_PATTERN = /every\s+day|daily|each\s+morning|each\s+week|every\s+week|every\s+morning|regularly/i;
-const GOAL_SEED_PATTERN = /become|be a\b|be an\b|want to be|i am a|i want to/i;
+const GOAL_SEED_PATTERN = /^(become|be a\b|be an\b|want to be|i am a|i want to)/i;
 
 export function classifyItem(
   title: string,
@@ -85,13 +85,17 @@ export async function refineItem(
       .eq('id', itemId)
       .maybeSingle();
     if (current) {
-      const merged = {
-        title: (patch.title ?? (current as MindItem).title) as string,
-        done_when: patch.done_when !== undefined ? patch.done_when : (current as MindItem).done_when,
-        estimate_min: patch.estimate_min !== undefined ? patch.estimate_min : (current as MindItem).estimate_min,
-      };
-      const result = validateReady(merged);
-      if (result.ready) update['status'] = 'ready';
+      const currentItem = current as MindItem;
+      const closedStatuses = ['released', 'done', 'became_goal'] as const;
+      if (!closedStatuses.includes(currentItem.status as typeof closedStatuses[number])) {
+        const merged = {
+          title: (patch.title ?? currentItem.title) as string,
+          done_when: patch.done_when !== undefined ? patch.done_when : currentItem.done_when,
+          estimate_min: patch.estimate_min !== undefined ? patch.estimate_min : currentItem.estimate_min,
+        };
+        const result = validateReady(merged);
+        if (result.ready) update['status'] = 'ready';
+      }
     }
   }
 
@@ -133,8 +137,24 @@ export async function upsertSession(
       .from('carter_sessions')
       .update({ kind, state, updated_at: new Date().toISOString() })
       .eq('id', existing.id);
-  } else {
-    await sb.from('carter_sessions').insert({ user_id: userId, kind, state, status: 'open' });
+    return;
+  }
+  const { error } = await sb
+    .from('carter_sessions')
+    .insert({ user_id: userId, kind, state, status: 'open' });
+  if (error) {
+    // 23505 = unique_violation — another session opened concurrently; update it
+    if ((error as { code?: string }).code === '23505') {
+      const race = await getOpenSession(userId, sb);
+      if (race) {
+        await sb
+          .from('carter_sessions')
+          .update({ kind, state, updated_at: new Date().toISOString() })
+          .eq('id', race.id);
+        return;
+      }
+    }
+    throw error;
   }
 }
 

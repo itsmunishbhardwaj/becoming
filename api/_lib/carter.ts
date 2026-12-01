@@ -578,12 +578,15 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const itemId = input['item_id'] as string;
     const { data: item } = await sb
       .from('mind_items')
-      .select('id,title,kind,done_when,estimate_min')
+      .select('id,title,kind,status,done_when,estimate_min')
       .eq('user_id', userId)
       .eq('id', itemId)
       .maybeSingle();
     if (!item) return `Item ${itemId} not found.`;
-    const it = item as Pick<MindItem, 'id' | 'title' | 'kind' | 'done_when' | 'estimate_min'>;
+    const it = item as Pick<MindItem, 'id' | 'title' | 'kind' | 'status' | 'done_when' | 'estimate_min'>;
+    if (['released', 'done', 'became_goal'].includes(it.status)) {
+      return `Can't refine — this item is ${it.status}.`;
+    }
     const detectedKind = classifyItem(it.title, it.done_when, it.estimate_min);
     const validation = validateReady({ title: it.title, done_when: it.done_when, estimate_min: it.estimate_min });
     await upsertSession(userId, 'refine', { item_id: itemId, questions: 0 }, sb);
@@ -625,13 +628,18 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       .eq('user_id', userId)
       .eq('id', itemId)
       .maybeSingle();
-    await sb.from('mind_items').update({
+    const { error: releaseErr } = await sb.from('mind_items').update({
       status: 'released',
       released_note: note ?? null,
       closed_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq('user_id', userId).eq('id', itemId);
-    await closeSession(userId, sb);
+    if (releaseErr) throw releaseErr;
+    // Only close the session if it's a refine session for this item
+    const session = await getOpenSession(userId, sb);
+    if (session?.kind === 'refine' && session.state['item_id'] === itemId) {
+      await closeSession(userId, sb);
+    }
     const title = (item as { title?: string } | null)?.title ?? itemId;
     return `Let go of "${title}".${note ? ` (${note})` : ''}`;
   }

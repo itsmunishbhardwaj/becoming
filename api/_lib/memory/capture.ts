@@ -84,40 +84,47 @@ export async function captureItems(
     splitItems.push({ title: clause, span: clause });
   }
 
-  // Delete the fallback row and insert individual items
+  // Delete fallback row then batch-insert all items atomically
   await sb.from('mind_items').delete().eq('id', fallbackId);
 
-  const inserted: Array<{ id: string; title: string; kind: 'unsorted' }> = [];
-  for (const item of splitItems) {
-    const { data: row, error } = await sb
-      .from('mind_items')
-      .insert({
-        user_id: userId,
-        raw_text: rawText,
-        title: item.title.slice(0, 120),
-        kind: 'unsorted',
-        status: 'captured',
-        capture_id: captureId,
-      })
-      .select('id,title')
-      .single();
-    if (error) throw error;
-    inserted.push({ id: (row as { id: string }).id, title: (row as { title: string }).title, kind: 'unsorted' });
-  }
+  const rows = splitItems.map((item) => ({
+    user_id: userId,
+    raw_text: rawText,
+    title: item.title.slice(0, 120),
+    kind: 'unsorted' as const,
+    status: 'captured' as const,
+    capture_id: captureId,
+  }));
 
-  // Duplicate check via pg_trgm RPC
+  const { data: batchRows, error: batchErr } = await sb
+    .from('mind_items')
+    .insert(rows)
+    .select('id,title');
+  if (batchErr) throw batchErr;
+
+  const inserted = (batchRows ?? []).map((row) => ({
+    id: (row as { id: string }).id,
+    title: (row as { title: string }).title,
+    kind: 'unsorted' as const,
+  }));
+
+  // Duplicate check via pg_trgm RPC — non-fatal if unavailable
   const duplicates: CaptureResult['duplicates'] = [];
-  for (const item of inserted) {
-    const { data: similar } = await sb.rpc('find_similar_items', {
-      p_user_id: userId,
-      p_title: item.title,
-      p_threshold: 0.6,
-    });
-    for (const sim of (similar ?? []) as Array<{ id: string; title: string; similarity: number }>) {
-      if (sim.id !== item.id) {
-        duplicates.push({ title: item.title, existingId: sim.id, similarity: sim.similarity });
+  try {
+    for (const item of inserted) {
+      const { data: similar } = await sb.rpc('find_similar_items', {
+        p_user_id: userId,
+        p_title: item.title,
+        p_threshold: 0.6,
+      });
+      for (const sim of (similar ?? []) as Array<{ id: string; title: string; similarity: number }>) {
+        if (sim.id !== item.id) {
+          duplicates.push({ title: item.title, existingId: sim.id, similarity: sim.similarity });
+        }
       }
     }
+  } catch {
+    // pg_trgm unavailable or RPC error — skip dedup, items are saved
   }
 
   return { items: inserted, duplicates, llmDown: false };
