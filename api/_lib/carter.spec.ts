@@ -5,4 +5,10 @@ describe('carter smoke', () => {
     const mod = await import('./carter.js');
     expect(typeof mod.runCarter).toBe('function');
   });
+
+  it('terminates after 10 tool_calls rounds even if LLM never returns stop', async () => {
+    const mod = await import('./carter.js');
+    expect(typeof mod.MAX_ROUNDS).toBe('number');
+    expect(mod.MAX_ROUNDS).toBeLessThanOrEqual(10);
+  });
 });

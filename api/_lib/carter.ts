@@ -4,8 +4,9 @@ import { serviceSupabase } from './supabase';
 import { calendarLogEvent, calendarAddTask, calendarCompleteTask } from './googleCalendar';
 import { todayInZone, userTZ } from './time';
 
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
-const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
+const DEFAULT_MODEL = 'openai/gpt-oss-120b';
+const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+export const MAX_ROUNDS = 10;
 
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
 
@@ -503,7 +504,8 @@ export async function runCarter(
     { role: 'user', content: userMessage },
   ];
 
-  while (true) {
+  let round = 0;
+  while (round++ < MAX_ROUNDS) {
     const response = await client.chat.completions.create({
       model,
       messages,
@@ -543,4 +545,6 @@ export async function runCarter(
 
     messages.push(...toolResults);
   }
+
+  return '(Sorry, I ran out of thinking steps. Please try again.)';
 }

@@ -15,9 +15,9 @@ function webhookSecret(): string {
 }
 
 function groqApiKey(): string {
-  const v = process.env['CARTER_LLM_API_KEY'];
-  if (!v) throw new Error('Missing CARTER_LLM_API_KEY');
-  return v;
+  const key = process.env['GROQ_API_KEY'] ?? process.env['CARTER_LLM_API_KEY'];
+  if (!key) throw new Error('GROQ_API_KEY not set');
+  return key;
 }
 
 export function verifySignature(sigHeader: string | undefined): boolean {
