@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources';
 import { serviceSupabase } from './supabase';
-import { calendarLogEvent, calendarAddTask } from './googleCalendar';
+import { calendarLogEvent, calendarAddTask, calendarCompleteTask } from './googleCalendar';
 
 const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
 const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
@@ -337,18 +337,24 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const goalId = input['goal_id'] as string;
     const payload = (input['payload'] as string) ?? '';
     const date = (input['date'] as string) ?? today;
-    const { error } = await sb.from('log_events').upsert({
+    const { data: logRow, error } = await sb.from('log_events').upsert({
       user_id: userId, date, goal_id: goalId, verb: 'tap', payload,
-    }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true });
+    }, { onConflict: 'user_id,date,goal_id,verb,payload', ignoreDuplicates: true }).select('id').single();
     if (error) throw error;
+    const logEventId = (logRow as { id?: string } | null)?.id;
 
-    // Mirror to Google Calendar (fire-and-forget — don't block reply if GCal fails)
+    // Mirror to Google Calendar; store event ID back for future delete/update
     const { data: goalRow } = await sb.from('goals').select('name').eq('user_id', userId).eq('id', goalId).single();
     const goalName = (goalRow as { name?: string } | null)?.name ?? goalId;
     calendarLogEvent(userId, {
-      summary: goalName + (payload ? `: ${payload}` : ''),
+      summary: `✓ ${goalName}${payload ? ` · ${payload}` : ''}`,
       date,
       description: payload || undefined,
+      refId: logEventId,
+    }).then(async (eventId) => {
+      if (eventId && logEventId) {
+        await sb.from('log_events').update({ google_event_id: eventId }).eq('id', logEventId).eq('user_id', userId);
+      }
     }).catch(() => undefined);
 
     return `Logged ${goalId} for ${date}.`;
@@ -380,11 +386,16 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const goalId = (input['goal_id'] as string) ?? null;
     const { data: existing } = await sb.from('tasks').select('order').eq('user_id', userId).eq('date', date).order('order', { ascending: false }).limit(1);
     const nextOrder = existing?.length ? (existing[0].order as number) + 1 : 0;
-    const { error } = await sb.from('tasks').insert({ user_id: userId, title, date, order: nextOrder, goal_id: goalId });
+    const { data: taskRow, error } = await sb.from('tasks').insert({ user_id: userId, title, date, order: nextOrder, goal_id: goalId }).select('id').single();
     if (error) throw error;
+    const taskId = (taskRow as { id?: string } | null)?.id;
 
-    // Mirror to Google Tasks (fire-and-forget)
-    calendarAddTask(userId, { title, date }).catch(() => undefined);
+    // Mirror to Google Tasks; store task ID back
+    calendarAddTask(userId, { title, date }).then(async (googleTaskId) => {
+      if (googleTaskId && taskId) {
+        await sb.from('tasks').update({ google_task_id: googleTaskId }).eq('id', taskId).eq('user_id', userId);
+      }
+    }).catch(() => undefined);
 
     return `Task added: "${title}" for ${date}.`;
   }
@@ -392,8 +403,12 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (name === 'complete_task') {
     const taskId = input['task_id'] as string;
     const done = input['done'] as boolean;
-    const { error } = await sb.from('tasks').update({ done, done_at: done ? new Date().toISOString() : null }).eq('user_id', userId).eq('id', taskId);
+    const { data: taskRow, error } = await sb.from('tasks').update({ done, done_at: done ? new Date().toISOString() : null }).eq('user_id', userId).eq('id', taskId).select('google_task_id').single();
     if (error) throw error;
+    const googleTaskId = (taskRow as { google_task_id?: string | null } | null)?.google_task_id;
+    if (googleTaskId) {
+      calendarCompleteTask(userId, googleTaskId, done).catch(() => undefined);
+    }
     return `Task ${taskId} marked ${done ? 'done' : 'undone'}.`;
   }
 
