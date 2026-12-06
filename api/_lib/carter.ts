@@ -301,6 +301,16 @@ export const TOOL_SCHEMAS = TOOLS.map((t) => (t as { type: 'function'; function:
 
 // ── Tool execution ──────────────────────────────────────────────────────────
 
+/** True when the user owns a goal with this id (any state). */
+async function goalExists(sb: ReturnType<typeof serviceSupabase>, userId: string, goalId: string): Promise<boolean> {
+  if (typeof goalId !== 'string' || !goalId) return false;
+  const { data } = await sb.from('goals').select('id').eq('user_id', userId).eq('id', goalId).maybeSingle();
+  return !!data;
+}
+
+const goalNotFound = (goalId: unknown): string =>
+  `Error: Goal "${String(goalId)}" not found. Call list_goals for valid goal ids.`;
+
 async function executeToolInner(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
   if (PLAN_TOOL_NAMES.has(name)) return executePlanTool(name, input, userId);
 
@@ -340,6 +350,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'update_goal') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const patch: Record<string, unknown> = {};
     if (input['name']) patch['name'] = input['name'];
     if (input['ambition']) patch['ambition'] = input['ambition'];
@@ -354,6 +365,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (name === 'update_goal_state') {
     const goalId = input['goal_id'] as string;
     const state = input['state'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const { error } = await sb.from('goals').update({ state }).eq('user_id', userId).eq('id', goalId);
     if (error) throw error;
     return `Goal ${goalId} state → ${state}.`;
@@ -361,6 +373,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'get_goal_history') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const days = (input['days'] as number) ?? 30;
     const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
     const { data, error } = await sb.from('log_events').select('date,payload').eq('user_id', userId).eq('goal_id', goalId).gte('date', since).order('date', { ascending: false });
@@ -371,6 +384,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'get_streak') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const yearStart = `${today.slice(0, 4)}-01-01`;
     const monthStart = `${today.slice(0, 7)}-01`;
 
@@ -414,6 +428,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'break_down_goal') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const steps = input['steps'] as string[];
     const startDate = (input['start_date'] as string) ?? today;
 
@@ -441,6 +456,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'log_goal') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const payload = (input['payload'] as string) ?? '';
     const date = (input['date'] as string) ?? today;
 
@@ -471,6 +487,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'save_note') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const text = (input['text'] as string).trim();
     const date = (input['date'] as string) ?? today;
     if (!text) {
