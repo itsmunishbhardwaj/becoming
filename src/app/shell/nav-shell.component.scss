@@ -162,8 +162,16 @@
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  gap: 4px;
+  gap: 3px;
   position: relative;
+  min-width: 0;
+  color: var(--paper-faint);
+}
+
+.bottom-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
 }
 
 .bottom-label {
@@ -173,19 +181,13 @@
   transition: color 150ms ease, font-weight 150ms ease;
 }
 
-.bottom-tab--active .bottom-label {
+.bottom-tab--active {
   color: var(--paper-ink);
-  font-weight: 500;
+
+  .bottom-label { font-weight: 500; }
 }
 
-.bottom-tab--active::after {
-  content: '';
-  position: absolute;
-  bottom: 10px;
-  width: 4px; height: 4px;
-  border-radius: 50%;
-  background: var(--paper-ink);
-}
+
 
 .content--bottom {
   padding-bottom: calc(60px + env(safe-area-inset-bottom));
