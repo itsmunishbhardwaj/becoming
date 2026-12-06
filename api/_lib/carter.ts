@@ -8,6 +8,7 @@ import { captureItems } from './memory/capture.js';
 import { recallItems } from './memory/recall.js';
 import { classifyItem, validateReady, refineItem, getOpenSession, upsertSession, closeSession } from './memory/refine.js';
 import type { MindItem } from './memory/types.js';
+import { PLAN_TOOLS, PLAN_TOOL_NAMES, PLAN_PROMPT, executePlanTool } from './planner/tools.js';
 
 export function goalSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
@@ -84,7 +85,7 @@ When the user wants to sharpen, clarify, or define a task:
 2. Ask the first question the tool returns. Wait for their answer.
 3. Call update_item with the answer. The tool returns the next question or null when done.
 4. When done, call finish_refine. Report: "Done — <title> is ready."
-At 3 attempts on the same item, say: "This has come up 3 times. Smaller, a different time, or let it go?" — equal weight to all three.`;
+At 3 attempts on the same item, say: "This has come up 3 times. Smaller, a different time, or let it go?" — equal weight to all three.${PLAN_PROMPT}`;
 
 // ── Tool definitions ────────────────────────────────────────────────────────
 
@@ -288,6 +289,8 @@ const TOOLS: ChatCompletionTool[] = [
       parameters: { type: 'object', properties: {} },
     },
   },
+  // ── Planner tools ───────────────────────────────────────────────────────────
+  ...PLAN_TOOLS,
 ];
 
 export const TOOL_NAMES = TOOLS.map((t) => (t as { type: 'function'; function: { name: string } }).function.name);
@@ -295,6 +298,8 @@ export const TOOL_NAMES = TOOLS.map((t) => (t as { type: 'function'; function: {
 // ── Tool execution ──────────────────────────────────────────────────────────
 
 async function executeToolInner(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
+  if (PLAN_TOOL_NAMES.has(name)) return executePlanTool(name, input, userId);
+
   const sb = serviceSupabase();
 
   if (name === 'list_goals') {

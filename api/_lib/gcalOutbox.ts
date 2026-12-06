@@ -1,8 +1,8 @@
-import { calendarLogEvent } from './googleCalendar';
+import { calendarLogEvent, calendarCreateBlock, calendarPatchBlock, calendarDeleteEvent } from './googleCalendar';
 import { serviceSupabase } from './supabase';
 
 export interface CalendarOp {
-  kind: 'log' | 'delete-log' | 'task' | 'complete-task' | 'delete-task';
+  kind: 'log' | 'delete-log' | 'task' | 'complete-task' | 'delete-task' | 'block' | 'update-block' | 'delete-block';
   userId: string;
   payload: Record<string, unknown>;
 }
@@ -70,6 +70,36 @@ async function executeOp(userId: string, kind: CalendarOp['kind'], payload: Reco
       description: payload['description'] as string | undefined,
       refId: payload['refId'] as string | undefined,
     });
+    return;
+  }
+  if (kind === 'block') {
+    const blockId = payload['blockId'] as string;
+    const eventId = await calendarCreateBlock(userId, {
+      summary: payload['summary'] as string,
+      startISO: payload['startISO'] as string,
+      endISO: payload['endISO'] as string,
+      timeZone: payload['timeZone'] as string,
+      refId: blockId,
+    });
+    if (eventId && blockId) {
+      await serviceSupabase().from('plan_blocks').update({ gcal_event_id: eventId }).eq('id', blockId).eq('user_id', userId);
+    }
+    return;
+  }
+  if (kind === 'update-block') {
+    const eventId = payload['eventId'] as string | undefined;
+    if (!eventId) return;
+    await calendarPatchBlock(userId, eventId, {
+      summary: payload['summary'] as string | undefined,
+      startISO: payload['startISO'] as string | undefined,
+      endISO: payload['endISO'] as string | undefined,
+      timeZone: payload['timeZone'] as string | undefined,
+    });
+    return;
+  }
+  if (kind === 'delete-block') {
+    const eventId = payload['eventId'] as string | undefined;
+    if (eventId) await calendarDeleteEvent(userId, eventId);
     return;
   }
   // delete-log, task, complete-task, delete-task handled in later phases

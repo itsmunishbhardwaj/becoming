@@ -134,3 +134,11 @@
 .btn--ghost {
   background: transparent;
 }
+
+.settings__header--sub { margin-top: 40px; }
+.settings__header--sub h2 { font-family: var(--font-serif); font-weight: 400; font-size: 24px; margin: 0 0 8px; }
+.prefs { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 18px; padding: 18px; }
+.prefs label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--paper-dim); }
+.prefs label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--paper-ink); font-size: 13.5px; }
+.prefs input:not([type='checkbox']) { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--paper-line); border-radius: 8px; background: var(--paper-bg); color: var(--paper-ink); }
+.prefs__actions { grid-column: 1 / -1; }

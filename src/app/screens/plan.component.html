@@ -1,0 +1,151 @@
+<div class="plan-page">
+  <div class="plan-container">
+
+    <div class="switcher-row">
+      <button class="nav-btn" (click)="prevDay()" aria-label="Previous day">‹</button>
+      <span class="date-label">{{ dateLabel() }}</span>
+      <button class="nav-btn" (click)="nextDay()" aria-label="Next day">›</button>
+      @if (!isToday()) { <button class="link-btn" (click)="goToday()">Today</button> }
+    </div>
+
+    @if (error(); as e) { <div class="banner banner--error" role="alert">{{ e }}</div> }
+    @if (notice(); as n) { <div class="banner">{{ n }}</div> }
+
+    @if (timer(); as t) {
+      <div class="timer">
+        <div>
+          <div class="kicker">Tracking</div>
+          <div class="timer__label">{{ t.label }} · {{ formatMinutes(timerMinutes()) }}</div>
+        </div>
+        <button class="btn" (click)="stopTimer()" [disabled]="busy()">Stop</button>
+      </div>
+    }
+
+    @if (loading()) {
+      <p class="muted">Loading…</p>
+    } @else {
+
+      <!-- Proposal -->
+      @if (proposal(); as p) {
+        <section class="card card--proposal">
+          <div class="kicker">Proposed for {{ dateLabel() }}</div>
+          @if (released().length) {
+            <p class="muted">Released: {{ released().join(', ') }}</p>
+          }
+          @if (p.blocks.length) {
+            @for (b of p.blocks; track b.item_id) {
+              <div class="row"><span class="time">{{ b.start }}–{{ b.end }}</span><span class="title">{{ b.title }}</span></div>
+            }
+          } @else {
+            <p class="muted">Nothing fits. Add estimates to items below, or widen your day hours in Settings.</p>
+          }
+          @for (u of p.unscheduled; track u.item_id) {
+            <div class="row row--dim"><span class="time">—</span>
+              <span class="title">{{ u.title }} · {{ u.reason === 'capacity' ? 'over daily capacity' : 'no free window long enough' }}</span></div>
+          }
+          @if (!p.calendarConnected) {
+            <p class="muted">Google Calendar isn't connected, so this only avoids blocks you already planned.</p>
+          }
+          <div class="actions">
+            <button class="btn btn--primary" (click)="commit()" [disabled]="busy() || !p.blocks.length">Lock this in</button>
+            <button class="btn btn--ghost" (click)="discard()" [disabled]="busy()">Discard</button>
+          </div>
+        </section>
+      }
+
+      <!-- Committed blocks -->
+      <section class="card">
+        <div class="card__head">
+          <div class="kicker">Plan</div>
+          <div class="actions">
+            <button class="btn btn--primary" (click)="propose()" [disabled]="busy()">Plan {{ isToday() ? 'my day' : 'this day' }}</button>
+            @if (isToday() && openBlocks().length) { <button class="btn btn--ghost" (click)="replan()" [disabled]="busy()">Replan</button> }
+            <button class="btn btn--ghost" (click)="undo()" [disabled]="busy()">Undo</button>
+          </div>
+        </div>
+        @if (!openBlocks().length) {
+          <p class="muted">Nothing planned for this day.</p>
+        }
+        @for (b of openBlocks(); track b.id) {
+          <div class="block" [class.block--done]="b.status === 'done'">
+            <div class="row">
+              <span class="time">{{ clock(b.start_at) }}–{{ clock(b.end_at) }}</span>
+              <span class="title">{{ b.title }}</span>
+              @if (b.status === 'done') { <span class="tag">done</span> }
+            </div>
+            @if (b.status === 'committed') {
+              <div class="actions actions--small">
+                <button class="btn btn--small" (click)="complete(b)" [disabled]="busy()">Done</button>
+                @if (timer()?.block_id !== b.id) {
+                  <button class="btn btn--small" (click)="startTimer(b)" [disabled]="busy()">Start timer</button>
+                }
+                <button class="btn btn--small" (click)="startMove(b)" [disabled]="busy()">Move</button>
+                <button class="btn btn--small btn--ghost" (click)="skip(b)" [disabled]="busy()">Release</button>
+              </div>
+              @if (moving() === b.id) {
+                <div class="move">
+                  <input type="time" [(ngModel)]="moveTime" aria-label="New start time" />
+                  <button class="btn btn--small btn--primary" (click)="confirmMove(b)" [disabled]="busy() || !moveTime">Move</button>
+                  <button class="btn btn--small btn--ghost" (click)="cancelMove()">Cancel</button>
+                </div>
+              }
+            }
+          </div>
+        }
+      </section>
+
+      <!-- Availability -->
+      @if (availability(); as a) {
+        <section class="card">
+          <div class="kicker">Free windows</div>
+          @for (f of a.free; track f.start) {
+            <div class="row"><span class="time">{{ f.start }}–{{ f.end }}</span><span class="title muted">{{ formatMinutes(f.minutes) }}</span></div>
+          } @empty {
+            <p class="muted">No free windows left in your day hours.</p>
+          }
+          @if (!a.calendarConnected) { <p class="muted">Google Calendar isn't connected. Busy times from it are not included.</p> }
+        </section>
+      }
+
+      <!-- Items -->
+      <section class="card">
+        <div class="kicker">Ready to plan</div>
+        @for (i of readyItems(); track i.id) {
+          <div class="row row--item">
+            <span class="title">{{ i.title }}</span>
+            <span class="muted">{{ formatMinutes(i.estimate_min!) }}</span>
+            <input type="date" [ngModel]="i.due_on ?? ''" (ngModelChange)="setDue(i, $event)" aria-label="Due date" />
+          </div>
+        } @empty {
+          <p class="muted">Nothing ready yet.</p>
+        }
+        @if (needsEstimate().length) {
+          <div class="kicker kicker--spaced">Needs a time estimate</div>
+          @for (i of needsEstimate(); track i.id) {
+            <div class="row row--item">
+              <span class="title">{{ i.title }}</span>
+              <select (change)="setEstimate(i, $any($event.target).value)" aria-label="Estimate">
+                <option value="">Estimate…</option>
+                @for (m of [15, 30, 45, 60, 90, 120]; track m) { <option [value]="m">{{ formatMinutes(m) }}</option> }
+              </select>
+            </div>
+          }
+        }
+      </section>
+
+      <!-- Time summary -->
+      @if (summary(); as s) {
+        <section class="card">
+          <div class="kicker">Last 7 days</div>
+          <p class="muted">{{ formatMinutes(s.total_min) }} tracked of {{ formatMinutes(s.planned_min) }} planned.</p>
+          @for (d of summaryDays(); track d[0]) {
+            <div class="row"><span class="time">{{ d[0] }}</span><span class="title">{{ formatMinutes(d[1]) }}</span></div>
+          }
+          @for (l of s.by_label.slice(0, 5); track l.label) {
+            <div class="row row--dim"><span class="time">·</span><span class="title">{{ l.label }} · {{ formatMinutes(l.minutes) }}</span></div>
+          }
+        </section>
+      }
+    }
+  </div>
+</div>

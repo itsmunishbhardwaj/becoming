@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { serviceSupabase } from '../_lib/supabase';
 import { drainOutbox } from '../_lib/gcalOutbox';
+import { runPushes } from '../_lib/planner/push';
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -35,5 +36,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
   }
 
-  res.status(200).json({ ok: true, users: userIds.length, drained });
+  let pushes = { checked: 0, sent: 0 };
+  try {
+    pushes = await runPushes(sb);
+  } catch (err) {
+    console.error('[tick] pushes failed', err);
+  }
+
+  res.status(200).json({ ok: true, users: userIds.length, drained, pushes });
 }

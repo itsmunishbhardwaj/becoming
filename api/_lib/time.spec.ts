@@ -17,3 +17,22 @@ describe('todayInZone', () => {
     expect(() => todayInZone('Not/AZone')).not.toThrow();
   });
 });
+
+import { zonedToUtcISO, minutesInZone, hhmmToMin, minToHHMM, addDaysISO } from './time';
+describe('zone helpers', () => {
+  it('converts Asia/Kolkata wall time to UTC', () => {
+    expect(zonedToUtcISO('2026-12-07', 9 * 60 + 30, 'Asia/Kolkata')).toBe('2026-12-07T04:00:00.000Z');
+  });
+  it('converts across DST (America/New_York, winter)', () => {
+    expect(zonedToUtcISO('2026-12-07', 9 * 60, 'America/New_York')).toBe('2026-12-07T14:00:00.000Z');
+  });
+  it('round-trips', () => {
+    const iso = zonedToUtcISO('2026-12-07', 14 * 60 + 45, 'Asia/Kolkata');
+    expect(minutesInZone(iso, 'Asia/Kolkata')).toEqual({ date: '2026-12-07', minutes: 14 * 60 + 45 });
+  });
+  it('hh:mm helpers', () => {
+    expect(hhmmToMin('07:30:00')).toBe(450);
+    expect(minToHHMM(450)).toBe('07:30');
+    expect(addDaysISO('2026-12-31', 1)).toBe('2027-01-01');
+  });
+});
