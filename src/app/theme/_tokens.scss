@@ -100,3 +100,10 @@ $dur-slow: 320ms;
 $ease-standard: cubic-bezier(0.2, 0, 0, 1);     // entering / state changes
 $ease-decel:    cubic-bezier(0, 0, 0, 1);        // elements arriving on screen
 $ease-accel:    cubic-bezier(0.3, 0, 1, 1);      // elements leaving
+
+// ── Color philosophy (user directive, Dec 2026) ─────────────────────────────
+// Never pair a tinted same-hue background with darker same-hue text.
+// Labeled color elements (chips, tags, event blocks) use the SOLID goal color
+// with black or white text via textOn() (whichever contrasts better).
+// Off/pending states are neutral surface + a solid color accent (border/dot),
+// not a tint.

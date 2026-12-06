@@ -48,8 +48,9 @@
           @for (goal of activeGoals(); track goal.id) {
             <button
               class="goal-row"
-              [style.background]="isMarked(goal.id) ? goalColor(goal) + '18' : 'var(--paper-card)'"
-              [style.border]="'1px solid ' + (isMarked(goal.id) ? goalColor(goal) + '44' : 'var(--paper-line)')"
+              [style.background]="isMarked(goal.id) ? 'var(--paper-trough)' : 'var(--paper-card)'"
+              [style.border]="'1px solid var(--paper-line)'"
+              [style.border-left]="'3px solid ' + (isMarked(goal.id) ? goalColor(goal) : 'var(--paper-line)')"
               (click)="toggleGoal(goal)"
             >
               <span
@@ -110,7 +111,7 @@
             ></button>
             <span class="task-title">{{ task.title }}</span>
             @if (goalById(task.goalId); as g) {
-              <span class="task-goal-tag" [style.color]="goalColor(g)" [style.border-color]="goalColor(g) + '44'">
+              <span class="task-goal-tag" [style.background]="goalColor(g)" [style.color]="tagText(g)">
                 {{ g.name }}
               </span>
             }

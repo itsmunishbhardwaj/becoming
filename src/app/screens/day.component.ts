@@ -8,10 +8,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
+import { DayPanelsComponent } from './day-panels.component';
 import { todayLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
-import { textOn, tint } from '../cal/color.util';
-import type { Goal, Log, LogEvent } from '../core/types';
+import { textOn } from '../cal/color.util';
+import type { Goal, Log, LogEvent, JournalEntry } from '../core/types';
 
 interface GoalSlot {
   goal: Goal;
@@ -36,7 +37,7 @@ function isoToYMD(iso: string): { y: number; m: number; d: number } {
 @Component({
   selector: 'app-day',
   standalone: true,
-  imports: [GcFrameComponent, NgStyle],
+  imports: [GcFrameComponent, NgStyle, DayPanelsComponent],
   templateUrl: './day.component.html',
   styleUrl: './day.component.scss',
 })
@@ -74,6 +75,8 @@ export class DayComponent implements OnInit, AfterViewInit {
   );
 
   readonly notes = computed<Record<string, string>>(() => this.rawLog()?.notes ?? {});
+
+  readonly journalEntries = signal<JournalEntry[]>([]);
 
   // ── Sidebar tabs ────────────────────────────────────────────────────────
   readonly activeTab = signal<'logged' | 'notes' | 'add'>('logged');
@@ -151,6 +154,11 @@ export class DayComponent implements OnInit, AfterViewInit {
   private async refreshLog(): Promise<void> {
     const log = await this.store.readLog(this.date());
     this.rawLog.set(log);
+    try {
+      this.journalEntries.set(await this.store.listJournal({ from: this.date(), to: this.date() }));
+    } catch {
+      this.journalEntries.set([]);
+    }
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────
@@ -191,15 +199,16 @@ export class DayComponent implements OnInit, AfterViewInit {
     return textOn(goalColor(goal));
   }
 
-  ghostBg(goal: Goal | null | undefined): string {
-    return tint(goalColor(goal), 0.18);
-  }
-
   slotStyles(goal: Goal, logged: boolean): Record<string, string> {
     const color = goalColor(goal);
     return logged
-      ? { background: tint(color, 0.85), color: textOn(color) }
-      : { background: tint(color, 0.20), color: '#2B2B2B' };
+      ? { background: color, color: textOn(color) }
+      : {
+          background: 'var(--surface-1, #FAFAFA)',
+          color: '#2B2B2B',
+          'border-left': `3px solid ${color}`,
+          'box-shadow': 'inset 0 0 0 1px var(--paper-line)',
+        };
   }
 
   slotTimeRange(slot: GoalSlot): string {

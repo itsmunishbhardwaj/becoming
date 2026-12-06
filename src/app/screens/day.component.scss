@@ -348,3 +348,25 @@ $gutter: 56px;
   .day-header { padding-left: calc($gutter + 12px); }
   .tg-gutter { width: $gutter; }
 }
+
+// ── Day panels: inline below the grid on mobile ─────────────────────────────
+.day-panels--inline {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  // The grid flexes to the space left over, so the panels stay visible
+  // without scrolling past all 24 hours.
+  .day { height: auto; flex: 1; min-height: 0; }
+
+  .day-panels--inline {
+    display: block;
+    flex: none;
+    max-height: 40dvh;
+    overflow-y: auto;
+    margin: 0;
+    border-top: 1px solid var(--paper-line);
+    background: var(--surface-1, #FAFAFA);
+    padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
+  }
+}

@@ -3,59 +3,18 @@
 } @else {
   <app-gc-frame view="day" [anchorISO]="date()" [goals]="activeGoals()">
 
-    <!-- Day-specific sidebar panels -->
-    <div sidebarExtra class="day-extra">
-      <div class="tab-bar">
-        <button type="button" class="tab-btn" [class.tab-btn--active]="activeTab() === 'logged'" (click)="activeTab.set('logged')">Logged</button>
-        <button type="button" class="tab-btn" [class.tab-btn--active]="activeTab() === 'notes'"  (click)="activeTab.set('notes')">Notes</button>
-        <button type="button" class="tab-btn" [class.tab-btn--active]="activeTab() === 'add'"    (click)="activeTab.set('add')">Add</button>
-      </div>
-
-      <div class="tab-content">
-        @if (activeTab() === 'logged') {
-          @if (events().length === 0) {
-            <p class="tab-empty">Nothing logged yet.</p>
-          }
-          @for (evt of events(); track $index) {
-            <div class="logged-row">
-              <span class="logged-dot" [style.background]="goalColor(goalById(evt.goalId))"></span>
-              <span class="logged-summary">{{ eventLabel(evt) }}</span>
-              <button type="button" class="delete-btn" (click)="deleteEvent(evt)" aria-label="Delete event">✕</button>
-            </div>
-          }
-        }
-
-        @if (activeTab() === 'notes') {
-          @for (g of activeGoals(); track g.id) {
-            <div class="notes-block">
-              <label class="notes-goal-label" [style.color]="goalColor(g)">{{ g.name }}</label>
-              <textarea
-                class="notes-textarea"
-                [value]="noteForGoal(g.id)"
-                (blur)="onNoteBlur(g.id, $event)"
-                placeholder="Notes for today…"
-                rows="3"
-              ></textarea>
-            </div>
-          }
-          @if (activeGoals().length === 0) {
-            <p class="tab-empty">No active goals.</p>
-          }
-        }
-
-        @if (activeTab() === 'add') {
-          @for (g of activeGoals(); track g.id) {
-            <button type="button" class="add-goal-btn" (click)="addDefaultEvent(g)">
-              <span class="add-dot" [style.background]="goalColor(g)"></span>
-              <span>{{ g.name }}</span>
-            </button>
-          }
-          @if (activeGoals().length === 0) {
-            <p class="tab-empty">No active goals.</p>
-          }
-        }
-      </div>
-    </div>
+    <!-- Day-specific panels: sidebar on desktop, inline below the grid on mobile -->
+    <app-day-panels
+      sidebarExtra
+      class="day-extra day-panels--sidebar"
+      [goals]="activeGoals()"
+      [events]="events()"
+      [notes]="notes()"
+      [journalEntries]="journalEntries()"
+      (remove)="deleteEvent($event)"
+      (add)="addDefaultEvent($event)"
+      (noteSave)="saveNote($event.goalId, $event.value)">
+    </app-day-panels>
 
     <!-- Main: day header + time grid -->
     <div class="day">
@@ -82,7 +41,7 @@
                   </button>
                 } @else {
                   <button type="button" class="tg-pill tg-pill--ghost"
-                          [style.background]="ghostBg(goal)"
+                          [style.background]="'var(--surface-1, #FAFAFA)'" [style.border]="'1.5px solid ' + goalColor(goal)"
                           (click)="toggleAllDayGoal(goal)">
                     {{ goal.name }}
                   </button>
@@ -125,7 +84,7 @@
                 <div class="tg-event"
                      [style.top.px]="eventTop(e)"
                      [style.height.px]="eventHeight(e)"
-                     [style.background]="ghostBg(goalById(e.goalId))"
+                     [style.background]="'var(--surface-1, #FAFAFA)'"
                      [style.border-left-color]="goalColor(goalById(e.goalId))"
                      (click)="deleteEvent(e)">
                   <span class="tg-event-name">{{ goalById(e.goalId)?.name ?? e.verb }}</span>
@@ -146,5 +105,16 @@
         </div>
       </div>
     </div>
+
+    <app-day-panels
+      class="day-panels--inline"
+      [goals]="activeGoals()"
+      [events]="events()"
+      [notes]="notes()"
+      [journalEntries]="journalEntries()"
+      (remove)="deleteEvent($event)"
+      (add)="addDefaultEvent($event)"
+      (noteSave)="saveNote($event.goalId, $event.value)">
+    </app-day-panels>
   </app-gc-frame>
 }
