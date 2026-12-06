@@ -18,9 +18,11 @@ import { SettingsComponent }    from './screens/settings.component';
 import { WaLinkComponent }      from './screens/wa-link.component';
 import { SignInComponent }      from './screens/sign-in.component';
 import { ScheduleComponent }    from './cal/schedule.component';
+import { UiKitGalleryComponent } from './ui/ui-kit-gallery.component';
 
 export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
+  { path: 'ui-kit',  component: UiKitGalleryComponent },
   { path: 'link',    component: WaLinkComponent },
   {
     path: '',

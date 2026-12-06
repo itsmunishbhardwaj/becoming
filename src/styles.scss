@@ -91,7 +91,23 @@ body {
   --space-lg:  #{t.$space-lg};
   --space-xl:  #{t.$space-xl};
   --screen-pad: #{t.$space-screen-pad};
+  // Tokens v2 — spacing, surfaces, elevation, motion
+  --sp-1: #{t.$sp-1};  --sp-2: #{t.$sp-2};  --sp-3: #{t.$sp-3};
+  --sp-4: #{t.$sp-4};  --sp-5: #{t.$sp-5};  --sp-6: #{t.$sp-6};  --sp-7: #{t.$sp-7};
+  --surface-0: #{t.$surface-0};
+  --surface-1: #{t.$surface-1};
+  --surface-2: #{t.$surface-2};
+  --elev-1: #{t.$elev-1};
+  --elev-2: #{t.$elev-2};
+  --elev-3: #{t.$elev-3};
+  --dur-fast: #{t.$dur-fast};
+  --dur-med:  #{t.$dur-med};
+  --dur-slow: #{t.$dur-slow};
+  --ease-standard: #{t.$ease-standard};
+  --ease-decel:    #{t.$ease-decel};
+  --ease-accel:    #{t.$ease-accel};
 }
+
 
 // ── Orb breathe (calm human breathing rhythm) ───────────────────────────────
 @keyframes orb-breathe {
