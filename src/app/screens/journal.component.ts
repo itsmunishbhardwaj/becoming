@@ -4,6 +4,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { UiCardComponent } from '../ui/card.component';
+import { UiButtonComponent } from '../ui/button.component';
+import { UiEmptyStateComponent } from '../ui/empty-state.component';
 import { StoreService } from '../services/store.service';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
@@ -32,7 +35,7 @@ interface DraftData {
 @Component({
   selector: 'app-journal',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, UiCardComponent, UiButtonComponent, UiEmptyStateComponent],
   templateUrl: './journal.component.html',
   styleUrl: './journal.component.scss',
 })
