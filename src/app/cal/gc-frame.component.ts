@@ -79,14 +79,22 @@ export class GcFrameComponent implements OnInit {
   readonly label = computed(() => {
     const iso = this.anchorISO();
     const { y, m, d } = isoParts(iso);
+    const thisYear = new Date().getFullYear();
+    const compact = this.mobile();
     switch (this.view()) {
       case 'day':
+        // Phones: drop the year when it's the current one so the date fits.
+        if (compact && y === thisYear) return `${MONTHS_FULL[m]} ${d}`;
         return `${MONTHS_FULL[m]} ${d}, ${y}`;
       case 'week': {
         const start = sundayOf(iso);
         const end = addDaysLocalISO(start, 6);
         const s = isoParts(start);
         const e = isoParts(end);
+        if (compact && s.y === thisYear && e.y === thisYear) {
+          if (s.m === e.m) return `${MONTHS_SHORT[s.m]} ${s.d} – ${e.d}`;
+          return `${MONTHS_SHORT[s.m]} ${s.d} – ${MONTHS_SHORT[e.m]} ${e.d}`;
+        }
         if (s.y === e.y && s.m === e.m) {
           return `${MONTHS_FULL[s.m]} ${s.d} – ${e.d}, ${s.y}`;
         }
@@ -96,10 +104,12 @@ export class GcFrameComponent implements OnInit {
         return `${MONTHS_SHORT[s.m]} ${s.d}, ${s.y} – ${MONTHS_SHORT[e.m]} ${e.d}, ${e.y}`;
       }
       case 'month':
+        if (compact && y === thisYear) return MONTHS_FULL[m];
         return `${MONTHS_FULL[m]} ${y}`;
       case 'year':
         return `${y}`;
       case 'schedule':
+        if (compact && y === thisYear) return MONTHS_FULL[m];
         return `${MONTHS_FULL[m]} ${y}`;
     }
   });
