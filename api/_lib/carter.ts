@@ -78,6 +78,7 @@ When the user dumps a list of things on their mind — brain dump, inbox, random
 
 When the user asks what's on their mind, what they need to do, or what's outstanding:
 1. Call recall_memory. Group the reply: "Ready to do" (ready items) and "Needs a finish line" (needsFinishLine items).
+   Items carry an (id: …) — use it for start_refine/update_item/release_item/schedule_item, never show it to the user.
 2. Offer to refine if needsFinishLine is non-empty: "Want to sharpen one of these?"
 
 When the user wants to sharpen, clarify, or define a task:
@@ -590,7 +591,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     }, sb);
     if (!result.total) return 'Memory is empty.';
     const fmt = (label: string, items: MindItem[]) =>
-      items.length ? `**${label}**\n${items.map((it, i) => `${i + 1}. ${it.title}`).join('\n')}` : '';
+      items.length ? `**${label}**\n${items.map((it, i) => `${i + 1}. ${it.title} (id: ${it.id})`).join('\n')}` : '';
     const sections = [
       fmt('Ready', result.ready),
       fmt('Needs a finish line', result.needsFinishLine),
