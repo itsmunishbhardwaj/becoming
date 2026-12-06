@@ -38,6 +38,8 @@ async function handleTools(req: VercelRequest, res: VercelResponse): Promise<voi
   try {
     const output = await runTool(tool, args as Record<string, unknown>, identity.userId);
     if (output.startsWith('Unknown tool:')) { res.status(400).json({ ok: false, error: output }); return; }
+    // Tools report expected failures as "Error: …" text (bad input, not found). Surface those as ok:false.
+    if (output.startsWith('Error:')) { res.status(422).json({ ok: false, error: output.replace(/^Error:\s*/, '') }); return; }
     res.status(200).json({ ok: true, output });
   } catch (err) {
     console.error('[agent:tools]', tool, err);
