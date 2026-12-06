@@ -10,7 +10,7 @@ import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
-import { textOn, tint } from '../cal/color.util';
+import { textOn } from '../cal/color.util';
 import type { Goal, Log, LogEvent } from '../core/types';
 
 const DOW_3 = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
@@ -218,15 +218,16 @@ export class WeekComponent implements OnInit, AfterViewInit {
     return textOn(goalColor(goal));
   }
 
-  ghostBg(goal: Goal | null | undefined): string {
-    return tint(goalColor(goal), 0.18);
-  }
-
   slotStyles(goal: Goal, logged: boolean): Record<string, string> {
     const color = goalColor(goal);
     return logged
-      ? { background: tint(color, 0.88), color: textOn(color) }
-      : { background: tint(color, 0.20), color: '#2B2B2B' };
+      ? { background: color, color: textOn(color) }
+      : {
+          background: 'var(--surface-1, #FAFAFA)',
+          color: '#2B2B2B',
+          'border-left': `3px solid ${color}`,
+          'box-shadow': 'inset 0 0 0 1px var(--paper-line)',
+        };
   }
 
   slotTimeRange(slot: WeekSlot): string {

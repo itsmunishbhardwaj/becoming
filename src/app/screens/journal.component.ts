@@ -9,6 +9,7 @@ import { UiButtonComponent } from '../ui/button.component';
 import { UiEmptyStateComponent } from '../ui/empty-state.component';
 import { StoreService } from '../services/store.service';
 import { goalColor } from '../core/goalColor';
+import { textOn } from '../cal/color.util';
 import { todayLocalISO } from '../core/date';
 import type { Goal, JournalEntry } from '../core/types';
 
@@ -243,6 +244,10 @@ export class JournalComponent implements OnInit {
 
   goalColor(goal: Goal | undefined): string {
     return goalColor(goal);
+  }
+
+  tagText(goal: Goal | undefined): string {
+    return textOn(goalColor(goal));
   }
 
   formatDate(iso: string): string {

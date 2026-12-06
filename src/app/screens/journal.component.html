@@ -49,6 +49,7 @@
               class="goal-tag"
               [class.goal-tag--active]="goalIds().includes(g.id)"
               [style.--tag-color]="goalColor(g)"
+              [style.color]="tagText(g)"
               (click)="toggleGoalTag(g.id)"
               type="button"
             >{{ g.name }}</button>
@@ -148,6 +149,7 @@
                   <span
                     class="goal-tag goal-tag--small"
                     [style.--tag-color]="goalColor(goalById(gid))"
+                    [style.color]="tagText(goalById(gid))"
                   >{{ goalById(gid)?.name ?? gid }}</span>
                 }
               </div>
