@@ -1,5 +1,7 @@
 import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { UiCardComponent } from '../ui/card.component';
+import { UiButtonComponent } from '../ui/button.component';
 import { PlannerService, type PlanBlock, type PlanProposal, type Availability, type ReadyItem, type TimeEntry, type TimeSummary } from '../services/planner.service';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import { clock, elapsedMinutes, formatMinutes } from '../core/planFormat';
@@ -7,7 +9,7 @@ import { clock, elapsedMinutes, formatMinutes } from '../core/planFormat';
 @Component({
   selector: 'app-plan',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, UiCardComponent, UiButtonComponent],
   templateUrl: './plan.component.html',
   styleUrl: './plan.component.scss',
 })
