@@ -105,6 +105,12 @@ export async function deleteGoal(id: string): Promise<void> {
   const userId = await uid();
   const { error } = await supabase.from('goals').delete().eq('user_id', userId).eq('id', id);
   if (error) throw new Error(`deleteGoal ${id}: ${error.message}`);
+  // goal_id on these tables is plain text (no foreign key), so remove the goal's rows explicitly.
+  // Goal first: if a cleanup fails the user keeps no goal, but never loses data they still see.
+  for (const table of ['log_events', 'log_notes', 'tasks', 'contracts']) {
+    const { error: childErr } = await supabase.from(table).delete().eq('user_id', userId).eq('goal_id', id);
+    if (childErr) console.warn(`deleteGoal ${id}: could not clean ${table}: ${childErr.message}`);
+  }
 }
 
 export async function readLog(date: string): Promise<Log | null> {
