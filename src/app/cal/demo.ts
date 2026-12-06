@@ -104,3 +104,30 @@ export function demoSeedToday(): void {
     demoStore.set(today, { date: today, events: demoEventsFor(today), notes: {} });
   }
 }
+
+/** Demo journal entries: one for today, one for yesterday. */
+export function demoListJournal(from?: string, to?: string): import('../core/types').JournalEntry[] {
+  const today = todayLocalISO();
+  const yesterday = addDaysLocalISO(today, -1);
+  const all: import('../core/types').JournalEntry[] = [
+    {
+      id: 'demo-j1',
+      date: today,
+      text: 'Solid morning. Gym before work and the deep work block actually held.',
+      prompt: 'highlight',
+      goalIds: ['demo-gym'],
+      createdAt: `${today}T08:30:00`,
+      editedAt: null,
+    },
+    {
+      id: 'demo-j2',
+      date: yesterday,
+      text: 'Slow day. Skipped reading, watched a movie instead. No regrets.',
+      prompt: null,
+      goalIds: [],
+      createdAt: `${yesterday}T21:10:00`,
+      editedAt: null,
+    },
+  ];
+  return all.filter((e) => (!from || e.date >= from) && (!to || e.date <= to));
+}

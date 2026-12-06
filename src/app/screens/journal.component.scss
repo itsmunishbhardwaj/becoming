@@ -114,20 +114,22 @@
 
 // ── Goal tags ─────────────────────────────────────────────────────────────────
 
+// Solid goal color + contrast text (design rule: no same-hue tints).
 .goal-tag {
   font-family: var(--font-sans);
   font-size: 12px;
-  background: color-mix(in srgb, var(--tag-color, var(--paper-line)) 20%, transparent);
-  color: color-mix(in srgb, var(--tag-color, var(--paper-dim)) 80%, #000 20%);
-  border: 1px solid color-mix(in srgb, var(--tag-color, var(--paper-line)) 40%, transparent);
+  background: var(--tag-color, var(--paper-line));
+  border: 1.5px solid transparent;
   border-radius: 999px;
   padding: 4px 11px;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: opacity var(--dur-fast, 120ms) var(--ease-standard, ease),
+              border-color var(--dur-fast, 120ms) var(--ease-standard, ease);
+
+  &:hover { opacity: 0.88; }
 
   &--active {
-    background: color-mix(in srgb, var(--tag-color, var(--paper-line)) 45%, transparent);
-    border-color: color-mix(in srgb, var(--tag-color, var(--paper-line)) 70%, transparent);
+    border-color: var(--paper-ink);
   }
 
   &--small {

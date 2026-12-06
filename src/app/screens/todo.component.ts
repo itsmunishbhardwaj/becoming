@@ -8,6 +8,7 @@ import { UiCardComponent } from '../ui/card.component';
 import { UiButtonComponent } from '../ui/button.component';
 import { StoreService } from '../services/store.service';
 import { goalColor } from '../core/goalColor';
+import { textOn } from '../cal/color.util';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import type { Goal, Task } from '../core/types';
 
@@ -219,6 +220,8 @@ export class TodoComponent implements OnInit {
   // ── Template helpers ──────────────────────────────────────────────────────
 
   goalColor(goal: Goal | undefined): string { return goalColor(goal); }
+
+  tagText(goal: Goal | undefined): string { return textOn(goalColor(goal)); }
 
   goalById(id: string | null): Goal | undefined {
     if (!id) return undefined;

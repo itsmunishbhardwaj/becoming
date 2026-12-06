@@ -10,6 +10,7 @@ import {
 import {
   DEMO_MODE, DEMO_GOALS,
   demoReadLog, demoReadLogsInRange, demoAppendLog, demoDeleteLogEvent, demoSaveNote,
+  demoListJournal,
 } from '../cal/demo';
 
 @Injectable({ providedIn: 'root' })
@@ -67,7 +68,9 @@ export class StoreService {
     if (DEMO_MODE) { demoSaveNote(date, goalId, value); return; }
     await saveNote(date, goalId, value);
   }
-  listJournal = listJournal;
+  listJournal(range: { from?: string; to?: string; goalId?: string; prompt?: string } = {}): Promise<import('../core/types').JournalEntry[]> {
+    return DEMO_MODE ? Promise.resolve(demoListJournal(range.from, range.to)) : listJournal(range);
+  }
   saveJournal = saveJournal;
   deleteJournal = deleteJournal;
   listTasks = listTasks;
