@@ -5,7 +5,7 @@
       <button class="nav-btn" (click)="prevDay()" aria-label="Previous day">‹</button>
       <span class="date-label">{{ dateLabel() }}</span>
       <button class="nav-btn" (click)="nextDay()" aria-label="Next day">›</button>
-      @if (!isToday()) { <button class="link-btn" (click)="goToday()">Today</button> }
+      @if (!isToday()) { <app-ui-button variant="quiet" size="sm" (click)="goToday()">Today</app-ui-button> }
     </div>
 
     @if (error(); as e) { <div class="banner banner--error" role="alert">{{ e }}</div> }
@@ -17,7 +17,7 @@
           <div class="kicker">Tracking</div>
           <div class="timer__label">{{ t.label }} · {{ formatMinutes(timerMinutes()) }}</div>
         </div>
-        <button class="btn" (click)="stopTimer()" [disabled]="busy()">Stop</button>
+        <app-ui-button (click)="stopTimer()" [disabled]="busy()">Stop</app-ui-button>
       </div>
     }
 
@@ -27,7 +27,7 @@
 
       <!-- Proposal -->
       @if (proposal(); as p) {
-        <section class="card card--proposal">
+        <app-ui-card class="plan-card card--proposal">
           <div class="kicker">Proposed for {{ dateLabel() }}</div>
           @if (released().length) {
             <p class="muted">Released: {{ released().join(', ') }}</p>
@@ -47,20 +47,20 @@
             <p class="muted">Google Calendar isn't connected, so this only avoids blocks you already planned.</p>
           }
           <div class="actions">
-            <button class="btn btn--primary" (click)="commit()" [disabled]="busy() || !p.blocks.length">Lock this in</button>
-            <button class="btn btn--ghost" (click)="discard()" [disabled]="busy()">Discard</button>
+            <app-ui-button (click)="commit()" [disabled]="busy() || !p.blocks.length">Lock this in</app-ui-button>
+            <app-ui-button variant="ghost" (click)="discard()" [disabled]="busy()">Discard</app-ui-button>
           </div>
-        </section>
+        </app-ui-card>
       }
 
       <!-- Committed blocks -->
-      <section class="card">
+      <app-ui-card class="plan-card">
         <div class="card__head">
           <div class="kicker">Plan</div>
           <div class="actions">
-            <button class="btn btn--primary" (click)="propose()" [disabled]="busy()">Plan {{ isToday() ? 'my day' : 'this day' }}</button>
-            @if (isToday() && openBlocks().length) { <button class="btn btn--ghost" (click)="replan()" [disabled]="busy()">Replan</button> }
-            <button class="btn btn--ghost" (click)="undo()" [disabled]="busy()">Undo</button>
+            <app-ui-button (click)="propose()" [disabled]="busy()">Plan {{ isToday() ? 'my day' : 'this day' }}</app-ui-button>
+            @if (isToday() && openBlocks().length) { <app-ui-button variant="ghost" (click)="replan()" [disabled]="busy()">Replan</app-ui-button> }
+            <app-ui-button variant="ghost" (click)="undo()" [disabled]="busy()">Undo</app-ui-button>
           </div>
         </div>
         @if (!openBlocks().length) {
@@ -75,28 +75,28 @@
             </div>
             @if (b.status === 'committed') {
               <div class="actions actions--small">
-                <button class="btn btn--small" (click)="complete(b)" [disabled]="busy()">Done</button>
+                <app-ui-button size="sm" (click)="complete(b)" [disabled]="busy()">Done</app-ui-button>
                 @if (timer()?.block_id !== b.id) {
-                  <button class="btn btn--small" (click)="startTimer(b)" [disabled]="busy()">Start timer</button>
+                  <app-ui-button size="sm" (click)="startTimer(b)" [disabled]="busy()">Start timer</app-ui-button>
                 }
-                <button class="btn btn--small" (click)="startMove(b)" [disabled]="busy()">Move</button>
-                <button class="btn btn--small btn--ghost" (click)="skip(b)" [disabled]="busy()">Release</button>
+                <app-ui-button size="sm" (click)="startMove(b)" [disabled]="busy()">Move</app-ui-button>
+                <app-ui-button size="sm" variant="ghost" (click)="skip(b)" [disabled]="busy()">Release</app-ui-button>
               </div>
               @if (moving() === b.id) {
                 <div class="move">
                   <input type="time" [(ngModel)]="moveTime" aria-label="New start time" />
-                  <button class="btn btn--small btn--primary" (click)="confirmMove(b)" [disabled]="busy() || !moveTime">Move</button>
-                  <button class="btn btn--small btn--ghost" (click)="cancelMove()">Cancel</button>
+                  <app-ui-button size="sm" (click)="confirmMove(b)" [disabled]="busy() || !moveTime">Move</app-ui-button>
+                  <app-ui-button size="sm" variant="ghost" (click)="cancelMove()">Cancel</app-ui-button>
                 </div>
               }
             }
           </div>
         }
-      </section>
+      </app-ui-card>
 
       <!-- Availability -->
       @if (availability(); as a) {
-        <section class="card">
+        <app-ui-card class="plan-card">
           <div class="kicker">Free windows</div>
           @for (f of a.free; track f.start) {
             <div class="row"><span class="time">{{ f.start }}–{{ f.end }}</span><span class="title muted">{{ formatMinutes(f.minutes) }}</span></div>
@@ -104,11 +104,11 @@
             <p class="muted">No free windows left in your day hours.</p>
           }
           @if (!a.calendarConnected) { <p class="muted">Google Calendar isn't connected. Busy times from it are not included.</p> }
-        </section>
+        </app-ui-card>
       }
 
       <!-- Items -->
-      <section class="card">
+      <app-ui-card class="plan-card">
         <div class="kicker">Ready to plan</div>
         @for (i of readyItems(); track i.id) {
           <div class="row row--item">
@@ -131,11 +131,11 @@
             </div>
           }
         }
-      </section>
+      </app-ui-card>
 
       <!-- Time summary -->
       @if (summary(); as s) {
-        <section class="card">
+        <app-ui-card class="plan-card">
           <div class="kicker">Last 7 days</div>
           <p class="muted">{{ formatMinutes(s.total_min) }} tracked of {{ formatMinutes(s.planned_min) }} planned.</p>
           @for (d of summaryDays(); track d[0]) {
@@ -144,7 +144,7 @@
           @for (l of s.by_label.slice(0, 5); track l.label) {
             <div class="row row--dim"><span class="time">·</span><span class="title">{{ l.label }} · {{ formatMinutes(l.minutes) }}</span></div>
           }
-        </section>
+        </app-ui-card>
       }
     }
   </div>
