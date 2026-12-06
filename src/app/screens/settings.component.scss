@@ -142,3 +142,8 @@
 .prefs label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--paper-ink); font-size: 13.5px; }
 .prefs input:not([type='checkbox']) { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--paper-line); border-radius: 8px; background: var(--paper-bg); color: var(--paper-ink); }
 .prefs__actions { grid-column: 1 / -1; }
+
+.key-new { padding: 16px 18px; border-bottom: 1px solid var(--paper-line); display: flex; flex-direction: column; gap: 8px; }
+.key-new__value { display: block; font-size: 13px; padding: 10px 12px; border: 1px solid var(--paper-line); border-radius: 8px; background: var(--paper-bg); color: var(--paper-ink); word-break: break-all; user-select: all; }
+.key-new__actions { display: flex; gap: 10px; }
+.key-generate { padding: 16px 18px; }

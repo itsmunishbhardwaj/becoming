@@ -1,8 +1,10 @@
 import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleSyncService } from '../services/google-sync.service';
 import { PlannerService, type PlanPrefs } from '../services/planner.service';
+import { ApiKeysService, type ApiKeyRow, type CreatedApiKey } from '../services/api-keys.service';
 
 const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: string }> = {
   connected: { tone: 'success', text: 'Google Calendar connected. A "Becoming" calendar is now in your Google account.' },
@@ -16,7 +18,7 @@ const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: strin
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, DatePipe],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -24,6 +26,13 @@ export class SettingsComponent implements OnInit {
   readonly sync = inject(GoogleSyncService);
   private readonly route = inject(ActivatedRoute);
   private readonly planner = inject(PlannerService);
+  private readonly apiKeys = inject(ApiKeysService);
+
+  readonly keys = signal<ApiKeyRow[] | null>(null);
+  readonly keysMsg = signal<{ tone: 'success' | 'error'; text: string } | null>(null);
+  readonly newKey = signal<CreatedApiKey | null>(null);
+  readonly keysWorking = signal(false);
+  readonly copied = signal(false);
 
   readonly prefs = signal<PlanPrefs | null>(null);
   readonly prefsSaving = signal(false);
@@ -47,6 +56,64 @@ export class SettingsComponent implements OnInit {
     if (code) this.callbackCode.set(code);
     void this.sync.refresh();
     void this.loadPrefs();
+    void this.loadKeys();
+  }
+
+  async loadKeys(): Promise<void> {
+    try {
+      this.keys.set(await this.apiKeys.list());
+    } catch (e) {
+      this.keysMsg.set({ tone: 'error', text: e instanceof Error ? e.message : 'Could not load API keys.' });
+    }
+  }
+
+  async generateKey(): Promise<void> {
+    this.keysWorking.set(true);
+    this.keysMsg.set(null);
+    this.copied.set(false);
+    try {
+      const created = await this.apiKeys.create();
+      this.newKey.set(created);
+      await this.loadKeys();
+    } catch (e) {
+      this.keysMsg.set({ tone: 'error', text: e instanceof Error ? e.message : 'Could not create a key.' });
+    } finally {
+      this.keysWorking.set(false);
+    }
+  }
+
+  async copyNewKey(): Promise<void> {
+    const k = this.newKey();
+    if (!k) return;
+    try {
+      await navigator.clipboard.writeText(k.key);
+      this.copied.set(true);
+    } catch {
+      this.keysMsg.set({ tone: 'error', text: 'Copy failed — select the key and copy it manually.' });
+    }
+  }
+
+  dismissNewKey(): void {
+    this.newKey.set(null);
+    this.copied.set(false);
+  }
+
+  async revokeKey(id: string): Promise<void> {
+    this.keysWorking.set(true);
+    this.keysMsg.set(null);
+    try {
+      await this.apiKeys.revoke(id);
+      await this.loadKeys();
+      this.keysMsg.set({ tone: 'success', text: 'Key revoked.' });
+    } catch (e) {
+      this.keysMsg.set({ tone: 'error', text: e instanceof Error ? e.message : 'Could not revoke the key.' });
+    } finally {
+      this.keysWorking.set(false);
+    }
+  }
+
+  activeKeys(): ApiKeyRow[] {
+    return (this.keys() ?? []).filter((k) => !k.revoked_at);
   }
 
   async loadPrefs(): Promise<void> {

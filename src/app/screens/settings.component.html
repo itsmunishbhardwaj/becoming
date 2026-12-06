@@ -68,5 +68,53 @@
       </div>
     </form>
   }
+  <header class="settings__header settings__header--sub">
+    <div class="settings__kicker">API access</div>
+    <h2>LLM clients</h2>
+    <p>Let an external assistant (like Instinct) act on Becoming through the tool-call endpoint. The key is tied to your account and can be revoked anytime.</p>
+  </header>
+
+  @if (keysMsg(); as m) {
+    <div class="banner" [class.banner--success]="m.tone === 'success'" [class.banner--error]="m.tone === 'error'"><span>{{ m.text }}</span></div>
+  }
+
+  <div class="card">
+    @if (newKey(); as k) {
+      <div class="key-new">
+        <div class="card__title">Your new API key</div>
+        <div class="card__sub">Shown once — save it somewhere safe now. It will not be displayed again.</div>
+        <code class="key-new__value">{{ k.key }}</code>
+        <div class="key-new__actions">
+          <button type="button" class="btn btn--primary" (click)="copyNewKey()">{{ copied() ? 'Copied' : 'Copy key' }}</button>
+          <button type="button" class="btn btn--ghost" (click)="dismissNewKey()">Done</button>
+        </div>
+      </div>
+    }
+
+    @for (key of activeKeys(); track key.id) {
+      <div class="card__row">
+        <div class="card__left">
+          <div class="card__title"><code>{{ key.key_prefix }}…</code></div>
+          <div class="card__sub">
+            Created {{ key.created_at | date:'mediumDate' }}
+            @if (key.last_used_at) { · Last used {{ key.last_used_at | date:'mediumDate' }} }
+          </div>
+        </div>
+        <div class="card__right">
+          <button type="button" class="btn btn--ghost" (click)="revokeKey(key.id)" [disabled]="keysWorking()">Revoke</button>
+        </div>
+      </div>
+    } @empty {
+      @if (!newKey()) {
+        <div class="card__sub">No active keys.</div>
+      }
+    }
+
+    <div class="key-generate">
+      <button type="button" class="btn btn--primary" (click)="generateKey()" [disabled]="keysWorking()">
+        {{ keysWorking() ? 'Working…' : 'Generate API key' }}
+      </button>
+    </div>
+  </div>
 </section>
 

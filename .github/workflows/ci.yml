@@ -32,4 +32,4 @@ jobs:
         run: npx tsc -p api --noEmit
 
       - name: API tests
-        run: cd api && npx vitest run
+        run: npx vitest run --config vitest.config.api.ts
