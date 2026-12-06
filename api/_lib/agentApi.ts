@@ -103,10 +103,15 @@ async function handleKeys(req: VercelRequest, res: VercelResponse): Promise<void
 /**
  * Single serverless function backing every /api/agent/* route — the Hobby plan
  * caps a deployment at 12 functions, so the agent API lives in one catch-all.
+ * Route from the catch-all query param, falling back to the URL path: some
+ * runtimes leave req.query empty on rewrite-free catch-all requests.
  */
 export async function handleAgentApi(req: VercelRequest, res: VercelResponse): Promise<void> {
   const raw = (req.query as Record<string, unknown>)['path'];
-  const seg = Array.isArray(raw) ? raw.join('/') : typeof raw === 'string' ? raw : '';
+  let seg = Array.isArray(raw) ? raw.join('/') : typeof raw === 'string' ? raw : '';
+  if (!seg && req.url) {
+    seg = req.url.split('?')[0].replace(/^\/api\/agent\/?/, '').replace(/\/$/, '');
+  }
   if (seg === 'tools') return handleTools(req, res);
   if (seg === 'keys') return handleKeys(req, res);
   res.status(404).json({ error: 'Not found' });

@@ -23,7 +23,8 @@ import { handleAgentApi } from './agentApi.js';
 interface MockRes { statusCode: number; payload: unknown; status(code: number): MockRes; json(p: unknown): MockRes }
 
 function reqRes(method: string, path: string | string[], headers: Record<string, string> = {}, body?: unknown) {
-  const req = { method, headers, body, query: { path } } as unknown as VercelRequest;
+  const segs = Array.isArray(path) ? path : [path];
+  const req = { method, headers, body, query: { path }, url: `/api/agent/${segs.join('/')}` } as unknown as VercelRequest;
   const res: MockRes = {
     statusCode: 0,
     payload: undefined,
@@ -44,6 +45,19 @@ describe('routing', () => {
     const { req, res } = reqRes('GET', ['nope']);
     await handleAgentApi(req, res);
     expect(res.statusCode).toBe(404);
+  });
+
+  it('routes from req.url when req.query is empty', async () => {
+    mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
+    const req = { method: 'GET', headers: { 'x-api-key': 'bcg_good' }, query: {}, url: '/api/agent/tools' } as unknown as VercelRequest;
+    const res: MockRes = {
+      statusCode: 0, payload: undefined,
+      status(code: number) { this.statusCode = code; return this; },
+      json(p: unknown) { this.payload = p; return this; },
+    };
+    await handleAgentApi(req, res as unknown as VercelResponse);
+    expect(res.statusCode).toBe(200);
+    expect((res.payload as { tools: unknown[] }).tools.length).toBeGreaterThan(0);
   });
 });
 
