@@ -230,8 +230,22 @@ $gutter: 56px;
   background: #EE4434;
 }
 
+// Phones: columns keep a readable width and the whole grid scrolls
+// horizontally (header, all-day row and time grid move together), instead
+// of crushing seven days into ~48px columns.
+.w-x {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+}
+
 @media (max-width: 767px) {
   .w-gutter { width: 40px; }
   .w-num { width: 28px; height: 28px; font-size: 14px; }
-  .w-slot-time { display: none; }
+
+  .w-head, .w-allday, .w-scroll { min-width: 628px; } // 40px gutter + 7 x 84px
+  .w-colhead, .w-allday-cell, .w-daycol { min-width: 84px; }
+  .w-slot-name, .w-event-name { font-size: 12px; }
 }
