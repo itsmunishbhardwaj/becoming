@@ -17,6 +17,7 @@ import { OnboardComponent }     from './screens/onboard.component';
 import { SettingsComponent }    from './screens/settings.component';
 import { WaLinkComponent }      from './screens/wa-link.component';
 import { SignInComponent }      from './screens/sign-in.component';
+import { ScheduleComponent }    from './cal/schedule.component';
 
 export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
@@ -29,6 +30,9 @@ export const routes: Routes = [
       { path: '',               redirectTo: 'calendar', pathMatch: 'full' },
       { path: 'year',           redirectTo: 'calendar' },
       { path: 'calendar',       component: CalendarComponent },
+      { path: 'calendar/:year', component: CalendarComponent },
+      { path: 'schedule',       component: ScheduleComponent },
+      { path: 'schedule/:date', component: ScheduleComponent },
       { path: 'day/:date',      component: DayComponent },
       { path: 'month/:month',   component: MonthComponent },
       { path: 'week/:week',     component: WeekComponent },

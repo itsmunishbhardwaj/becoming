@@ -1,259 +1,150 @@
-<div class="top-bar">
-  <button class="icon-btn burger" (click)="toggleSidebar()" aria-label="Toggle sidebar">
-    <svg width="18" height="14" viewBox="0 0 18 14" fill="none">
-      <rect y="0"  width="18" height="2" rx="1" fill="currentColor"/>
-      <rect y="6"  width="12" height="2" rx="1" fill="currentColor"/>
-      <rect y="12" width="18" height="2" rx="1" fill="currentColor"/>
-    </svg>
-  </button>
+@if (!goalsLoaded()) {
+  <div class="cal-loading"><p>Reading your vault…</p></div>
+} @else {
+  <app-gc-frame view="day" [anchorISO]="date()" [goals]="activeGoals()">
 
-  <button class="today-btn" [class.today-btn--active]="isToday()" (click)="goToday()">Today</button>
-
-  <button class="icon-btn nav-arrow" (click)="prevDay()" aria-label="Previous day">
-    <svg width="8" height="13" viewBox="0 0 8 13" fill="none">
-      <path d="M7 1L1.5 6.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  </button>
-  <button class="icon-btn nav-arrow" (click)="nextDay()" aria-label="Next day">
-    <svg width="8" height="13" viewBox="0 0 8 13" fill="none">
-      <path d="M1 1L6.5 6.5L1 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  </button>
-
-  <span class="date-label">{{ dateLabel() }}</span>
-
-  <div class="view-switcher-wrap">
-    <button class="view-switcher-btn" (click)="toggleViewSwitcher()">
-      Day
-      <svg width="10" height="6" viewBox="0 0 10 6" fill="none" class="chevron">
-        <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </button>
-    @if (viewSwitcherOpen()) {
-      <div class="view-dropdown" (click)="$event.stopPropagation()">
-        <button class="view-option view-option--active">Day</button>
-        <button class="view-option" (click)="goToWeek()">Week</button>
-        <button class="view-option" (click)="goToMonth()">Month</button>
-        <button class="view-option" (click)="goToYear()">Year</button>
-      </div>
-    }
-  </div>
-</div>
-
-<div class="content-area" (click)="viewSwitcherOpen() && toggleViewSwitcher()">
-
-  <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <div class="sidebar-track" [class.sidebar-track--open]="sidebarOpen()" [class.sidebar-track--desktop]="desktop()">
-  <aside class="sidebar" [class.sidebar--open]="sidebarOpen()" [class.sidebar--desktop]="desktop()">
-
-    <!-- Mini calendar -->
-    <div class="mini-cal">
-      <div class="mini-cal-header">
-        <button class="mini-nav-btn" (click)="miniCalPrev()" aria-label="Previous month">
-          <svg width="6" height="10" viewBox="0 0 6 10" fill="none">
-            <path d="M5 1L1 5L5 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-        <span class="mini-cal-label">{{ miniCalLabel() }}</span>
-        <button class="mini-nav-btn" (click)="miniCalNext()" aria-label="Next month">
-          <svg width="6" height="10" viewBox="0 0 6 10" fill="none">
-            <path d="M1 1L5 5L1 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
+    <!-- Day-specific sidebar panels -->
+    <div sidebarExtra class="day-extra">
+      <div class="tab-bar">
+        <button type="button" class="tab-btn" [class.tab-btn--active]="activeTab() === 'logged'" (click)="activeTab.set('logged')">Logged</button>
+        <button type="button" class="tab-btn" [class.tab-btn--active]="activeTab() === 'notes'"  (click)="activeTab.set('notes')">Notes</button>
+        <button type="button" class="tab-btn" [class.tab-btn--active]="activeTab() === 'add'"    (click)="activeTab.set('add')">Add</button>
       </div>
 
-      <div class="mini-dow-row">
-        @for (label of dowShort; track $index) {
-          <span class="mini-dow">{{ label }}</span>
-        }
-      </div>
-
-      <div class="mini-grid">
-        @for (d of miniCalGrid(); track $index) {
-          <button
-            class="mini-cell"
-            [class.mini-cell--empty]="d === null"
-            [class.mini-cell--today]="miniCellIsToday(d)"
-            [class.mini-cell--selected]="miniCellIsSelected(d)"
-            (click)="navigateToMiniDay(d)"
-            [disabled]="d === null"
-            [attr.aria-label]="d ? miniCellISO(d) : null"
-          >{{ d !== null ? d : '' }}</button>
-        }
-      </div>
-    </div>
-
-    <!-- Goals list -->
-    <div class="sidebar-goals">
-      @for (g of activeGoals(); track g.id) {
-        <div class="sidebar-goal-row">
-          <span class="goal-dot" [style.background]="goalColor(g)"></span>
-          <span class="goal-name">{{ g.name }}</span>
-        </div>
-      }
-      @if (activeGoals().length === 0) {
-        <span class="sidebar-empty">No active goals</span>
-      }
-    </div>
-
-    <!-- Tab bar -->
-    <div class="tab-bar">
-      <button class="tab-btn" [class.tab-btn--active]="activeTab() === 'logged'" (click)="activeTab.set('logged')">Logged</button>
-      <button class="tab-btn" [class.tab-btn--active]="activeTab() === 'notes'"  (click)="activeTab.set('notes')">Notes</button>
-      <button class="tab-btn" [class.tab-btn--active]="activeTab() === 'add'"    (click)="activeTab.set('add')">Add</button>
-    </div>
-
-    <!-- Tab content -->
-    <div class="tab-content">
-
-      @if (activeTab() === 'logged') {
-        @if (events().length === 0) {
-          <p class="tab-empty">Nothing logged yet.</p>
-        }
-        @for (evt of events(); track $index) {
-          <div class="logged-row">
-            <span class="logged-dot" [style.background]="goalColor(goalById(evt.goalId))"></span>
-            <span class="logged-summary">{{ eventLabel(evt) }}</span>
-            <button class="delete-btn" (click)="deleteEvent(evt)" aria-label="Delete event">✕</button>
-          </div>
-        }
-      }
-
-      @if (activeTab() === 'notes') {
-        @for (g of activeGoals(); track g.id) {
-          <div class="notes-block">
-            <label class="notes-goal-label" [style.color]="goalColor(g)">{{ g.name }}</label>
-            <textarea
-              class="notes-textarea"
-              [value]="noteForGoal(g.id)"
-              (blur)="onNoteBlur(g.id, $event)"
-              placeholder="Notes for today…"
-              rows="3"
-            ></textarea>
-          </div>
-        }
-        @if (activeGoals().length === 0) {
-          <p class="tab-empty">No active goals.</p>
-        }
-      }
-
-      @if (activeTab() === 'add') {
-        @for (g of activeGoals(); track g.id) {
-          <button class="add-goal-btn" (click)="addDefaultEvent(g)">
-            <span class="add-dot" [style.background]="goalColor(g)"></span>
-            <span>{{ g.name }}</span>
-          </button>
-        }
-        @if (activeGoals().length === 0) {
-          <p class="tab-empty">No active goals.</p>
-        }
-      }
-
-    </div>
-  </aside>
-  </div>
-
-  <!-- Mobile overlay backdrop -->
-  @if (!desktop() && sidebarOpen()) {
-    <div class="sidebar-backdrop" (click)="toggleSidebar()"></div>
-  }
-
-  <!-- ── Main panel ───────────────────────────────────────────────────────── -->
-  <main class="main-panel">
-    <div class="day-header">
-      <span class="day-weekday">{{ weekdayLabel() }}</span>
-      <div class="day-number-circle" [class.day-number-circle--today]="isToday()">
-        {{ dayNumber() }}
-      </div>
-    </div>
-
-    <!-- ── Time grid ──────────────────────────────────────────────────── -->
-    <div class="time-grid">
-
-      <!-- All-day goals + unscheduled events strip -->
-      @if (allDayGoals().length > 0 || untimedEvents().length > 0) {
-        <div class="tg-allday">
-          @for (goal of allDayGoals(); track goal.id) {
-            <span class="tg-allday-pill tg-allday-pill--goal"
-                  [class.tg-allday-pill--logged]="!!events().find(e => e.goalId === goal.id)"
-                  [style.background]="slotBg(goal, !!events().find(e => e.goalId === goal.id))"
-                  [style.color]="slotTextColor(goal, !!events().find(e => e.goalId === goal.id))"
-                  (click)="toggleAllDayGoal(goal)">
-              {{ goal.name }}
-            </span>
+      <div class="tab-content">
+        @if (activeTab() === 'logged') {
+          @if (events().length === 0) {
+            <p class="tab-empty">Nothing logged yet.</p>
           }
-          @for (e of untimedEvents(); track $index) {
-            <span class="tg-allday-pill"
-                  [style.background]="goalColor(goalById(e.goalId))"
-                  [style.color]="'#fff'">
-              {{ eventLabel(e) }}
-            </span>
+          @for (evt of events(); track $index) {
+            <div class="logged-row">
+              <span class="logged-dot" [style.background]="goalColor(goalById(evt.goalId))"></span>
+              <span class="logged-summary">{{ eventLabel(evt) }}</span>
+              <button type="button" class="delete-btn" (click)="deleteEvent(evt)" aria-label="Delete event">✕</button>
+            </div>
           }
+        }
+
+        @if (activeTab() === 'notes') {
+          @for (g of activeGoals(); track g.id) {
+            <div class="notes-block">
+              <label class="notes-goal-label" [style.color]="goalColor(g)">{{ g.name }}</label>
+              <textarea
+                class="notes-textarea"
+                [value]="noteForGoal(g.id)"
+                (blur)="onNoteBlur(g.id, $event)"
+                placeholder="Notes for today…"
+                rows="3"
+              ></textarea>
+            </div>
+          }
+          @if (activeGoals().length === 0) {
+            <p class="tab-empty">No active goals.</p>
+          }
+        }
+
+        @if (activeTab() === 'add') {
+          @for (g of activeGoals(); track g.id) {
+            <button type="button" class="add-goal-btn" (click)="addDefaultEvent(g)">
+              <span class="add-dot" [style.background]="goalColor(g)"></span>
+              <span>{{ g.name }}</span>
+            </button>
+          }
+          @if (activeGoals().length === 0) {
+            <p class="tab-empty">No active goals.</p>
+          }
+        }
+      </div>
+    </div>
+
+    <!-- Main: day header + time grid -->
+    <div class="day">
+      <div class="day-header">
+        <span class="day-weekday">{{ weekdayLabel() }}</span>
+        <div class="day-number-circle" [class.day-number-circle--today]="isToday()">
+          {{ dayNumber() }}
         </div>
-      }
+      </div>
 
-      <!-- Scrollable 24-hour column -->
-      <div class="tg-scroll" #timeScroll>
-        <div class="tg-inner">
-
-          <!-- Hour rows -->
-          <div class="tg-hours">
-            @for (h of HOURS; track h) {
-              <div class="tg-hour">
-                <span class="tg-hour-label">{{ hourLabel(h) }}</span>
-                <div class="tg-hour-sep"></div>
-              </div>
-            }
-          </div>
-
-          <!-- Events layer -->
-          <div class="tg-events">
-
-            <!-- Scheduled goal slots (ghost → filled on click) -->
-            @for (slot of goalSlots(); track slot.goal.id) {
-              <div class="tg-slot"
-                   [style.top.px]="slot.top"
-                   [style.height.px]="slot.height"
-                   [style.background]="slotBg(slot.goal, !!slot.event)"
-                   [style.color]="slotTextColor(slot.goal, !!slot.event)"
-                   (click)="toggleSlot(slot)">
-                <span class="tg-slot-name">{{ slot.goal.name }}</span>
-                <span class="tg-slot-time">{{ slotTimeRange(slot) }}</span>
-              </div>
-            }
-
-            <!-- Orphan timed events (goals with no goalTime but manually logged) -->
-            @for (e of orphanTimedEvents(); track $index) {
-              <div class="tg-event"
-                   [style.top.px]="eventTop(e)"
-                   [style.height.px]="eventHeight(e)"
-                   [style.border-left-color]="goalColor(goalById(e.goalId))"
-                   [style.background]="eventBg(goalById(e.goalId))">
-                <span class="tg-event-name">{{ e.verb }}</span>
-                @if (e.durationMin) {
-                  <span class="tg-event-dur">{{ e.durationMin }}m</span>
+      <div class="tg">
+        <!-- All-day strip -->
+        @if (allDayGoals().length > 0 || untimedEvents().length > 0) {
+          <div class="tg-allday">
+            <div class="tg-gutter tg-allday-gutter"><span>All day</span></div>
+            <div class="tg-allday-cell">
+              @for (goal of allDayGoals(); track goal.id) {
+                @if (events().find(e => e.goalId === goal.id)) {
+                  <button type="button" class="tg-pill"
+                          [style.background]="goalColor(goal)"
+                          [style.color]="pillText(goal)"
+                          (click)="toggleAllDayGoal(goal)">
+                    {{ goal.name }}
+                  </button>
+                } @else {
+                  <button type="button" class="tg-pill tg-pill--ghost"
+                          [style.background]="ghostBg(goal)"
+                          (click)="toggleAllDayGoal(goal)">
+                    {{ goal.name }}
+                  </button>
                 }
-              </div>
-            }
-
-            <!-- Current time indicator (today only) -->
-            @if (isToday()) {
-              <div class="tg-now" [style.top.px]="currentTimeTop()">
-                <span class="tg-now-dot"></span>
-                <span class="tg-now-line"></span>
-              </div>
-            }
+              }
+              @for (e of untimedEvents(); track $index) {
+                <button type="button" class="tg-pill"
+                        [style.background]="goalColor(goalById(e.goalId))"
+                        [style.color]="pillText(goalById(e.goalId))"
+                        (click)="deleteEvent(e)">
+                  {{ goalById(e.goalId)?.name ?? e.verb }}
+                </button>
+              }
+            </div>
           </div>
+        }
 
+        <!-- Scrollable 24-hour column -->
+        <div class="tg-scroll" #timeScroll>
+          <div class="tg-grid">
+            <div class="tg-gutter tg-hours">
+              @for (h of HOURS; track h) {
+                <div class="tg-hourlabel">{{ hourLabel(h) }}</div>
+              }
+            </div>
+            <div class="tg-daycol" [class.tg-daycol--today]="isToday()">
+
+              @for (slot of goalSlots(); track slot.goal.id) {
+                <div class="tg-slot"
+                     [style.top.px]="slot.top"
+                     [style.height.px]="slot.height"
+                     [ngStyle]="slotStyles(slot.goal, !!slot.event)"
+                     (click)="toggleSlot(slot)">
+                  <span class="tg-slot-name">{{ slot.goal.name }}</span>
+                  <span class="tg-slot-time">{{ slotTimeRange(slot) }}</span>
+                </div>
+              }
+
+              @for (e of orphanTimedEvents(); track $index) {
+                <div class="tg-event"
+                     [style.top.px]="eventTop(e)"
+                     [style.height.px]="eventHeight(e)"
+                     [style.background]="ghostBg(goalById(e.goalId))"
+                     [style.border-left-color]="goalColor(goalById(e.goalId))"
+                     (click)="deleteEvent(e)">
+                  <span class="tg-event-name">{{ goalById(e.goalId)?.name ?? e.verb }}</span>
+                  @if (e.durationMin) {
+                    <span class="tg-event-dur">{{ e.durationMin }}m</span>
+                  }
+                </div>
+              }
+
+              @if (isToday()) {
+                <div class="tg-now" [style.top.px]="currentTimeTop()">
+                  <span class="tg-now-dot"></span>
+                  <span class="tg-now-line"></span>
+                </div>
+              }
+            </div>
+          </div>
         </div>
       </div>
-
-      <!-- Empty state: no events at all -->
-      @if (events().length === 0) {
-        <div class="tg-empty-hint">A quiet day. Rest counts too.</div>
-      }
-
     </div>
-  </main>
-
-</div>
+  </app-gc-frame>
+}

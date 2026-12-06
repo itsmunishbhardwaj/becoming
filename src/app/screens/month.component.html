@@ -1,80 +1,48 @@
 @if (!goalsLoaded()) {
-  <div class="month-loading">
-    <p>Reading your vault…</p>
-  </div>
+  <div class="cal-loading"><p>Reading your vault…</p></div>
 } @else {
-  <div class="month-page"
-       (touchstart)="onTouchStart($event)"
-       (touchend)="onTouchEnd($event)"
-       (pointerdown)="onPointerDown($event)"
-       (pointermove)="onPointerMove($event)"
-       (pointerup)="onPinchEnd($event)"
-       (pointercancel)="onPinchEnd($event)"
-       (wheel)="onWheel($event)"
-       (click)="viewSwitcherOpen() && toggleViewSwitcher()">
-
-    <div class="month-shell">
-
-      <!-- Header row: nav arrows + view dropdown -->
-      <header class="month-header">
-        <div class="month-nav" aria-label="Month navigation">
-          <button type="button" class="month-nav-btn" (click)="navigate(-1)" aria-label="Previous month">‹</button>
-          <button type="button" class="month-nav-btn" (click)="navigate(1)"  aria-label="Next month">›</button>
-        </div>
-
-        <div class="view-switcher-wrap">
-          <button class="view-switcher-btn" (click)="toggleViewSwitcher(); $event.stopPropagation()">
-            Month
-            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" class="chevron">
-              <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-          @if (viewSwitcherOpen()) {
-            <div class="view-dropdown" (click)="$event.stopPropagation()">
-              <button class="view-option" (click)="goToDay()">Day</button>
-              <button class="view-option" (click)="goToWeekView()">Week</button>
-              <button class="view-option view-option--active">Month</button>
-              <button class="view-option" (click)="goToCalendar()">Year</button>
-            </div>
-          }
-        </div>
-      </header>
-
-      <!-- Month title -->
-      <div class="month-title-row">
-        <h1 class="month-h1" [class]="slideClass()">{{ monthName }}</h1>
-        <span class="month-kicker">{{ year() }}</span>
+  <app-gc-frame view="month" [anchorISO]="anchorISO()" [goals]="goals()">
+    <div class="m">
+      <div class="m-dows">
+        @for (d of dows; track d) {
+          <span class="m-dow">{{ d }}</span>
+        }
       </div>
-
-      <!-- Pen chips -->
-      @if (goals().length > 0) {
-        <app-pen-chips
-          [goals]="goals()"
-          [penId]="penId()"
-          [penDayCount]="penDayCount"
-          (pick)="onPenPick($event)"
-        />
-      }
-
-      <!-- Month block -->
-      <app-month-block
-        [year]="year()"
-        [monthIdx]="monthIdx()"
-        [goals]="goals()"
-        [adherenceMaps]="adherenceMaps()"
-        [focus]="pen()"
-        [pen]="pen()"
-        [todayISO]="todayISO"
-        [showHalo]="false"
-        [blobScale]="1.6"
-        [projectedDates]="projectedSet()"
-        [showWeekPills]="false"
-        (dayTap)="onDayTap($event)"
-        (dayOpen)="onDayOpen($event)"
-        (monthOpen)="onMonthOpen($event)"
-        (weekPillClick)="onWeekPillClick($event)"
-      />
-
+      <div class="m-grid">
+        @for (cell of cells(); track cell.iso) {
+          <div class="m-cell"
+               [class.m-cell--other]="!cell.inMonth"
+               [class.m-cell--marking]="!!pen()"
+               (click)="onCellClick(cell)">
+            <div class="m-cell-head">
+              <span class="m-daynum"
+                    [class.m-daynum--today]="cell.iso === todayISO"
+                    [class.m-daynum--first]="cell.label.length > 3">{{ cell.label }}</span>
+            </div>
+            <div class="m-chips">
+              @for (chip of chipsFor(cell.iso).slice(0, 3); track chip.key) {
+                <button type="button" class="m-chip"
+                        [style.background]="chip.color"
+                        [style.color]="chip.textColor"
+                        (click)="openDay(cell.iso); $event.stopPropagation()">
+                  {{ chip.label }}
+                </button>
+              }
+              @if (chipsFor(cell.iso).length > 3) {
+                <button type="button" class="m-more"
+                        (click)="openDay(cell.iso); $event.stopPropagation()">
+                  {{ chipsFor(cell.iso).length - 3 }} more
+                </button>
+              }
+            </div>
+            <div class="m-dots">
+              @for (chip of chipsFor(cell.iso).slice(0, 4); track chip.key) {
+                <span class="m-dot" [style.background]="chip.color"></span>
+              }
+            </div>
+          </div>
+        }
+      </div>
     </div>
-  </div>
+  </app-gc-frame>
 }

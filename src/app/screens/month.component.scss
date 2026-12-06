@@ -1,10 +1,7 @@
-:host { display: block; }
+// Google-Calendar-style month grid in Becoming's paper colors.
 
-// ── Loading ──────────────────────────────────────────────────────────────
-
-.month-loading {
-  min-height: 100vh;
-  background: var(--paper-bg);
+.cal-loading {
+  min-height: 60vh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,185 +10,149 @@
   font-size: 15px;
 }
 
-// ── Page shell ───────────────────────────────────────────────────────────
-
-.month-page {
-  min-height: 100vh;
-  background: var(--paper-bg);
-  color: var(--paper-ink);
-  font-family: var(--font-sans);
-  padding: clamp(20px, 3vw, 40px) clamp(20px, 4vw, 64px) 80px;
-  touch-action: pan-y;
-}
-
-.month-shell {
-  max-width: 720px;
-  margin: 0 auto;
-
-  @media (min-width: 900px)  { max-width: 960px; }
-  @media (min-width: 1200px) { max-width: 1120px; }
-}
-
-// ── Header row ───────────────────────────────────────────────────────────
-
-.month-header {
+.m {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-family: var(--font-sans);
 }
 
-// ── View switcher ────────────────────────────────────────────────────────
+// ── Weekday header ────────────────────────────────────────────────────────
 
-.view-switcher-wrap {
-  margin-left: auto;
-  position: relative;
+.m-dows {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-bottom: 1px solid var(--paper-line);
   flex-shrink: 0;
 }
 
-.view-switcher-btn {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--paper-dim);
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 999px;
-  padding: 5px 10px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  transition: background 140ms ease;
-
-  &:hover { background: var(--paper-line); }
-
-  .chevron { flex-shrink: 0; }
-}
-
-.view-dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.10);
-  overflow: hidden;
-  min-width: 100px;
-  z-index: 20;
-}
-
-.view-option {
-  display: block;
-  width: 100%;
-  padding: 9px 14px;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--paper-dim);
-  background: transparent;
-  border: none;
+.m-dow {
+  padding: 6px 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--paper-faint);
   text-align: left;
-  cursor: pointer;
-  transition: background 120ms ease;
-
-  &:hover { background: var(--paper-line); color: var(--paper-ink); }
-  &--active { color: var(--paper-ink); font-weight: 500; }
 }
 
-// ── Nav arrows ───────────────────────────────────────────────────────────
+// ── Grid ──────────────────────────────────────────────────────────────────
 
-.month-nav {
+.m-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+  overflow-y: auto;
+}
+
+.m-cell {
+  border-right: 1px solid var(--paper-line);
+  border-bottom: 1px solid var(--paper-line);
+  padding: 2px 4px 4px;
   display: flex;
-  gap: 2px;
-  align-items: center;
+  flex-direction: column;
+  min-height: 72px;
+  cursor: pointer;
+  overflow: hidden;
+
+  &:nth-child(7n) { border-right: none; }
+
+  &:hover { background: var(--paper-panel); }
+
+  &--other {
+    background: var(--paper-bg);
+
+    &:hover { background: var(--paper-panel); }
+  }
 }
 
-.month-nav-btn {
+.m-cell-head {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 3px;
+}
+
+.m-daynum {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: 1px solid var(--paper-line);
-  background: transparent;
-  color: var(--paper-dim);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 150ms ease, color 150ms ease;
+  font-size: 12px;
+  color: var(--paper-ink);
+  font-variant-numeric: tabular-nums;
 
-  @media (hover: hover) and (pointer: fine) {
-    &:hover { background: var(--paper-card); color: var(--paper-ink); }
+  .m-cell--other & { color: var(--paper-faint); }
+
+  &--today {
+    background: var(--paper-ink);
+    color: #fff;
+    font-weight: 600;
   }
-
-  &:active { background: var(--paper-line); }
 }
 
-// ── Title row ────────────────────────────────────────────────────────────
+// ── Event chips ───────────────────────────────────────────────────────────
 
-.month-title-row {
+.m-chips {
   display: flex;
-  align-items: baseline;
-  gap: 14px;
-  margin-bottom: 24px;
+  flex-direction: column;
+  gap: 2px;
   overflow: hidden;
 }
 
-.month-h1 {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: clamp(32px, 5vw, 56px);
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  color: var(--paper-ink);
-  margin: 0;
+.m-chip {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 
-  &.month-slide-next { animation: slide-next 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
-  &.month-slide-prev { animation: slide-prev 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
-
-  @media (prefers-reduced-motion: reduce) {
-    &.month-slide-next,
-    &.month-slide-prev { animation: none; }
-  }
+  &:hover { filter: brightness(0.94); }
 }
 
-.month-kicker {
+.m-more {
+  border: none;
+  background: transparent;
+  padding: 1px 6px;
+  font-family: var(--font-sans);
   font-size: 11px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--paper-faint);
-  flex-shrink: 0;
+  color: var(--paper-dim);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 4px;
+
+  &:hover { background: var(--paper-line); }
 }
 
-// ── Slide keyframes ──────────────────────────────────────────────────────
-
-@keyframes slide-next {
-  from { opacity: 0; transform: translateX(28px); }
-  to   { opacity: 1; transform: translateX(0);    }
+// Dots replace chips on small screens, like Google Calendar mobile.
+.m-dots {
+  display: none;
+  justify-content: center;
+  gap: 3px;
+  padding-top: 2px;
 }
 
-@keyframes slide-prev {
-  from { opacity: 0; transform: translateX(-28px); }
-  to   { opacity: 1; transform: translateX(0);     }
+.m-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
 }
 
-// ── Footer ───────────────────────────────────────────────────────────────
-
-.month-footer {
-  margin-top: 40px;
-  text-align: center;
-}
-
-.month-footer-link {
-  color: var(--paper-faint);
-  text-decoration: none;
-  font-size: 13px;
-  transition: color 120ms ease;
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover { color: var(--paper-dim); }
-  }
+@media (max-width: 767px) {
+  .m-cell { min-height: 56px; padding: 2px; }
+  .m-chips, .m-more { display: none; }
+  .m-dots { display: flex; }
+  .m-dow { text-align: center; padding: 4px 0; }
+  .m-daynum { font-size: 11px; min-width: 22px; height: 22px; }
 }

@@ -7,6 +7,10 @@ import {
   listTasks, addTask, setTaskDone, reorderTasks, carryTask, listTaskLog,
   listContracts, saveContract, retireContract,
 } from '../core/store';
+import {
+  DEMO_MODE, DEMO_GOALS,
+  demoReadLog, demoReadLogsInRange, demoAppendLog, demoDeleteLogEvent, demoSaveNote,
+} from '../cal/demo';
 
 @Injectable({ providedIn: 'root' })
 export class StoreService {
@@ -14,6 +18,11 @@ export class StoreService {
   readonly goalsLoaded = signal(false);
 
   async loadGoals(): Promise<void> {
+    if (DEMO_MODE) {
+      this.goals.set(DEMO_GOALS);
+      this.goalsLoaded.set(true);
+      return;
+    }
     const list = await listGoals();
     this.goals.set(list);
     this.goalsLoaded.set(true);
@@ -33,11 +42,31 @@ export class StoreService {
   }
 
   getGoal = getGoal;
-  readLog = readLog;
-  readLogsInRange = readLogsInRange;
-  appendLog = appendLog;
-  deleteLogEvent = deleteLogEvent;
-  saveNote = saveNote;
+
+  readLog(date: string): Promise<Log | null> {
+    return DEMO_MODE ? Promise.resolve(demoReadLog(date)) : readLog(date);
+  }
+
+  readLogsInRange(range: { from: string; to: string }): Promise<Log[]> {
+    return DEMO_MODE
+      ? Promise.resolve(demoReadLogsInRange(range.from, range.to))
+      : readLogsInRange(range);
+  }
+
+  async appendLog(date: string, event: LogEvent): Promise<void> {
+    if (DEMO_MODE) { demoAppendLog(date, event); return; }
+    await appendLog(date, event);
+  }
+
+  async deleteLogEvent(date: string, event: LogEvent): Promise<void> {
+    if (DEMO_MODE) { demoDeleteLogEvent(date, event); return; }
+    await deleteLogEvent(date, event);
+  }
+
+  async saveNote(date: string, goalId: string, value: string): Promise<void> {
+    if (DEMO_MODE) { demoSaveNote(date, goalId, value); return; }
+    await saveNote(date, goalId, value);
+  }
   listJournal = listJournal;
   saveJournal = saveJournal;
   deleteJournal = deleteJournal;

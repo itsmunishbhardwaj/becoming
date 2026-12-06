@@ -1,0 +1,160 @@
+<div class="gc" (click)="closeMenus()">
+
+  <!-- ── Toolbar ────────────────────────────────────────────────────────── -->
+  <header class="gc-toolbar">
+    <button type="button" class="gc-iconbtn gc-burger" (click)="onBurger($event)" aria-label="Toggle sidebar">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="none" aria-hidden="true">
+        <path d="M1 1h16M1 6h16M1 11h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+    <button type="button" class="gc-today" (click)="goToday()">Today</button>
+
+    <div class="gc-nav">
+      <button type="button" class="gc-iconbtn" (click)="step(-1)" aria-label="Previous period">
+        <svg width="7" height="12" viewBox="0 0 7 12" fill="none" aria-hidden="true">
+          <path d="M6 1L1 6l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button type="button" class="gc-iconbtn" (click)="step(1)" aria-label="Next period">
+        <svg width="7" height="12" viewBox="0 0 7 12" fill="none" aria-hidden="true">
+          <path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <h1 class="gc-label">{{ label() }}</h1>
+
+    <span class="gc-spacer"></span>
+
+    <div class="gc-viewsw">
+      <button type="button" class="gc-viewbtn" (click)="toggleViewMenu($event)" [attr.aria-expanded]="viewMenuOpen()">
+        {{ viewName() }}
+        <svg width="9" height="6" viewBox="0 0 9 6" fill="none" aria-hidden="true">
+          <path d="M1 1l3.5 3.5L8 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      @if (viewMenuOpen()) {
+        <div class="gc-menu" role="menu" (click)="$event.stopPropagation()">
+          @for (v of views; track v.key) {
+            <button type="button" class="gc-menu-item" role="menuitem"
+                    [class.gc-menu-item--active]="v.key === view()"
+                    (click)="goToView(v.key)">
+              <span class="gc-menu-check">
+                @if (v.key === view()) {
+                  <svg width="12" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true">
+                    <path d="M1 5.5L4.5 9 11 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                }
+              </span>
+              <span class="gc-menu-label">{{ v.label }}</span>
+              <span class="gc-menu-hint">{{ v.hint }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- ── Body: sidebar + view ───────────────────────────────────────────── -->
+  <div class="gc-body">
+
+    <aside class="gc-side"
+           [class.gc-side--open]="ui.sidebarOpen()"
+           [class.gc-side--overlay]="mobile()"
+           (click)="$event.stopPropagation()">
+
+      <a routerLink="/create" class="gc-create">
+        <span class="gc-create-plus" aria-hidden="true">+</span>
+        New goal
+      </a>
+
+      <!-- Mini month calendar -->
+      <div class="gc-mini">
+        <div class="gc-mini-head">
+          <span class="gc-mini-label">{{ miniLabel() }}</span>
+          <span class="gc-mini-nav">
+            <button type="button" class="gc-iconbtn gc-iconbtn--sm" (click)="miniStep(-1)" aria-label="Previous month">
+              <svg width="6" height="10" viewBox="0 0 6 10" fill="none" aria-hidden="true">
+                <path d="M5 1L1 5l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="button" class="gc-iconbtn gc-iconbtn--sm" (click)="miniStep(1)" aria-label="Next month">
+              <svg width="6" height="10" viewBox="0 0 6 10" fill="none" aria-hidden="true">
+                <path d="M1 1l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </span>
+        </div>
+        <div class="gc-mini-dows">
+          @for (d of dowShort; track $index) {
+            <span class="gc-mini-dow">{{ d }}</span>
+          }
+        </div>
+        <div class="gc-mini-grid">
+          @for (iso of miniGrid(); track $index) {
+            <button type="button" class="gc-mini-cell"
+                    [class.gc-mini-cell--empty]="iso === null"
+                    [class.gc-mini-cell--today]="miniIsToday(iso)"
+                    [class.gc-mini-cell--sel]="miniIsSelected(iso) && !miniIsToday(iso)"
+                    [disabled]="iso === null"
+                    (click)="openDay(iso)">
+              {{ iso === null ? '' : +iso.slice(8, 10) }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- My goals -->
+      <div class="gc-mygoals">
+        <div class="gc-mygoals-head">My goals</div>
+        @for (g of goals(); track g.id) {
+          <div class="gc-goal-row"
+               [class.gc-goal-row--pen]="ui.penId() === g.id"
+               (click)="pickPen(g)"
+               [title]="ui.penId() === g.id ? 'Marking ' + g.name + ' — click days to toggle. Click to stop.' : 'Click to mark days with ' + g.name">
+            <span class="gc-goal-check"
+                  [class.gc-goal-check--off]="!ui.isVisible(g.id)"
+                  [style.background]="ui.isVisible(g.id) ? goalColor(g) : 'transparent'"
+                  [style.border-color]="goalColor(g)"
+                  (click)="toggleVisible(g); $event.stopPropagation()"
+                  [attr.aria-label]="(ui.isVisible(g.id) ? 'Hide ' : 'Show ') + g.name"
+                  role="checkbox"
+                  [attr.aria-checked]="ui.isVisible(g.id)"
+                  tabindex="0"
+                  (keydown.enter)="toggleVisible(g); $event.stopPropagation()">
+              @if (ui.isVisible(g.id)) {
+                <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+                  <path d="M1 4l2.5 2.5L9 1" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              }
+            </span>
+            <span class="gc-goal-name">{{ g.name }}</span>
+            @if (ui.penId() === g.id) {
+              <span class="gc-goal-pen-dot" [style.background]="goalColor(g)" aria-hidden="true"></span>
+            }
+          </div>
+        }
+        @if (goals().length === 0) {
+          <div class="gc-mygoals-empty">No goals yet.</div>
+        }
+        @if (penGoal(); as pen) {
+          <div class="gc-pen-hint">
+            Marking <strong>{{ pen.name }}</strong> — click days to toggle.
+            <button type="button" class="gc-pen-clear" (click)="ui.setPen(null)" aria-label="Stop marking">✕</button>
+          </div>
+        }
+      </div>
+
+      <ng-content select="[sidebarExtra]"></ng-content>
+    </aside>
+
+    @if (mobile() && ui.sidebarOpen()) {
+      <div class="gc-backdrop" (click)="ui.sidebarOpen.set(false)"></div>
+    }
+
+    <main class="gc-main">
+      <ng-content></ng-content>
+    </main>
+  </div>
+</div>

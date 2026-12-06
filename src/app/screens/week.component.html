@@ -1,86 +1,102 @@
 @if (!goalsLoaded()) {
-  <div class="week-loading">
-    <p>Reading your vault…</p>
-  </div>
+  <div class="cal-loading"><p>Reading your vault…</p></div>
 } @else {
-  <div class="week-page"
-       (touchstart)="onTouchStart($event)"
-       (touchend)="onTouchEnd($event)"
-       (pointerdown)="onPointerDown($event)"
-       (pointermove)="onPointerMove($event)"
-       (pointerup)="onPinchEnd($event)"
-       (pointercancel)="onPinchEnd($event)"
-       (click)="viewSwitcherOpen() && toggleViewSwitcher()">
+  <app-gc-frame view="week" [anchorISO]="anchorISO()" [goals]="activeGoals()">
+    <div class="w">
 
-    <div class="week-shell">
-
-      <!-- Header row: nav arrows + view dropdown -->
-      <header class="week-header">
-        <div class="week-nav" aria-label="Week navigation">
-          <button type="button" class="week-nav-btn" (click)="navigate(-1)" aria-label="Previous week">‹</button>
-          <button type="button" class="week-nav-btn" (click)="navigate(1)"  aria-label="Next week">›</button>
-        </div>
-
-        <div class="view-switcher-wrap">
-          <button class="view-switcher-btn" (click)="toggleViewSwitcher(); $event.stopPropagation()">
-            Week
-            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" class="chevron">
-              <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-          @if (viewSwitcherOpen()) {
-            <div class="view-dropdown" (click)="$event.stopPropagation()">
-              <button class="view-option" (click)="goToDay()">Day</button>
-              <button class="view-option view-option--active">Week</button>
-              <button class="view-option" (click)="goToMonth()">Month</button>
-              <button class="view-option" (click)="goToCalendar()">Year</button>
-            </div>
-          }
-        </div>
-      </header>
-
-      <!-- Kicker + title -->
-      <div class="week-title-row">
-        <span class="week-kicker">WEEK OF</span>
-        <h1 class="week-h1">{{ weekLabel() }}</h1>
-      </div>
-
-      <!-- Pen chips -->
-      @if (goals().length > 0) {
-        <app-pen-chips
-          [goals]="goals()"
-          [penId]="penId()"
-          [penDayCount]="penDayCount"
-          (pick)="onPenPick($event)"
-        />
-      }
-
-      <!-- 7-column day grid -->
-      <div class="week-days" [class]="slideClass()">
+      <!-- Column headers -->
+      <div class="w-head">
+        <div class="w-gutter"></div>
         @for (day of days(); track day.iso) {
-          <div class="week-day" [attr.data-day-iso]="day.iso">
-            <span class="week-day-head">{{ day.letter }}</span>
-            <span class="week-day-num" [class.today]="day.iso === todayISO">{{ day.num }}</span>
-            <div class="week-cell">
-              <app-day-cell
-                [isoDate]="day.iso"
-                [goals]="goals()"
-                [adherenceMaps]="adherenceMaps()"
-                [focus]="pen()"
-                [pen]="pen()"
-                [isToday]="day.iso === todayISO"
-                [showHalo]="false"
-                [blobScale]="1.4"
-                [hideDayNumber]="true"
-                [projectedDates]="projectedSet() ?? emptySet"
-                (toggle)="onDayTap(day.iso)"
-                (open)="onDayOpen(day.iso)"
-              />
-            </div>
-          </div>
+          <button type="button" class="w-colhead" (click)="openDay(day.iso)">
+            <span class="w-dow">{{ day.dow }}</span>
+            <span class="w-num" [class.w-num--today]="day.isToday">{{ day.num }}</span>
+          </button>
         }
       </div>
 
+      <!-- All-day row -->
+      @if (hasAllDayContent()) {
+        <div class="w-allday">
+          <div class="w-gutter w-allday-gutter"><span>All day</span></div>
+          @for (day of days(); track day.iso) {
+            <div class="w-allday-cell">
+              @for (goal of allDayGoals(); track goal.id) {
+                @if (eventsFor(day.iso).find(e => e.goalId === goal.id); as evt) {
+                  <button type="button" class="w-pill"
+                          [style.background]="goalColor(goal)"
+                          [style.color]="pillText(goal)"
+                          (click)="toggleAllDayGoal(day.iso, goal)">
+                    {{ goal.name }}
+                  </button>
+                } @else {
+                  <button type="button" class="w-pill w-pill--ghost"
+                          [style.background]="ghostBg(goal)"
+                          (click)="toggleAllDayGoal(day.iso, goal)">
+                    {{ goal.name }}
+                  </button>
+                }
+              }
+              @for (e of untimedFor(day.iso); track $index) {
+                <button type="button" class="w-pill"
+                        [style.background]="goalColor(goalById(e.goalId))"
+                        [style.color]="pillText(goalById(e.goalId))"
+                        (click)="deleteEvent(day.iso, e)">
+                  {{ goalById(e.goalId)?.name ?? e.verb }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Time grid -->
+      <div class="w-scroll" #weekScroll>
+        <div class="w-grid">
+          <div class="w-gutter w-hours">
+            @for (h of HOURS; track h) {
+              <div class="w-hourlabel">{{ hourLabel(h) }}</div>
+            }
+          </div>
+          @for (day of days(); track day.iso) {
+            <div class="w-daycol" [class.w-daycol--today]="day.isToday">
+
+              @for (slot of slotsFor(day.iso); track slot.goal.id) {
+                <div class="w-slot"
+                     [style.top.px]="slot.top"
+                     [style.height.px]="slot.height"
+                     [ngStyle]="slotStyles(slot.goal, !!slot.event)"
+                     (click)="toggleSlot(day.iso, slot)">
+                  <span class="w-slot-name">{{ slot.goal.name }}</span>
+                  <span class="w-slot-time">{{ slotTimeRange(slot) }}</span>
+                </div>
+              }
+
+              @for (e of orphanTimedFor(day.iso); track $index) {
+                <div class="w-event"
+                     [style.top.px]="eventTop(e)"
+                     [style.height.px]="eventHeight(e)"
+                     [style.background]="ghostBg(goalById(e.goalId))"
+                     [style.border-left-color]="goalColor(goalById(e.goalId))"
+                     (click)="deleteEvent(day.iso, e)">
+                  <span class="w-event-name">{{ goalById(e.goalId)?.name ?? e.verb }}</span>
+                  @if (e.durationMin) {
+                    <span class="w-event-dur">{{ e.durationMin }}m</span>
+                  }
+                </div>
+              }
+
+              @if (day.isToday) {
+                <div class="w-now" [style.top.px]="currentTimeTop()">
+                  <span class="w-now-dot"></span>
+                  <span class="w-now-line"></span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
     </div>
-  </div>
+  </app-gc-frame>
 }

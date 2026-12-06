@@ -1,329 +1,285 @@
 import {
-  Component, inject, signal, computed, effect, OnInit, DestroyRef, HostListener,
+  Component, inject, signal, computed, OnInit, AfterViewInit, DestroyRef,
+  ViewChild, ElementRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgStyle } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
-import { dailyAdherence } from '../core/adherence';
-import { planDayTap } from '../core/dayTap';
-import { projectedDates as projectedDatesCore } from '../core/projection';
+import { CalUiService } from '../cal/cal-ui.service';
+import { GcFrameComponent } from '../cal/gc-frame.component';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
-import { classifySwipe } from '../core/swipe';
-import { distanceOf, centroidOf, classifyPinch } from '../core/pinchGesture';
-import type { Goal, Log, AdherenceStatus, LogEvent } from '../core/types';
-import { PenChipsComponent } from '../components/pen-chips.component';
-import { DayCellComponent } from '../components/day-cell.component';
+import { goalColor } from '../core/goalColor';
+import { textOn, tint } from '../cal/color.util';
+import type { Goal, Log, LogEvent } from '../core/types';
 
-const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW_3 = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+
+interface WeekDay {
+  iso: string;
+  dow: string;
+  num: number;
+  isToday: boolean;
+}
+
+export interface WeekSlot {
+  goal: Goal;
+  event: LogEvent | null;
+  top: number;
+  height: number;
+}
 
 function sundayOf(iso: string): string {
   const d = new Date(iso + 'T00:00:00');
   d.setDate(d.getDate() - d.getDay());
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function fmtRange(start: string, end: string): string {
-  const [sy, sm, sd] = start.split('-').map(Number);
-  const [ey, em, ed] = end.split('-').map(Number);
-  const startMon = MONTHS_SHORT[sm - 1];
-  const endMon   = MONTHS_SHORT[em - 1];
-  if (sm === em && sy === ey) {
-    return `${startMon} ${sd} – ${ed}, ${sy}`;
-  }
-  return `${startMon} ${sd} – ${endMon} ${ed}, ${ey}`;
-}
-
-function offsetWeek(anchor: string, delta: -1 | 1): string {
-  return addDaysLocalISO(anchor, delta * 7);
-}
-
-function isoToYYYYMMDD(iso: string): string {
-  return iso.replace(/-/g, '');
-}
-
-function yyyymmddToISO(raw: string): string {
-  if (raw.length === 8) {
+function normalizeParam(raw: string): string | null {
+  if (/^\d{8}$/.test(raw)) {
     return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
   }
-  // already ISO or partial
-  return raw;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  return null;
 }
 
+/**
+ * Google-Calendar-style week view: day columns over a 24-hour grid, an
+ * all-day row for untimed goals, ghost slots for scheduled goals that fill
+ * when logged, and a current-time line on today.
+ */
 @Component({
   selector: 'app-week',
   standalone: true,
-  imports: [PenChipsComponent, DayCellComponent],
+  imports: [GcFrameComponent, NgStyle],
   templateUrl: './week.component.html',
   styleUrl: './week.component.scss',
 })
-export class WeekComponent implements OnInit {
+export class WeekComponent implements OnInit, AfterViewInit {
   private route   = inject(ActivatedRoute);
   private router  = inject(Router);
   private store   = inject(StoreService);
   private destroy = inject(DestroyRef);
+  readonly ui     = inject(CalUiService);
 
   readonly todayISO = todayLocalISO();
 
-  // ── Route param → anchor (Sunday ISO) ─────────────────────────────────
-  readonly anchor = signal<string>(sundayOf(this.todayISO));
-  readonly viewSwitcherOpen = signal(false);
-
-  // ── Data ───────────────────────────────────────────────────────────────
+  readonly anchorISO = signal<string>(this.todayISO);
   readonly goals       = this.store.goals;
   readonly goalsLoaded = this.store.goalsLoaded;
-  private rawLogs      = signal<Log[]>([]);
+  private rawLogs = signal<Log[]>([]);
 
-  // ── Pen ────────────────────────────────────────────────────────────────
-  readonly penId = signal<string | null>(null);
+  readonly HOURS = Array.from({ length: 24 }, (_, i) => i);
+  readonly PX_PER_MIN = 1;
 
-  readonly pen = computed(() => {
-    const id = this.penId();
-    return id ? (this.goals().find((g) => g.id === id) ?? null) : null;
-  });
+  private readonly nowMinutes = signal(this.calcNowMinutes());
+  readonly currentTimeTop = computed(() => this.nowMinutes() * this.PX_PER_MIN);
 
-  // ── Week range ─────────────────────────────────────────────────────────
-  readonly weekEnd = computed(() => addDaysLocalISO(this.anchor(), 6));
+  @ViewChild('weekScroll') private scrollRef?: ElementRef<HTMLElement>;
 
-  readonly weekLabel = computed(() => fmtRange(this.anchor(), this.weekEnd()));
+  readonly activeGoals = computed(() => this.goals().filter((g) => g.state === 'active'));
 
-  // ── Days array ────────────────────────────────────────────────────────
-  readonly days = computed(() => {
-    const a = this.anchor();
-    return Array.from({ length: 7 }, (_, i) => {
-      const iso = addDaysLocalISO(a, i);
-      const num = parseInt(iso.slice(8), 10);
-      return { iso, letter: DAY_LETTERS[i], num };
-    });
-  });
+  readonly scheduledGoals = computed(() =>
+    this.activeGoals().filter((g) => !!g.goalTime && g.goalTime !== 'allday' && this.ui.isVisible(g.id)),
+  );
 
-  // ── Adherence ──────────────────────────────────────────────────────────
-  readonly adherenceMaps = computed<Record<string, Record<string, AdherenceStatus>>>(() => {
-    const from = this.anchor();
-    const to   = this.weekEnd();
-    return Object.fromEntries(
-      this.goals().map((g) => [
-        g.id,
-        dailyAdherence({ goal: g, logs: this.rawLogs(), from, to }),
-      ]),
-    );
-  });
+  readonly allDayGoals = computed(() =>
+    this.activeGoals().filter((g) => g.goalTime === 'allday' && this.ui.isVisible(g.id)),
+  );
 
-  readonly penDays = computed(() => {
-    const p = this.pen();
-    if (!p) return 0;
-    const map = this.adherenceMaps()[p.id] ?? {};
-    return Object.values(map).filter((s) => s === 'hit' || s === 'soft').length;
-  });
+  private readonly scheduledGoalIds = computed(() =>
+    new Set(this.scheduledGoals().map((g) => g.id)),
+  );
 
-  // ── Projected dates ────────────────────────────────────────────────────
-  readonly projectedSet = computed<Set<string> | null>(() => {
-    const p = this.pen();
-    if (!p?.endDate) return null;
-    const from = this.anchor();
-    const to   = this.weekEnd();
-    const dates = projectedDatesCore({ goal: p, from, to });
-    return new Set(dates);
-  });
+  private readonly allDayGoalIds = computed(() =>
+    new Set(this.allDayGoals().map((g) => g.id)),
+  );
 
-  // ── penEventByDate ─────────────────────────────────────────────────────
-  readonly penEventByDate = computed<Record<string, LogEvent>>(() => {
-    const p = this.pen();
-    if (!p) return {};
-    const out: Record<string, LogEvent> = {};
-    for (const l of this.rawLogs()) {
-      const evt = l.events.find((e) => e.goalId === p.id);
-      if (evt) out[l.date] = evt;
+  readonly days = computed<WeekDay[]>(() => {
+    const start = sundayOf(this.anchorISO());
+    const out: WeekDay[] = [];
+    for (let i = 0; i < 7; i++) {
+      const iso = addDaysLocalISO(start, i);
+      const d = new Date(iso + 'T00:00:00');
+      out.push({
+        iso,
+        dow: DOW_3[d.getDay()],
+        num: d.getDate(),
+        isToday: iso === this.todayISO,
+      });
     }
     return out;
   });
 
-  readonly emptySet = new Set<string>();
+  private readonly logsByDate = computed<Record<string, Log>>(() =>
+    Object.fromEntries(this.rawLogs().map((l) => [l.date, l])),
+  );
 
-  // ── Slide animation ────────────────────────────────────────────────────
-  readonly slideClass = signal<'week-slide-next' | 'week-slide-prev' | ''>('');
+  eventsFor(iso: string): LogEvent[] {
+    return (this.logsByDate()[iso]?.events ?? [])
+      .filter((e) => this.ui.isVisible(e.goalId));
+  }
 
-  // ── Swipe gesture state ────────────────────────────────────────────────
-  private swipe: { x0: number; y0: number; t0: number } | null = null;
-
-  // ── Pinch gesture state ────────────────────────────────────────────────
-  private pinch: {
-    ptrs: Map<number, { x: number; y: number }>;
-    initDist: number | null;
-    startMs: number | null;
-    fired: boolean;
-  } | null = null;
-
-  constructor() {
-    effect(() => {
-      const id = this.penId();
-      if (id && !this.goals().some((g) => g.id === id)) this.penId.set(null);
+  slotsFor(iso: string): WeekSlot[] {
+    const events = this.eventsFor(iso);
+    return this.scheduledGoals().map((goal) => {
+      const event = events.find((e) => e.goalId === goal.id) ?? null;
+      const [h, m] = goal.goalTime!.split(':').map(Number);
+      return {
+        goal,
+        event,
+        top: (h * 60 + m) * this.PX_PER_MIN,
+        height: Math.max(40, (event?.durationMin ?? 60) * this.PX_PER_MIN),
+      };
     });
   }
 
+  orphanTimedFor(iso: string): LogEvent[] {
+    return this.eventsFor(iso).filter(
+      (e) => !!e.time && !this.scheduledGoalIds().has(e.goalId),
+    );
+  }
+
+  untimedFor(iso: string): LogEvent[] {
+    return this.eventsFor(iso).filter(
+      (e) => !e.time && !this.scheduledGoalIds().has(e.goalId) && !this.allDayGoalIds().has(e.goalId),
+    );
+  }
+
+  hasAllDayContent = computed(() => {
+    if (this.allDayGoals().length > 0) return true;
+    return this.days().some((d) => this.untimedFor(d.iso).length > 0);
+  });
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────
+
   async ngOnInit(): Promise<void> {
     if (!this.goalsLoaded()) await this.store.loadGoals();
+    const timer = setInterval(() => this.nowMinutes.set(this.calcNowMinutes()), 60_000);
+    this.destroy.onDestroy(() => clearInterval(timer));
 
     this.route.params
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(async (params) => {
-        const raw = params['week'] ?? '';
-        const iso = raw.length === 8 ? yyyymmddToISO(raw) : raw;
-        const sun = iso ? sundayOf(iso) : sundayOf(this.todayISO);
-        this.anchor.set(sun);
-
-        const penQ = this.route.snapshot.queryParamMap.get('pen');
-        if (penQ && !this.penId()) this.penId.set(penQ);
-
-        await this.refreshLogs();
+        const iso = normalizeParam(params['week'] ?? '') ?? this.todayISO;
+        this.anchorISO.set(iso);
+        const start = sundayOf(iso);
+        this.rawLogs.set(await this.store.readLogsInRange({
+          from: start,
+          to: addDaysLocalISO(start, 6),
+        }));
+        setTimeout(() => this.scrollToStart());
       });
   }
 
-  private async refreshLogs(): Promise<void> {
-    const ls = await this.store.readLogsInRange({ from: this.anchor(), to: this.weekEnd() });
-    this.rawLogs.set(ls);
+  ngAfterViewInit(): void {
+    this.scrollToStart();
   }
 
-  // ── Navigation ─────────────────────────────────────────────────────────
-
-  navigate(delta: -1 | 1): void {
-    this.slideClass.set(delta === 1 ? 'week-slide-next' : 'week-slide-prev');
-    setTimeout(() => this.slideClass.set(''), 220);
-    const next = offsetWeek(this.anchor(), delta);
-    const q = this.penId() ? { pen: this.penId() } : {};
-    this.router.navigate(['/week', isoToYYYYMMDD(next)], { queryParams: q });
+  private scrollToStart(): void {
+    const el = this.scrollRef?.nativeElement;
+    if (!el) return;
+    const todayCol = this.days().some((d) => d.isToday);
+    el.scrollTop = todayCol
+      ? Math.max(0, this.currentTimeTop() - 120)
+      : 7 * 60 - 60;
   }
 
-  @HostListener('keydown', ['$event'])
-  onKeydown(e: KeyboardEvent): void {
-    if (e.key === 'ArrowLeft')  this.navigate(-1);
-    if (e.key === 'ArrowRight') this.navigate(1);
+  private calcNowMinutes(): number {
+    const n = new Date();
+    return n.getHours() * 60 + n.getMinutes();
   }
 
-  // ── View switcher ──────────────────────────────────────────────────────
+  // ── Display helpers ─────────────────────────────────────────────────────
 
-  toggleViewSwitcher(): void {
-    this.viewSwitcherOpen.update((v) => !v);
+  goalColor(g: Goal | null | undefined): string { return goalColor(g); }
+
+  goalById(id: string): Goal | undefined {
+    return this.goals().find((g) => g.id === id);
   }
 
-  goToCalendar(): void {
-    const q = this.penId() ? { pen: this.penId() } : {};
-    this.router.navigate(['/calendar'], { queryParams: q });
-    this.viewSwitcherOpen.set(false);
+  hourLabel(h: number): string {
+    if (h === 0) return '';
+    if (h === 12) return '12 PM';
+    return h < 12 ? `${h} AM` : `${h - 12} PM`;
   }
 
-  goToMonth(): void {
-    const iso = this.anchor();
-    const ym  = iso.slice(0, 7); // "YYYY-MM"
-    const q   = this.penId() ? { pen: this.penId() } : {};
-    this.router.navigate(['/month', ym], { queryParams: q });
-    this.viewSwitcherOpen.set(false);
+  eventTop(e: LogEvent): number {
+    if (!e.time) return 0;
+    const [h, m] = e.time.split(':').map(Number);
+    return (h * 60 + m) * this.PX_PER_MIN;
   }
 
-  goToDay(): void {
-    this.router.navigate(['/day', this.todayISO]);
-    this.viewSwitcherOpen.set(false);
+  eventHeight(e: LogEvent): number {
+    return Math.max(26, (e.durationMin ?? 60) * this.PX_PER_MIN);
   }
 
-  // ── Day tap ────────────────────────────────────────────────────────────
+  pillText(goal: Goal | null | undefined): string {
+    return textOn(goalColor(goal));
+  }
 
-  async onDayTap(iso: string): Promise<void> {
-    const p = this.pen();
-    if (!p) return;
-    const existing = this.penEventByDate()[iso] ?? null;
-    const plan = planDayTap({ goal: p, dateISO: iso, existingEvent: existing });
-    if (!plan) return;
-    if (plan.type === 'delete') {
-      await this.store.deleteLogEvent(iso, plan.event);
+  ghostBg(goal: Goal | null | undefined): string {
+    return tint(goalColor(goal), 0.18);
+  }
+
+  slotStyles(goal: Goal, logged: boolean): Record<string, string> {
+    const color = goalColor(goal);
+    return logged
+      ? { background: tint(color, 0.88), color: textOn(color) }
+      : { background: tint(color, 0.20), color: '#2B2B2B' };
+  }
+
+  slotTimeRange(slot: WeekSlot): string {
+    const [h, m] = slot.goal.goalTime!.split(':').map(Number);
+    const dur = slot.event?.durationMin ?? 60;
+    const end = h * 60 + m + dur;
+    const eh = Math.floor(end / 60) % 24;
+    const em = end % 60;
+    return `${slot.goal.goalTime} – ${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+  }
+
+  // ── Navigation ──────────────────────────────────────────────────────────
+
+  openDay(iso: string): void {
+    this.router.navigate(['/day', iso]);
+  }
+
+  // ── Mutations ───────────────────────────────────────────────────────────
+
+  private async refresh(): Promise<void> {
+    const start = sundayOf(this.anchorISO());
+    this.rawLogs.set(await this.store.readLogsInRange({
+      from: start,
+      to: addDaysLocalISO(start, 6),
+    }));
+  }
+
+  async toggleSlot(iso: string, slot: WeekSlot): Promise<void> {
+    if (slot.event) {
+      await this.store.deleteLogEvent(iso, slot.event);
     } else {
-      await this.store.appendLog(iso, plan.event);
+      await this.store.appendLog(iso, {
+        verb: 'done',
+        goalId: slot.goal.id,
+        time: slot.goal.goalTime ?? undefined,
+        durationMin: 60,
+      });
     }
-    await this.refreshLogs();
+    await this.refresh();
   }
 
-  async onDayOpen(iso: string): Promise<void> {
-    await this.router.navigate(['/day', iso]);
-  }
-
-  // ── Pen chips ──────────────────────────────────────────────────────────
-
-  onPenPick(id: string | null): void {
-    this.penId.set(id);
-  }
-
-  penDayCount = (g: Goal): number => {
-    const map = this.adherenceMaps()[g.id] ?? {};
-    return Object.values(map).filter((s) => s === 'hit' || s === 'soft').length;
-  };
-
-  // ── Swipe ──────────────────────────────────────────────────────────────
-
-  onTouchStart(e: TouchEvent): void {
-    const t = e.changedTouches[0];
-    this.swipe = { x0: t.clientX, y0: t.clientY, t0: Date.now() };
-  }
-
-  onTouchEnd(e: TouchEvent): void {
-    if (!this.swipe) return;
-    const t = e.changedTouches[0];
-    const dx   = t.clientX - this.swipe.x0;
-    const dy   = t.clientY - this.swipe.y0;
-    const dtMs = Date.now() - this.swipe.t0;
-    this.swipe = null;
-    const dir = classifySwipe({ dx, dy, dtMs });
-    if (dir === 'next') this.navigate(1);
-    else if (dir === 'prev') this.navigate(-1);
-  }
-
-  // ── Pinch ──────────────────────────────────────────────────────────────
-
-  onPointerDown(e: PointerEvent): void {
-    if (e.pointerType !== 'touch') return;
-    if (!this.pinch) this.pinch = { ptrs: new Map(), initDist: null, startMs: null, fired: false };
-    this.pinch.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const pts = [...this.pinch.ptrs.values()];
-    if (pts.length === 2) {
-      this.pinch.initDist = distanceOf(pts as [{ x: number; y: number }, { x: number; y: number }]);
-      this.pinch.startMs  = Date.now();
+  async toggleAllDayGoal(iso: string, goal: Goal): Promise<void> {
+    const existing = this.eventsFor(iso).find((e) => e.goalId === goal.id);
+    if (existing) {
+      await this.store.deleteLogEvent(iso, existing);
+    } else {
+      await this.store.appendLog(iso, { verb: 'done', goalId: goal.id });
     }
+    await this.refresh();
   }
 
-  onPointerMove(e: PointerEvent): void {
-    const s = this.pinch;
-    if (!s?.ptrs.has(e.pointerId)) return;
-    s.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (s.fired || !s.initDist) return;
-    const pts = [...s.ptrs.values()];
-    if (pts.length < 2) return;
-    const ratio   = distanceOf(pts as [{ x: number; y: number }, { x: number; y: number }]) / s.initDist;
-    const elapsed = Date.now() - (s.startMs ?? 0);
-    const dir     = classifyPinch({ ratio, elapsed });
-    if (!dir) return;
-    s.fired = true;
-
-    if (dir === 'out') {
-      // pinch-out → go to month view for this week's month
-      this.goToMonth();
-      return;
-    }
-
-    // pinch-in → find day cell under centroid → /day/:iso
-    const c = centroidOf(pts);
-    const cells = document.querySelectorAll<HTMLElement>('[data-day-iso]');
-    let found: string | null = null;
-    for (const el of cells) {
-      const r = el.getBoundingClientRect();
-      if (c.x >= r.left && c.x <= r.right && c.y >= r.top && c.y <= r.bottom) {
-        found = el.getAttribute('data-day-iso');
-        break;
-      }
-    }
-    if (found) this.router.navigate(['/day', found]);
-  }
-
-  onPinchEnd(e: PointerEvent): void {
-    if (!this.pinch?.ptrs.has(e.pointerId)) return;
-    this.pinch.ptrs.delete(e.pointerId);
-    if (this.pinch.ptrs.size === 0) this.pinch = null;
+  async deleteEvent(iso: string, event: LogEvent): Promise<void> {
+    await this.store.deleteLogEvent(iso, event);
+    await this.refresh();
   }
 }
