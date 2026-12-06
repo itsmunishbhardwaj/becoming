@@ -108,6 +108,12 @@
   margin-top: 1px;
 }
 
+// Touch/small screens: square cells give each day a ~50x50px tap target.
+@media (pointer: coarse), (max-width: 767px) {
+  .y-cell { aspect-ratio: 1; }
+  .y-day { width: 26px; height: 26px; font-size: 12px; }
+}
+
 .y-dot {
   width: 4px;
   height: 4px;
