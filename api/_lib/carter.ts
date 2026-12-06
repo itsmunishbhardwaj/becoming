@@ -81,6 +81,7 @@ When the user dumps a list of things on their mind — brain dump, inbox, random
 
 When the user asks what's on their mind, what they need to do, or what's outstanding:
 1. Call recall_memory. Group the reply: "Ready to do" (ready items) and "Needs a finish line" (needsFinishLine items).
+   Items carry an (id: …) — use it for start_refine/update_item/release_item/schedule_item, never show it to the user.
 2. Offer to refine if needsFinishLine is non-empty: "Want to sharpen one of these?"
 
 When the user wants to sharpen, clarify, or define a task:
@@ -303,6 +304,16 @@ export const TOOL_SCHEMAS = TOOLS.map((t) => (t as { type: 'function'; function:
 
 // ── Tool execution ──────────────────────────────────────────────────────────
 
+/** True when the user owns a goal with this id (any state). */
+async function goalExists(sb: ReturnType<typeof serviceSupabase>, userId: string, goalId: string): Promise<boolean> {
+  if (typeof goalId !== 'string' || !goalId) return false;
+  const { data } = await sb.from('goals').select('id').eq('user_id', userId).eq('id', goalId).maybeSingle();
+  return !!data;
+}
+
+const goalNotFound = (goalId: unknown): string =>
+  `Error: Goal "${String(goalId)}" not found. Call list_goals for valid goal ids.`;
+
 async function executeToolInner(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
   if (PLAN_TOOL_NAMES.has(name)) return executePlanTool(name, input, userId);
 
@@ -344,6 +355,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'update_goal') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const patch: Record<string, unknown> = {};
     if (input['name']) patch['name'] = input['name'];
     if (input['ambition']) patch['ambition'] = input['ambition'];
@@ -359,6 +371,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const goalId = input['goal_id'] as string;
     const state = input['state'] as string;
     if (!GOAL_STATES.includes(state)) return `Error: state must be one of ${GOAL_STATES.join(', ')}.`;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const { error } = await sb.from('goals').update({ state }).eq('user_id', userId).eq('id', goalId);
     if (error) throw error;
     return `Goal ${goalId} state → ${state}.`;
@@ -366,6 +379,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'get_goal_history') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const days = (input['days'] as number) ?? 30;
     const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
     const { data, error } = await sb.from('log_events').select('date,payload').eq('user_id', userId).eq('goal_id', goalId).gte('date', since).order('date', { ascending: false });
@@ -376,6 +390,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'get_streak') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const yearStart = `${today.slice(0, 4)}-01-01`;
     const monthStart = `${today.slice(0, 7)}-01`;
 
@@ -419,6 +434,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'break_down_goal') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const steps = input['steps'] as string[];
     if (!Array.isArray(steps) || !steps.length || steps.some((t) => typeof t !== 'string' || !t.trim())) {
       return 'Error: steps must be a non-empty array of non-empty strings.';
@@ -449,6 +465,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'log_goal') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const payload = (input['payload'] as string) ?? '';
     const date = (input['date'] as string) ?? today;
 
@@ -479,6 +496,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   if (name === 'save_note') {
     const goalId = input['goal_id'] as string;
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
     const text = (input['text'] as string).trim();
     const date = (input['date'] as string) ?? today;
     if (!text) {
@@ -584,7 +602,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     }, sb);
     if (!result.total) return 'Memory is empty.';
     const fmt = (label: string, items: MindItem[]) =>
-      items.length ? `**${label}**\n${items.map((it, i) => `${i + 1}. ${it.title}`).join('\n')}` : '';
+      items.length ? `**${label}**\n${items.map((it, i) => `${i + 1}. ${it.title} (id: ${it.id})`).join('\n')}` : '';
     const sections = [
       fmt('Ready', result.ready),
       fmt('Needs a finish line', result.needsFinishLine),
