@@ -2,7 +2,7 @@
   <div class="journal-container">
 
     <!-- ── Composer ──────────────────────────────────────────────────────── -->
-    <div class="composer-card">
+    <app-ui-card [level]="2" class="composer-card">
 
       @if (activePrompt()) {
         <div class="prompt-label">{{ promptLabel(activePrompt()) }}</div>
@@ -58,16 +58,14 @@
 
       <!-- Save row -->
       <div class="save-row">
-        <button
-          class="save-btn"
+        <app-ui-button
           (click)="save()"
           [disabled]="!text().trim() || saving()"
-          type="button"
-        >{{ saving() ? 'Saving…' : 'Save entry' }}</button>
+        >{{ saving() ? 'Saving…' : 'Save entry' }}</app-ui-button>
         <span class="save-hint">⌘ + Enter to save</span>
       </div>
 
-    </div>
+    </app-ui-card>
 
     <!-- ── Filter bar ─────────────────────────────────────────────────────── -->
     <div class="filter-bar">
@@ -86,7 +84,7 @@
       </select>
 
       @if (hasFilters()) {
-        <button class="clear-filter-btn" (click)="clearFilters()" type="button">Clear</button>
+        <app-ui-button variant="ghost" size="sm" (click)="clearFilters()">Clear</app-ui-button>
       }
     </div>
 
@@ -94,11 +92,14 @@
     @if (loading()) {
       <p class="state-msg">Loading entries…</p>
     } @else if (filteredEntries().length === 0) {
-      <p class="state-msg">No entries yet.</p>
+      <app-ui-empty-state
+        [kicker]="hasFilters() ? 'No matches' : 'No entries yet'"
+        [message]="hasFilters() ? 'Nothing matches these filters.' : 'What happened today? Write it above and it will live here.'">
+      </app-ui-empty-state>
     } @else {
       <div class="entries-list">
         @for (entry of filteredEntries(); track entry.id) {
-          <div class="entry-card">
+          <app-ui-card class="entry-card">
 
             <!-- Header -->
             <div class="entry-header">
@@ -152,7 +153,7 @@
               </div>
             }
 
-          </div>
+          </app-ui-card>
         }
       </div>
     }
