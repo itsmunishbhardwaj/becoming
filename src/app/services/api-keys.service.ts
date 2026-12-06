@@ -15,7 +15,7 @@ export class ApiKeysService {
   private async request<T>(method: string, body?: Record<string, unknown>): Promise<T> {
     const token = this.auth.session()?.access_token;
     if (!token) throw new Error('Not authenticated');
-    const res = await fetch('/api/keys', {
+    const res = await fetch('/api/agent/keys', {
       method,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       ...(body ? { body: JSON.stringify(body) } : {}),

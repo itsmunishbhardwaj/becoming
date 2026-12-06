@@ -3,21 +3,27 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 const mockUserIdFromApiKey = vi.fn();
 const mockRunTool = vi.fn();
+const mockUserIdFromAuthHeader = vi.fn();
 
-vi.mock('../_lib/apiKeys', () => ({
+vi.mock('./apiKeys', () => ({
   userIdFromApiKey: (...args: unknown[]) => mockUserIdFromApiKey(...args),
+  generateApiKey: () => ({ key: 'bcg_new', prefix: 'bcg_new', hash: 'hash' }),
 }));
-vi.mock('../_lib/carter', () => ({
+vi.mock('./carter', () => ({
   runTool: (...args: unknown[]) => mockRunTool(...args),
   TOOL_SCHEMAS: [{ name: 'list_goals', description: 'x', parameters: { type: 'object' } }],
 }));
+vi.mock('./supabase', () => ({
+  userIdFromAuthHeader: (...args: unknown[]) => mockUserIdFromAuthHeader(...args),
+  serviceSupabase: () => { throw new Error('not used in these tests'); },
+}));
 
-import handler from './index.js';
+import { handleAgentApi } from './agentApi.js';
 
 interface MockRes { statusCode: number; payload: unknown; status(code: number): MockRes; json(p: unknown): MockRes }
 
-function reqRes(method: string, headers: Record<string, string> = {}, body?: unknown) {
-  const req = { method, headers, body } as unknown as VercelRequest;
+function reqRes(method: string, path: string | string[], headers: Record<string, string> = {}, body?: unknown) {
+  const req = { method, headers, body, query: { path } } as unknown as VercelRequest;
   const res: MockRes = {
     statusCode: 0,
     payload: undefined,
@@ -30,48 +36,57 @@ function reqRes(method: string, headers: Record<string, string> = {}, body?: unk
 beforeEach(() => {
   mockUserIdFromApiKey.mockReset();
   mockRunTool.mockReset();
+  mockUserIdFromAuthHeader.mockReset();
 });
 
-describe('/api/tools auth', () => {
+describe('routing', () => {
+  it('404s on an unknown agent path', async () => {
+    const { req, res } = reqRes('GET', ['nope']);
+    await handleAgentApi(req, res);
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+describe('/api/agent/tools auth', () => {
   it('rejects with no key', async () => {
-    const { req, res } = reqRes('GET');
-    await handler(req, res);
+    const { req, res } = reqRes('GET', ['tools']);
+    await handleAgentApi(req, res);
     expect(res.statusCode).toBe(401);
   });
 
   it('rejects an unknown or revoked key', async () => {
     mockUserIdFromApiKey.mockResolvedValue(null);
-    const { req, res } = reqRes('GET', { 'x-api-key': 'bcg_bad' });
-    await handler(req, res);
+    const { req, res } = reqRes('GET', ['tools'], { 'x-api-key': 'bcg_bad' });
+    await handleAgentApi(req, res);
     expect(res.statusCode).toBe(401);
   });
 
   it('accepts a Bearer key as well as X-Api-Key', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
-    const { req, res } = reqRes('GET', { authorization: 'Bearer bcg_good' });
-    await handler(req, res);
+    const { req, res } = reqRes('GET', ['tools'], { authorization: 'Bearer bcg_good' });
+    await handleAgentApi(req, res);
     expect(mockUserIdFromApiKey).toHaveBeenCalledWith('bcg_good');
     expect(res.statusCode).toBe(200);
   });
 });
 
-describe('GET /api/tools', () => {
+describe('GET /api/agent/tools', () => {
   it('returns the tool schemas', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
-    const { req, res } = reqRes('GET', { 'x-api-key': 'bcg_good' });
-    await handler(req, res);
+    const { req, res } = reqRes('GET', 'tools', { 'x-api-key': 'bcg_good' });
+    await handleAgentApi(req, res);
     expect(res.statusCode).toBe(200);
     const body = res.payload as { tools: Array<{ name: string }> };
     expect(body.tools.map((t) => t.name)).toContain('list_goals');
   });
 });
 
-describe('POST /api/tools', () => {
+describe('POST /api/agent/tools', () => {
   it('runs the tool as the key owner and returns the output', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
     mockRunTool.mockResolvedValue('[{"id":"gym"}]');
-    const { req, res } = reqRes('POST', { 'x-api-key': 'bcg_good' }, { tool: 'list_goals', arguments: {} });
-    await handler(req, res);
+    const { req, res } = reqRes('POST', ['tools'], { 'x-api-key': 'bcg_good' }, { tool: 'list_goals', arguments: {} });
+    await handleAgentApi(req, res);
     expect(mockRunTool).toHaveBeenCalledWith('list_goals', {}, 'u1');
     expect(res.statusCode).toBe(200);
     expect(res.payload).toEqual({ ok: true, output: '[{"id":"gym"}]' });
@@ -80,27 +95,27 @@ describe('POST /api/tools', () => {
   it('accepts name/args aliases', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
     mockRunTool.mockResolvedValue('ok');
-    const { req, res } = reqRes('POST', { 'x-api-key': 'bcg_good' }, { name: 'stop_timer', args: {} });
-    await handler(req, res);
+    const { req, res } = reqRes('POST', ['tools'], { 'x-api-key': 'bcg_good' }, { name: 'stop_timer', args: {} });
+    await handleAgentApi(req, res);
     expect(mockRunTool).toHaveBeenCalledWith('stop_timer', {}, 'u1');
     expect(res.statusCode).toBe(200);
   });
 
   it('400s on a missing tool name and non-object arguments', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
-    const a = reqRes('POST', { 'x-api-key': 'bcg_good' }, { arguments: {} });
-    await handler(a.req, a.res);
+    const a = reqRes('POST', ['tools'], { 'x-api-key': 'bcg_good' }, { arguments: {} });
+    await handleAgentApi(a.req, a.res);
     expect(a.res.statusCode).toBe(400);
-    const b = reqRes('POST', { 'x-api-key': 'bcg_good' }, { tool: 'list_goals', arguments: 'nope' });
-    await handler(b.req, b.res);
+    const b = reqRes('POST', ['tools'], { 'x-api-key': 'bcg_good' }, { tool: 'list_goals', arguments: 'nope' });
+    await handleAgentApi(b.req, b.res);
     expect(b.res.statusCode).toBe(400);
   });
 
   it('400s on an unknown tool', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
     mockRunTool.mockResolvedValue('Unknown tool: fly_to_moon');
-    const { req, res } = reqRes('POST', { 'x-api-key': 'bcg_good' }, { tool: 'fly_to_moon' });
-    await handler(req, res);
+    const { req, res } = reqRes('POST', ['tools'], { 'x-api-key': 'bcg_good' }, { tool: 'fly_to_moon' });
+    await handleAgentApi(req, res);
     expect(res.statusCode).toBe(400);
     expect((res.payload as { ok: boolean }).ok).toBe(false);
   });
@@ -108,15 +123,24 @@ describe('POST /api/tools', () => {
   it('500s when the tool throws', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
     mockRunTool.mockRejectedValue(new Error('db down'));
-    const { req, res } = reqRes('POST', { 'x-api-key': 'bcg_good' }, { tool: 'list_goals' });
-    await handler(req, res);
+    const { req, res } = reqRes('POST', ['tools'], { 'x-api-key': 'bcg_good' }, { tool: 'list_goals' });
+    await handleAgentApi(req, res);
     expect(res.statusCode).toBe(500);
   });
 
   it('405s on other methods', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
-    const { req, res } = reqRes('DELETE', { 'x-api-key': 'bcg_good' });
-    await handler(req, res);
+    const { req, res } = reqRes('DELETE', ['tools'], { 'x-api-key': 'bcg_good' });
+    await handleAgentApi(req, res);
     expect(res.statusCode).toBe(405);
+  });
+});
+
+describe('/api/agent/keys auth', () => {
+  it('rejects without a user JWT', async () => {
+    mockUserIdFromAuthHeader.mockResolvedValue(null);
+    const { req, res } = reqRes('GET', ['keys']);
+    await handleAgentApi(req, res);
+    expect(res.statusCode).toBe(401);
   });
 });
