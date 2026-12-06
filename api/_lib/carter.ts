@@ -295,6 +295,9 @@ const TOOLS: ChatCompletionTool[] = [
 
 export const TOOL_NAMES = TOOLS.map((t) => (t as { type: 'function'; function: { name: string } }).function.name);
 
+/** Tool schemas (name, description, JSON-schema parameters) for external LLM clients. */
+export const TOOL_SCHEMAS = TOOLS.map((t) => (t as { type: 'function'; function: { name: string; description: string; parameters: unknown } }).function);
+
 // ── Tool execution ──────────────────────────────────────────────────────────
 
 async function executeToolInner(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
@@ -681,6 +684,18 @@ async function executeTool(name: string, input: Record<string, unknown>, userId:
 }
 
 // ── Main agent loop ─────────────────────────────────────────────────────────
+
+/**
+ * Run one Carter tool by name — the same logged code path the agent loop uses.
+ * Powers the API-key-authenticated /api/tools endpoint (LLM-agnostic clients).
+ */
+export async function runTool(name: string, input: Record<string, unknown>, userId: string): Promise<string> {
+  if (!TOOL_NAMES.includes(name)) return `Unknown tool: ${name}`;
+  const sb = serviceSupabase();
+  const tz = await userTZ(userId, sb);
+  const today = todayInZone(tz);
+  return executeTool(name, input, userId, today);
+}
 
 export interface CarterMessage {
   role: 'user' | 'assistant';
