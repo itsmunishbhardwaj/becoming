@@ -18,6 +18,9 @@ const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const MAX_ROUNDS = 10;
 
+export const GOAL_CATS = ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'];
+export const GOAL_STATES = ['active', 'drift', 'dormant', 'completed', 'retired'];
+
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
 
 Becoming is a goal and habit tracking app. You are the user's daily accountability partner.
@@ -313,8 +316,10 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   }
 
   if (name === 'create_goal') {
-    const goalName = input['name'] as string;
+    const goalName = typeof input['name'] === 'string' ? input['name'].trim() : '';
+    if (!goalName) return 'Error: name is required.';
     const cat = (input['cat'] as string) ?? 'other';
+    if (!GOAL_CATS.includes(cat)) return `Error: cat must be one of ${GOAL_CATS.join(', ')}.`;
     const ambition = (input['ambition'] as string) ?? goalName;
     const endDate = (input['end_date'] as string) ?? `${new Date().getFullYear()}-12-31`;
     const id = goalSlug(goalName);
@@ -353,6 +358,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (name === 'update_goal_state') {
     const goalId = input['goal_id'] as string;
     const state = input['state'] as string;
+    if (!GOAL_STATES.includes(state)) return `Error: state must be one of ${GOAL_STATES.join(', ')}.`;
     const { error } = await sb.from('goals').update({ state }).eq('user_id', userId).eq('id', goalId);
     if (error) throw error;
     return `Goal ${goalId} state → ${state}.`;
@@ -414,6 +420,9 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (name === 'break_down_goal') {
     const goalId = input['goal_id'] as string;
     const steps = input['steps'] as string[];
+    if (!Array.isArray(steps) || !steps.length || steps.some((t) => typeof t !== 'string' || !t.trim())) {
+      return 'Error: steps must be a non-empty array of non-empty strings.';
+    }
     const startDate = (input['start_date'] as string) ?? today;
 
     const { data: existing } = await sb.from('tasks').select('order').eq('user_id', userId).eq('date', startDate).order('order', { ascending: false }).limit(1);
@@ -489,7 +498,8 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   }
 
   if (name === 'add_task') {
-    const title = input['title'] as string;
+    const title = typeof input['title'] === 'string' ? input['title'].trim() : '';
+    if (!title) return 'Error: title is required.';
     const date = (input['date'] as string) ?? today;
     const goalId = (input['goal_id'] as string) ?? null;
     const { data: existing } = await sb.from('tasks').select('order').eq('user_id', userId).eq('date', date).order('order', { ascending: false }).limit(1);
@@ -521,7 +531,8 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   }
 
   if (name === 'write_journal') {
-    const text = input['text'] as string;
+    const text = typeof input['text'] === 'string' ? input['text'].trim() : '';
+    if (!text) return 'Error: text is required.';
     const date = (input['date'] as string) ?? today;
     const prompt = (input['prompt'] as string) ?? null;
     const goalIds = input['goal_ids'] ? (input['goal_ids'] as string).split(',').map((s) => s.trim()).filter(Boolean) : [];
