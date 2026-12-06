@@ -4,7 +4,7 @@
 
 .todo-page {
   min-height: 100vh;
-  background: var(--paper-bg);
+  background: var(--surface-0);
   color: var(--paper-ink);
   font-family: var(--font-sans);
   padding:
@@ -24,8 +24,8 @@
 .switcher-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 28px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
 }
 
 .nav-btn {
@@ -56,21 +56,7 @@
   text-align: center;
 }
 
-.today-btn {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--paper-dim);
-  background: transparent;
-  border: 1px solid var(--paper-line);
-  border-radius: 999px;
-  padding: 4px 12px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 140ms ease, color 140ms ease;
 
-  &:hover { background: var(--paper-line); color: var(--paper-ink); }
-}
 
 // ── Loading ───────────────────────────────────────────────────────────────────
 
@@ -83,13 +69,7 @@
 
 // ── Carry banner ──────────────────────────────────────────────────────────────
 
-.carry-banner {
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 16px 20px 15px 18px;
-  padding: 14px 18px 10px;
-  margin-bottom: 24px;
-}
+
 
 .carry-kicker {
   display: block;
@@ -101,11 +81,13 @@
   margin-bottom: 10px;
 }
 
+.carry-card { margin-bottom: var(--sp-4); }
+
 .carry-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 0;
+  gap: var(--sp-2);
+  padding: 8px 0;
   border-top: 1px solid var(--paper-line);
 }
 
@@ -118,36 +100,9 @@
   white-space: nowrap;
 }
 
-.carry-yes-btn {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--paper-ink);
-  background: var(--paper-line);
-  border: none;
-  border-radius: 999px;
-  padding: 4px 11px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 120ms ease;
 
-  &:hover { background: var(--paper-dim); color: var(--paper-card); }
-}
 
-.carry-no-btn {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--paper-faint);
-  background: transparent;
-  border: none;
-  border-radius: 999px;
-  padding: 4px 8px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: color 120ms ease;
 
-  &:hover { color: var(--paper-ink); }
-}
 
 // ── Section kicker ────────────────────────────────────────────────────────────
 
@@ -162,19 +117,23 @@
 
 // ── Goal rows ─────────────────────────────────────────────────────────────────
 
+.section-card { margin-bottom: var(--sp-4); }
+
 .goal-row {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  border-radius: 12px 15px 11px 14px;
-  padding: 11px 14px;
-  margin-bottom: 6px;
+  border: none;
+  border-bottom: 1px solid var(--paper-line);
+  border-radius: 0;
+  padding: 12px var(--sp-3);
+  margin-bottom: 0;
   cursor: pointer;
-  transition: opacity 120ms ease;
+  transition: background var(--dur-fast) var(--ease-standard);
   text-align: left;
 
-  &:hover { opacity: 0.85; }
+  &:last-child { border-bottom: 0; }
   &:active { opacity: 0.7; }
 }
 
@@ -208,18 +167,15 @@
 
 // ── Divider ───────────────────────────────────────────────────────────────────
 
-.divider {
-  height: 1px;
-  background: var(--paper-line);
-  margin: 24px 0;
-}
+
 
 // ── Task form ─────────────────────────────────────────────────────────────────
 
 .task-form {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  align-items: center;
 }
 
 .task-input {
@@ -227,7 +183,7 @@
   font-family: var(--font-sans);
   font-size: 14px;
   color: var(--paper-ink);
-  background: var(--paper-card);
+  background: var(--surface-0);
   border: 1px solid var(--paper-line);
   border-radius: 10px;
   padding: 9px 13px;
@@ -238,22 +194,7 @@
   &:focus { border-color: var(--paper-dim); }
 }
 
-.add-task-btn {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--paper-card);
-  background: var(--paper-ink);
-  border: none;
-  border-radius: 10px;
-  padding: 9px 16px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 140ms ease;
 
-  &:hover:not(:disabled) { background: var(--paper-dim); }
-  &:disabled { opacity: 0.4; cursor: default; }
-}
 
 // ── Task rows ─────────────────────────────────────────────────────────────────
 
@@ -261,19 +202,16 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  margin-bottom: 4px;
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
+  padding: 11px 0;
+  border-bottom: 1px solid var(--paper-line);
   cursor: grab;
-  transition: background 100ms ease, box-shadow 100ms ease;
+  transition: background var(--dur-fast) var(--ease-standard);
 
-  &:hover { background: color-mix(in srgb, var(--paper-card) 60%, var(--paper-line)); }
+  &:last-of-type { border-bottom: 0; }
 
   &--drag-over {
-    box-shadow: 0 0 0 2px var(--paper-dim);
-    background: var(--paper-line);
+    box-shadow: inset 0 0 0 2px var(--paper-dim);
+    border-radius: 8px;
   }
 }
 
@@ -328,7 +266,7 @@
 // ── Done section ──────────────────────────────────────────────────────────────
 
 .done-section {
-  margin-top: 20px;
+  margin-top: var(--sp-3);
 }
 
 .done-toggle {

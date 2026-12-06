@@ -12,13 +12,16 @@ import { InsightCardComponent } from '../components/insight-card.component';
 import { LogBlobComponent } from '../components/log-blob.component';
 import { LogSheetComponent } from '../components/log-sheet.component';
 import { MiniYearGridComponent } from '../components/mini-year-grid.component';
+import { UiCardComponent } from '../ui/card.component';
+import { UiButtonComponent } from '../ui/button.component';
+import { UiEmptyStateComponent } from '../ui/empty-state.component';
 
 const YEAR = new Date().getFullYear();
 
 @Component({
   selector: 'app-goals',
   standalone: true,
-  imports: [RouterLink, GoalCardComponent, InsightCardComponent, LogBlobComponent, LogSheetComponent, MiniYearGridComponent],
+  imports: [RouterLink, GoalCardComponent, InsightCardComponent, LogBlobComponent, LogSheetComponent, MiniYearGridComponent, UiCardComponent, UiButtonComponent, UiEmptyStateComponent],
   templateUrl: './goals.component.html',
   styleUrl: './goals.component.scss',
 })

@@ -30,25 +30,27 @@
     @if (!loaded()) {
       <p class="state-msg">Reading your vault…</p>
     } @else if (enriched().length === 0) {
-      <div class="empty-state">
-        <p class="empty-quote">"One step, one punch, one round at a time."</p>
-        <p class="empty-sub">No goals yet.</p>
-        <a routerLink="/create" class="new-goal-btn new-goal-btn--empty">
-          <span class="plus-ring">+</span>
-          begin something
-        </a>
-      </div>
+      <app-ui-card class="empty-card">
+        <app-ui-empty-state
+          kicker="No goals yet"
+          message="One step, one punch, one round at a time.">
+          <a routerLink="/create" class="btn-link">
+            <app-ui-button>Begin something</app-ui-button>
+          </a>
+        </app-ui-empty-state>
+      </app-ui-card>
     } @else {
       <div class="section-label">Your goals</div>
-      <div class="goals-list">
-        @for (g of enriched(); track g.id; let i = $index) {
-          <app-goal-card [goal]="g" [index]="i" />
-        }
-      </div>
+      <app-ui-card class="goals-card" [pad]="false">
+        <div class="goals-list">
+          @for (g of enriched(); track g.id; let i = $index) {
+            <app-goal-card [goal]="g" [index]="i" />
+          }
+        </div>
+      </app-ui-card>
       <div class="new-goal-row">
-        <a routerLink="/create" class="new-goal-btn">
-          <span class="plus-ring">+</span>
-          begin something new
+        <a routerLink="/create" class="btn-link">
+          <app-ui-button variant="ghost">+ Begin something new</app-ui-button>
         </a>
       </div>
     }
@@ -58,7 +60,9 @@
   <footer class="home-footer">
     <div class="section-label">This year</div>
     @if (loaded()) {
-      <app-mini-year-grid [logs]="rawLogs()" [goals]="store.goals()" />
+      <app-ui-card class="year-card">
+        <app-mini-year-grid [logs]="rawLogs()" [goals]="store.goals()" />
+      </app-ui-card>
     }
     @if (enriched().length > 0) {
       <div class="footer-count">
