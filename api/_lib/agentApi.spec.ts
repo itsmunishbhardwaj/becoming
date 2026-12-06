@@ -106,6 +106,15 @@ describe('POST /api/agent/tools', () => {
     expect(res.payload).toMatchObject({ ok: true, output: '[{"id":"gym"}]', request_id: expect.any(String) });
   });
 
+  it('returns ok:false when a tool reports an Error: result', async () => {
+    mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1' });
+    mockRunTool.mockResolvedValue('Error: Block not found.');
+    const { req, res } = reqRes('POST', 'tools', { authorization: 'Bearer bcg_x' }, { tool: 'skip_block', arguments: { block_id: 'x' } });
+    await handleAgentApi(req, res);
+    expect(res.statusCode).toBe(422);
+    expect(res.payload).toMatchObject({ ok: false, error: 'Block not found.' });
+  });
+
   it('accepts name/args aliases', async () => {
     mockUserIdFromApiKey.mockResolvedValue({ userId: 'u1', keyId: 'k1' });
     mockRunTool.mockResolvedValue('ok');

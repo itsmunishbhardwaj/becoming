@@ -50,9 +50,11 @@ async function handleTools(req: VercelRequest, res: VercelResponse): Promise<voi
   try {
     const output = await runTool(tool, args as Record<string, unknown>, identity.userId);
     const duration = Date.now() - started;
-    console.log('[agent:tools]', JSON.stringify({ request_id: requestId, tool, ok: !output.startsWith('Unknown tool:'), duration_ms: duration, arg_keys: Object.keys(args as object) }));
+    console.log('[agent:tools]', JSON.stringify({ request_id: requestId, tool, ok: !output.startsWith('Unknown tool:') && !output.startsWith('Error:'), duration_ms: duration, arg_keys: Object.keys(args as object) }));
     const debug = req.headers['x-debug'] === '1' ? { debug: { request_id: requestId, duration_ms: duration, tool } } : {};
     if (output.startsWith('Unknown tool:')) { res.status(400).json({ ok: false, error: output, request_id: requestId, ...debug }); return; }
+    // Tools report expected failures as "Error: …" text (bad input, not found). Surface those as ok:false.
+    if (output.startsWith('Error:')) { res.status(422).json({ ok: false, error: output.replace(/^Error:\s*/, ''), request_id: requestId, ...debug }); return; }
     res.status(200).json({ ok: true, output, request_id: requestId, ...debug });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
