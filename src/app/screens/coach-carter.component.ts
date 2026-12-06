@@ -3,6 +3,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { UiCardComponent } from '../ui/card.component';
+import { UiButtonComponent } from '../ui/button.component';
 import { StoreService } from '../services/store.service';
 import { AuthService } from '../services/auth.service';
 import { goalColor } from '../core/goalColor';
@@ -12,7 +14,7 @@ import type { Goal, Contract } from '../core/types';
 @Component({
   selector: 'app-coach-carter',
   standalone: true,
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent],
   templateUrl: './coach-carter.component.html',
   styleUrl: './coach-carter.component.scss',
 })
