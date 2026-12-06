@@ -103,7 +103,7 @@ describe('POST /api/agent/tools', () => {
     await handleAgentApi(req, res);
     expect(mockRunTool).toHaveBeenCalledWith('list_goals', {}, 'u1');
     expect(res.statusCode).toBe(200);
-    expect(res.payload).toEqual({ ok: true, output: '[{"id":"gym"}]' });
+    expect(res.payload).toMatchObject({ ok: true, output: '[{"id":"gym"}]', request_id: expect.any(String) });
   });
 
   it('accepts name/args aliases', async () => {
