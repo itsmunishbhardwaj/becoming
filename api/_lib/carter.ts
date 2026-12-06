@@ -209,6 +209,31 @@ const TOOLS: ChatCompletionTool[] = [
   // Journal
   {
     type: 'function', function: {
+      name: 'delete_task', description: 'Permanently delete a task. Call list_tasks first to get the task id. Prefer complete_task when the user finished it; delete only when they want it gone.',
+      parameters: { type: 'object', required: ['task_id'], properties: {
+        task_id: { type: 'string', description: 'The task UUID from list_tasks.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'delete_journal_entry', description: 'Permanently delete one journal entry. Call get_journal first to get the entry id.',
+      parameters: { type: 'object', required: ['entry_id'], properties: {
+        entry_id: { type: 'string', description: 'The journal entry UUID from get_journal.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'delete_goal', description: "Permanently delete a goal and all its logs, notes and linked tasks. Cannot be undone. Only call when the user clearly asks to delete it and has confirmed; for a pause use update_goal_state (dormant) or retired.",
+      parameters: { type: 'object', required: ['goal_id', 'confirm'], properties: {
+        goal_id: { type: 'string' },
+        confirm: { type: 'boolean', description: 'Must be true. Set only after the user explicitly confirmed deleting this goal.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
       name: 'write_journal', description: 'Write a journal entry for a date.',
       parameters: { type: 'object', required: ['text'], properties: {
         text: { type: 'string' },
@@ -580,6 +605,39 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     }).catch(() => undefined);
 
     return `Task added: "${title}" for ${date}.`;
+  }
+
+  if (name === 'delete_task') {
+    const taskId = input['task_id'] as string;
+    const { data, error } = await sb.from('tasks').delete().eq('user_id', userId).eq('id', taskId).select('title,google_task_id').maybeSingle();
+    if (error) throw error;
+    if (!data) return `Error: Task ${taskId} not found. Call list_tasks for valid task ids.`;
+    const googleTaskId = (data as { google_task_id?: string | null }).google_task_id;
+    if (googleTaskId) calendarCompleteTask(userId, googleTaskId, true).catch(() => undefined);
+    return `Task deleted: "${(data as { title?: string }).title ?? taskId}".`;
+  }
+
+  if (name === 'delete_journal_entry') {
+    const entryId = input['entry_id'];
+    if (typeof entryId !== 'string' || !UUID_RE.test(entryId)) return 'Error: entry_id must be a journal entry UUID from get_journal.';
+    const { data, error } = await sb.from('journal_entries').delete().eq('user_id', userId).eq('id', entryId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) return `Error: Journal entry ${entryId} not found.`;
+    return `Journal entry ${entryId} deleted.`;
+  }
+
+  if (name === 'delete_goal') {
+    const goalId = input['goal_id'] as string;
+    if (input['confirm'] !== true) return 'Error: delete_goal is permanent. Ask the user to confirm, then call again with confirm: true.';
+    if (!(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
+    // goal_id on these tables is plain text, not a foreign key, so remove the children explicitly.
+    for (const table of ['log_events', 'log_notes', 'tasks']) {
+      const { error: childErr } = await sb.from(table).delete().eq('user_id', userId).eq('goal_id', goalId);
+      if (childErr) throw childErr;
+    }
+    const { error } = await sb.from('goals').delete().eq('user_id', userId).eq('id', goalId);
+    if (error) throw error;
+    return `Goal ${goalId} deleted with its logs, notes and linked tasks.`;
   }
 
   if (name === 'complete_task') {
