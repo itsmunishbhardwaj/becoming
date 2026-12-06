@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { serviceSupabase, userIdFromAuthHeader } from './supabase';
 import { generateApiKey, userIdFromApiKey } from './apiKeys';
@@ -17,9 +18,16 @@ function apiKeyFrom(req: VercelRequest): string | null {
  * POST { "tool": "list_goals", "arguments": { … } } → { "ok": true, "output": "…" }
  */
 async function handleTools(req: VercelRequest, res: VercelResponse): Promise<void> {
+  const requestId = randomUUID();
+  const started = Date.now();
+  res.setHeader?.('X-Request-Id', requestId);
   const key = apiKeyFrom(req);
   const identity = key ? await userIdFromApiKey(key) : null;
-  if (!identity) { res.status(401).json({ error: 'Invalid or revoked API key' }); return; }
+  if (!identity) {
+    console.warn('[agent:tools:auth-fail]', JSON.stringify({ request_id: requestId, method: req.method, has_key: !!key, key_prefix: key ? key.slice(0, 8) : null }));
+    res.status(401).json({ error: 'Invalid or revoked API key', request_id: requestId });
+    return;
+  }
 
   if (req.method === 'GET') {
     res.status(200).json({ tools: TOOL_SCHEMAS });
@@ -27,24 +35,60 @@ async function handleTools(req: VercelRequest, res: VercelResponse): Promise<voi
   }
   if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed' }); return; }
 
+  if (typeof req.body === 'string' && req.body.trim()) {
+    res.status(400).json({ ok: false, error: 'Body must be JSON: {"tool": "...", "arguments": {...}} with Content-Type: application/json.', request_id: requestId });
+    return;
+  }
   const body = (req.body ?? {}) as Record<string, unknown>;
   const tool = body['tool'] ?? body['name'];
   const args = body['arguments'] ?? body['args'] ?? {};
-  if (typeof tool !== 'string' || !tool) { res.status(400).json({ error: 'Missing tool name' }); return; }
+  if (typeof tool !== 'string' || !tool) { res.status(400).json({ ok: false, error: 'Missing tool name', request_id: requestId }); return; }
   if (typeof args !== 'object' || args === null || Array.isArray(args)) {
-    res.status(400).json({ error: 'arguments must be an object' }); return;
+    res.status(400).json({ ok: false, error: 'arguments must be an object', request_id: requestId }); return;
   }
 
   try {
     const output = await runTool(tool, args as Record<string, unknown>, identity.userId);
-    if (output.startsWith('Unknown tool:')) { res.status(400).json({ ok: false, error: output }); return; }
+    const duration = Date.now() - started;
+    console.log('[agent:tools]', JSON.stringify({ request_id: requestId, tool, ok: !output.startsWith('Unknown tool:') && !output.startsWith('Error:'), duration_ms: duration, arg_keys: Object.keys(args as object) }));
+    const debug = req.headers['x-debug'] === '1' ? { debug: { request_id: requestId, duration_ms: duration, tool } } : {};
+    if (output.startsWith('Unknown tool:')) { res.status(400).json({ ok: false, error: output, request_id: requestId, ...debug }); return; }
     // Tools report expected failures as "Error: …" text (bad input, not found). Surface those as ok:false.
-    if (output.startsWith('Error:')) { res.status(422).json({ ok: false, error: output.replace(/^Error:\s*/, '') }); return; }
-    res.status(200).json({ ok: true, output });
+    if (output.startsWith('Error:')) { res.status(422).json({ ok: false, error: output.replace(/^Error:\s*/, ''), request_id: requestId, ...debug }); return; }
+    res.status(200).json({ ok: true, output, request_id: requestId, ...debug });
   } catch (err) {
-    console.error('[agent:tools]', tool, err);
-    res.status(500).json({ ok: false, error: 'Something went wrong.' });
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[agent:tools:error]', JSON.stringify({ request_id: requestId, tool, duration_ms: Date.now() - started, message }), err);
+    // The caller is the authenticated owner: give them the underlying message and the id to find it in the logs.
+    res.status(500).json({ ok: false, error: 'Something went wrong.', detail: message, request_id: requestId });
   }
+}
+
+/**
+ * /api/agent/debug — recent tool calls for the key's user, from carter_tool_calls.
+ * GET ?limit=20 (max 100) &errors=1 (only failed calls) &tool=<name>
+ * A 500 with the database error here means the audit table is missing or unreadable.
+ */
+async function handleDebug(req: VercelRequest, res: VercelResponse): Promise<void> {
+  const key = apiKeyFrom(req);
+  const identity = key ? await userIdFromApiKey(key) : null;
+  if (!identity) { res.status(401).json({ error: 'Invalid or revoked API key' }); return; }
+  if (req.method !== 'GET') { res.status(405).json({ error: 'Method not allowed' }); return; }
+  const q = req.query as Record<string, string | string[] | undefined>;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const limit = Math.min(Math.max(parseInt(one(q['limit']) ?? '20', 10) || 20, 1), 100);
+  let query = serviceSupabase()
+    .from('carter_tool_calls')
+    .select('created_at,tool_name,input,output,error,duration_ms')
+    .eq('user_id', identity.userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (one(q['errors']) === '1') query = query.not('error', 'is', null);
+  const tool = one(q['tool']);
+  if (tool) query = query.eq('tool_name', tool);
+  const { data, error } = await query;
+  if (error) { res.status(500).json({ ok: false, error: error.message }); return; }
+  res.status(200).json({ ok: true, count: data?.length ?? 0, calls: data ?? [] });
 }
 
 /**
@@ -116,5 +160,6 @@ export async function handleAgentApi(req: VercelRequest, res: VercelResponse): P
   }
   if (seg === 'tools') return handleTools(req, res);
   if (seg === 'keys') return handleKeys(req, res);
+  if (seg === 'debug') return handleDebug(req, res);
   res.status(404).json({ error: 'Not found' });
 }
