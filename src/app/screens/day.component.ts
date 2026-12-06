@@ -2,13 +2,15 @@ import {
   Component, inject, signal, computed, OnInit, AfterViewInit,
   DestroyRef, ViewChild, ElementRef,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { map } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgStyle } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
-import { addDaysLocalISO, todayLocalISO } from '../core/date';
+import { CalUiService } from '../cal/cal-ui.service';
+import { GcFrameComponent } from '../cal/gc-frame.component';
+import { todayLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
+import { textOn, tint } from '../cal/color.util';
 import type { Goal, Log, LogEvent } from '../core/types';
 
 interface GoalSlot {
@@ -19,39 +21,22 @@ interface GoalSlot {
 }
 
 const DOW_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const DOW_SHORT  = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const MONTH_NAMES = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December',
-];
-
-/** Build the grid of days (with leading nulls) for a given year/month. */
-function buildMiniGrid(y: number, m: number): (number | null)[] {
-  const firstDow = new Date(y, m, 1).getDay();
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const cells: (number | null)[] = Array(firstDow).fill(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-  return cells;
-}
 
 function isoToYMD(iso: string): { y: number; m: number; d: number } {
   const [y, mo, d] = iso.split('-').map(Number);
   return { y, m: mo - 1, d };
 }
 
-function ymdToISO(y: number, m: number, d: number): string {
-  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-function offsetMiniMonth(y: number, m: number, delta: number): { y: number; m: number } {
-  const dt = new Date(y, m + delta, 1);
-  return { y: dt.getFullYear(), m: dt.getMonth() };
-}
-
+/**
+ * Google-Calendar-style day view: one wide day column over a 24-hour grid,
+ * an all-day strip for untimed goals, ghost slots for scheduled goals, and a
+ * current-time line when viewing today. The sidebar carries the day's
+ * Logged / Notes / Add panels.
+ */
 @Component({
   selector: 'app-day',
   standalone: true,
-  imports: [RouterLink],
+  imports: [GcFrameComponent, NgStyle],
   templateUrl: './day.component.html',
   styleUrl: './day.component.scss',
 })
@@ -60,27 +45,12 @@ export class DayComponent implements OnInit, AfterViewInit {
   private router  = inject(Router);
   private store   = inject(StoreService);
   private destroy = inject(DestroyRef);
-  private bp      = inject(BreakpointObserver);
+  readonly ui     = inject(CalUiService);
 
   readonly todayISO = todayLocalISO();
 
-  // ── Responsive ────────────────────────────────────────────────────────────
-  readonly desktop = toSignal(
-    this.bp.observe('(min-width: 768px)').pipe(map((s) => s.matches)),
-    { initialValue: typeof window !== 'undefined' && window.innerWidth >= 768 },
-  );
-
-  // ── Sidebar state ─────────────────────────────────────────────────────────
-  readonly sidebarOpen = signal(true);
-
-  // ── Route date ────────────────────────────────────────────────────────────
+  // ── Route date ──────────────────────────────────────────────────────────
   readonly date = signal<string>(this.todayISO);
-
-  readonly dateLabel = computed(() => {
-    const { y, m, d } = isoToYMD(this.date());
-    const dt = new Date(y, m, d);
-    return `${DOW_LABELS[dt.getDay()]}, ${MONTH_NAMES[m]} ${d}, ${y}`;
-  });
 
   readonly weekdayLabel = computed(() => {
     const { y, m, d } = isoToYMD(this.date());
@@ -91,7 +61,7 @@ export class DayComponent implements OnInit, AfterViewInit {
 
   readonly isToday = computed(() => this.date() === this.todayISO);
 
-  // ── Data ──────────────────────────────────────────────────────────────────
+  // ── Data ────────────────────────────────────────────────────────────────
   readonly goals       = this.store.goals;
   readonly goalsLoaded = this.store.goalsLoaded;
 
@@ -99,92 +69,68 @@ export class DayComponent implements OnInit, AfterViewInit {
 
   private rawLog = signal<Log | null>(null);
 
-  readonly events = computed<LogEvent[]>(() => this.rawLog()?.events ?? []);
+  readonly events = computed<LogEvent[]>(() =>
+    (this.rawLog()?.events ?? []).filter((e) => this.ui.isVisible(e.goalId)),
+  );
 
   readonly notes = computed<Record<string, string>>(() => this.rawLog()?.notes ?? {});
 
-  // ── Sidebar tabs ──────────────────────────────────────────────────────────
+  // ── Sidebar tabs ────────────────────────────────────────────────────────
   readonly activeTab = signal<'logged' | 'notes' | 'add'>('logged');
 
-  // ── Time grid ─────────────────────────────────────────────────────────────
-  readonly HOURS = Array.from({length: 24}, (_, i) => i);
+  // ── Time grid ───────────────────────────────────────────────────────────
+  readonly HOURS = Array.from({ length: 24 }, (_, i) => i);
   readonly PX_PER_MIN = 1; // 60px per hour
 
-  // Active goals that have a specific clock time (excludes 'allday')
   readonly scheduledGoals = computed(() =>
-    this.activeGoals().filter(g => !!g.goalTime && g.goalTime !== 'allday')
+    this.activeGoals().filter((g) => !!g.goalTime && g.goalTime !== 'allday' && this.ui.isVisible(g.id)),
   );
 
-  // Active goals marked all-day
   readonly allDayGoals = computed(() =>
-    this.activeGoals().filter(g => g.goalTime === 'allday')
+    this.activeGoals().filter((g) => g.goalTime === 'allday' && this.ui.isVisible(g.id)),
   );
 
-  // One slot per scheduled goal — ghost when unlogged, filled when logged
   readonly goalSlots = computed<GoalSlot[]>(() =>
-    this.scheduledGoals().map(goal => {
-      const event = this.events().find(e => e.goalId === goal.id) ?? null;
+    this.scheduledGoals().map((goal) => {
+      const event = this.events().find((e) => e.goalId === goal.id) ?? null;
       const [h, m] = goal.goalTime!.split(':').map(Number);
       return {
         goal,
         event,
-        top:    (h * 60 + m) * this.PX_PER_MIN,
+        top: (h * 60 + m) * this.PX_PER_MIN,
         height: Math.max(44, (event?.durationMin ?? 60) * this.PX_PER_MIN),
       };
-    })
+    }),
   );
 
-  // Logged timed events for goals that have no scheduled goalTime
   private readonly scheduledGoalIds = computed(() =>
-    new Set(this.scheduledGoals().map(g => g.id))
+    new Set(this.scheduledGoals().map((g) => g.id)),
   );
 
   private readonly allDayGoalIds = computed(() =>
-    new Set(this.allDayGoals().map(g => g.id))
+    new Set(this.allDayGoals().map((g) => g.id)),
   );
 
   readonly orphanTimedEvents = computed(() =>
-    this.events().filter(e => !!e.time && !this.scheduledGoalIds().has(e.goalId))
+    this.events().filter((e) => !!e.time && !this.scheduledGoalIds().has(e.goalId)),
   );
 
-  readonly timedEvents   = computed(() => this.events().filter(e => !!e.time));
   readonly untimedEvents = computed(() =>
-    this.events().filter(e => !e.time && !this.scheduledGoalIds().has(e.goalId) && !this.allDayGoalIds().has(e.goalId))
+    this.events().filter(
+      (e) => !e.time && !this.scheduledGoalIds().has(e.goalId) && !this.allDayGoalIds().has(e.goalId),
+    ),
   );
 
   private readonly nowMinutes = signal(this.calcNowMinutes());
-
   readonly currentTimeTop = computed(() => this.nowMinutes() * this.PX_PER_MIN);
 
   @ViewChild('timeScroll') private timeScrollRef?: ElementRef<HTMLElement>;
 
-  // ── Mini calendar ─────────────────────────────────────────────────────────
-  readonly miniCalMonth = signal<{ y: number; m: number }>({
-    y: new Date().getFullYear(),
-    m: new Date().getMonth(),
-  });
-
-  readonly miniCalGrid = computed(() => {
-    const { y, m } = this.miniCalMonth();
-    return buildMiniGrid(y, m);
-  });
-
-  readonly miniCalLabel = computed(() => {
-    const { y, m } = this.miniCalMonth();
-    return `${MONTH_NAMES[m]} ${y}`;
-  });
-
-  readonly dowShort = DOW_SHORT;
-
-  // ── View switcher ─────────────────────────────────────────────────────────
-  readonly viewSwitcherOpen = signal(false);
-
-  // ── Lifecycle ─────────────────────────────────────────────────────────────
+  // ── Lifecycle ───────────────────────────────────────────────────────────
 
   async ngOnInit(): Promise<void> {
     if (!this.goalsLoaded()) await this.store.loadGoals();
 
-    // Update current-time marker every minute.
     const timer = setInterval(() => this.nowMinutes.set(this.calcNowMinutes()), 60_000);
     this.destroy.onDestroy(() => clearInterval(timer));
 
@@ -192,12 +138,7 @@ export class DayComponent implements OnInit, AfterViewInit {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(async (params) => {
         const raw = params['date'] ?? '';
-        const iso = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : this.todayISO;
-        this.date.set(iso);
-
-        const { y, m } = isoToYMD(iso);
-        this.miniCalMonth.set({ y, m });
-
+        this.date.set(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : this.todayISO);
         await this.refreshLog();
         setTimeout(() => this.scrollToNow());
       });
@@ -212,7 +153,7 @@ export class DayComponent implements OnInit, AfterViewInit {
     this.rawLog.set(log);
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  // ── Helpers ─────────────────────────────────────────────────────────────
 
   goalColor(g: Goal | null | undefined): string { return goalColor(g); }
 
@@ -226,12 +167,12 @@ export class DayComponent implements OnInit, AfterViewInit {
     if (!el) return;
     const target = this.isToday()
       ? Math.max(0, this.currentTimeTop() - 90)
-      : 7 * 60 - 30; // show 7 AM minus 30min context
+      : 7 * 60 - 30;
     el.scrollTop = target;
   }
 
   hourLabel(h: number): string {
-    if (h === 0)  return '';
+    if (h === 0) return '';
     if (h === 12) return '12 PM';
     return h < 12 ? `${h} AM` : `${h - 12} PM`;
   }
@@ -246,56 +187,31 @@ export class DayComponent implements OnInit, AfterViewInit {
     return Math.max(28, (e.durationMin ?? 60) * this.PX_PER_MIN);
   }
 
-  eventBg(goal: Goal | undefined): string {
-    const hex = goalColor(goal);
-    if (!hex.startsWith('#') || hex.length < 7) return 'rgba(0,0,0,0.08)';
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r},${g},${b},0.14)`;
+  pillText(goal: Goal | null | undefined): string {
+    return textOn(goalColor(goal));
   }
 
-  slotBg(goal: Goal, logged: boolean): string {
-    const hex = goalColor(goal);
-    if (!hex.startsWith('#') || hex.length < 7) return logged ? 'rgba(0,0,0,0.75)' : 'rgba(0,0,0,0.18)';
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
+  ghostBg(goal: Goal | null | undefined): string {
+    return tint(goalColor(goal), 0.18);
+  }
+
+  slotStyles(goal: Goal, logged: boolean): Record<string, string> {
+    const color = goalColor(goal);
     return logged
-      ? `rgba(${r},${g},${b},0.80)`
-      : `rgba(${r},${g},${b},0.22)`;
-  }
-
-  slotTextColor(goal: Goal, logged: boolean): string {
-    const hex = goalColor(goal);
-    if (!hex.startsWith('#') || hex.length < 7) return logged ? '#fff' : '#2B2B2B';
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    if (logged) {
-      return (r * 0.299 + g * 0.587 + b * 0.114) > 165 ? '#2B2B2B' : '#fff';
-    }
-    // Unlogged: dark ink, slightly tinted toward the goal color
-    return '#2B2B2B';
+      ? { background: tint(color, 0.85), color: textOn(color) }
+      : { background: tint(color, 0.20), color: '#2B2B2B' };
   }
 
   slotTimeRange(slot: GoalSlot): string {
     const [h, m] = slot.goal.goalTime!.split(':').map(Number);
-    const start = slot.goal.goalTime!;
-    const dur = slot.event?.durationMin ?? 60;
-    const endTotal = h * 60 + m + dur;
+    const endTotal = h * 60 + m + (slot.event?.durationMin ?? 60);
     const eh = Math.floor(endTotal / 60) % 24;
     const em = endTotal % 60;
-    const end = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
-    return `${start} – ${end}`;
+    return `${slot.goal.goalTime} – ${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
   }
 
   goalById(id: string): Goal | undefined {
     return this.goals().find((g) => g.id === id);
-  }
-
-  eventsForGoal(goalId: string): LogEvent[] {
-    return this.events().filter((e) => e.goalId === goalId);
   }
 
   noteForGoal(goalId: string): string {
@@ -304,89 +220,16 @@ export class DayComponent implements OnInit, AfterViewInit {
 
   eventLabel(e: LogEvent): string {
     const parts: string[] = [e.verb];
-    if (e.time)        parts.push(e.time);
+    if (e.time) parts.push(e.time);
     if (e.durationMin) parts.push(`${e.durationMin}m`);
-    if (e.payload)     parts.push(e.payload);
+    if (e.payload) parts.push(e.payload);
     return parts.join(' · ');
   }
 
-  miniCellISO(d: number | null): string | null {
-    if (d === null) return null;
-    const { y, m } = this.miniCalMonth();
-    return ymdToISO(y, m, d);
-  }
-
-  miniCellIsSelected(d: number | null): boolean {
-    if (d === null) return false;
-    return this.miniCellISO(d) === this.date();
-  }
-
-  miniCellIsToday(d: number | null): boolean {
-    if (d === null) return false;
-    return this.miniCellISO(d) === this.todayISO;
-  }
-
-  // ── Navigation ────────────────────────────────────────────────────────────
-
-  goToday(): void {
-    this.router.navigate(['/day', this.todayISO]);
-  }
-
-  prevDay(): void {
-    this.router.navigate(['/day', addDaysLocalISO(this.date(), -1)]);
-  }
-
-  nextDay(): void {
-    this.router.navigate(['/day', addDaysLocalISO(this.date(), 1)]);
-  }
-
-  miniCalPrev(): void {
-    const { y, m } = this.miniCalMonth();
-    this.miniCalMonth.set(offsetMiniMonth(y, m, -1));
-  }
-
-  miniCalNext(): void {
-    const { y, m } = this.miniCalMonth();
-    this.miniCalMonth.set(offsetMiniMonth(y, m, 1));
-  }
-
-  navigateToMiniDay(d: number | null): void {
-    if (d === null) return;
-    const iso = this.miniCellISO(d);
-    if (iso) this.router.navigate(['/day', iso]);
-  }
-
-  goToYear(): void {
-    this.router.navigate(['/calendar']);
-    this.viewSwitcherOpen.set(false);
-  }
-
-  goToMonth(): void {
-    const { y, m } = isoToYMD(this.date());
-    const ym = `${y}-${String(m).padStart(2, '0')}`;
-    this.router.navigate(['/month', ym]);
-    this.viewSwitcherOpen.set(false);
-  }
-
-  goToWeek(): void {
-    const d = new Date(this.date() + 'T00:00:00');
-    const sundayISO = addDaysLocalISO(this.date(), -d.getDay());
-    this.router.navigate(['/week', sundayISO]);
-    this.viewSwitcherOpen.set(false);
-  }
-
-  toggleSidebar(): void {
-    this.sidebarOpen.update((v) => !v);
-  }
-
-  toggleViewSwitcher(): void {
-    this.viewSwitcherOpen.update((v) => !v);
-  }
-
-  // ── Mutations ─────────────────────────────────────────────────────────────
+  // ── Mutations ───────────────────────────────────────────────────────────
 
   async toggleAllDayGoal(goal: Goal): Promise<void> {
-    const existing = this.events().find(e => e.goalId === goal.id);
+    const existing = this.events().find((e) => e.goalId === goal.id);
     if (existing) {
       await this.store.deleteLogEvent(this.date(), existing);
     } else {
@@ -399,13 +242,12 @@ export class DayComponent implements OnInit, AfterViewInit {
     if (slot.event) {
       await this.store.deleteLogEvent(this.date(), slot.event);
     } else {
-      const event: LogEvent = {
+      await this.store.appendLog(this.date(), {
         verb: 'done',
         goalId: slot.goal.id,
         time: slot.goal.goalTime ?? undefined,
         durationMin: 60,
-      };
-      await this.store.appendLog(this.date(), event);
+      });
     }
     await this.refreshLog();
   }
@@ -419,7 +261,7 @@ export class DayComponent implements OnInit, AfterViewInit {
     const baseline = goal.baseline as string | { intervalDays: number } | null;
     const event: LogEvent = typeof baseline === 'string'
       ? { verb: 'wake', time: '07:00', goalId: goal.id }
-      : (baseline as { intervalDays?: number } | null)?.intervalDays != null
+      : baseline?.intervalDays != null
         ? { verb: 'session', durationMin: 10, goalId: goal.id }
         : { verb: 'done', goalId: goal.id };
     await this.store.appendLog(this.date(), event);
@@ -427,6 +269,7 @@ export class DayComponent implements OnInit, AfterViewInit {
   }
 
   async saveNote(goalId: string, value: string): Promise<void> {
+    if (value === this.noteForGoal(goalId)) return;
     await this.store.saveNote(this.date(), goalId, value);
     await this.refreshLog();
   }

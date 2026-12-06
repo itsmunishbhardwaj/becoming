@@ -1,0 +1,106 @@
+import { todayLocalISO, addDaysLocalISO } from '../core/date';
+import type { Goal, Log, LogEvent } from '../core/types';
+
+/**
+ * Local-dev demo mode (`?demo=1` on `ng serve`) so the calendar UI can be
+ * previewed and screenshotted without signing in. Hard-gated to localhost:
+ * it can never activate on a deployed origin.
+ */
+export const DEMO_MODE =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+  new URLSearchParams(window.location.search).has('demo');
+
+function demoGoal(partial: Partial<Goal> & { id: string; name: string; cat: string }): Goal {
+  return {
+    type: 'habit',
+    state: 'active',
+    baseline: null,
+    target: null,
+    endDate: null,
+    currentRound: 1,
+    createdAt: '2026-01-01',
+    ambition: '',
+    rounds: [{ n: 1, targetValue: null, startDate: '2026-01-01', endDate: '2026-12-31' }],
+    howWeGetThere: '',
+    indicators: { right: [], wrong: [], stall: [] },
+    goalTime: null,
+    ...partial,
+  };
+}
+
+export const DEMO_GOALS: Goal[] = [
+  demoGoal({ id: 'demo-gym', name: 'Gym', cat: 'health', goalTime: '07:00' }),
+  demoGoal({ id: 'demo-deep', name: 'Deep work', cat: 'career', goalTime: '09:30' }),
+  demoGoal({ id: 'demo-read', name: 'Read 20 pages', cat: 'reading', goalTime: 'allday' }),
+  demoGoal({ id: 'demo-meditate', name: 'Meditate', cat: 'creativity' }),
+];
+
+/** Deterministic hash so the demo calendar looks the same on every load. */
+function seedOf(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function demoEventsFor(date: string): LogEvent[] {
+  const out: LogEvent[] = [];
+  const dow = new Date(date + 'T00:00:00').getDay();
+  const weekday = dow >= 1 && dow <= 5;
+  const h = seedOf(date);
+  if (h % 100 < 65) out.push({ verb: 'session', goalId: 'demo-gym', time: '07:00', durationMin: 60 });
+  if (weekday && (h >> 3) % 100 < 70) out.push({ verb: 'session', goalId: 'demo-deep', time: '09:30', durationMin: 120 });
+  if ((h >> 5) % 100 < 55) out.push({ verb: 'done', goalId: 'demo-read' });
+  if ((h >> 7) % 100 < 40) out.push({ verb: 'session', goalId: 'demo-meditate', time: '21:30', durationMin: 15 });
+  return out;
+}
+
+/** Mutable in-memory logs so demo marking works during a session. */
+const demoStore = new Map<string, Log>();
+
+export function demoReadLog(date: string): Log {
+  const existing = demoStore.get(date);
+  if (existing) return existing;
+  return { date, events: demoEventsFor(date), notes: {} };
+}
+
+export function demoReadLogsInRange(from: string, to: string): Log[] {
+  const out: Log[] = [];
+  let cur = from;
+  while (cur <= to) {
+    const log = demoReadLog(cur);
+    if (log.events.length > 0 || Object.keys(log.notes).length > 0) out.push(log);
+    cur = addDaysLocalISO(cur, 1);
+  }
+  return out;
+}
+
+export function demoAppendLog(date: string, event: LogEvent): void {
+  const log = demoStore.get(date) ?? demoReadLog(date);
+  const next: Log = { ...log, events: [...log.events, event] };
+  demoStore.set(date, next);
+}
+
+export function demoSaveNote(date: string, goalId: string, value: string): void {
+  const log = demoStore.get(date) ?? demoReadLog(date);
+  const notes = { ...log.notes };
+  if (value) notes[goalId] = value; else delete notes[goalId];
+  demoStore.set(date, { ...log, notes });
+}
+
+export function demoDeleteLogEvent(date: string, event: LogEvent): void {
+  const log = demoStore.get(date) ?? demoReadLog(date);
+  const idx = log.events.indexOf(event);
+  const events = idx >= 0
+    ? log.events.filter((_, i) => i !== idx)
+    : log.events.filter((e) => e !== event);
+  demoStore.set(date, { ...log, events });
+}
+
+/** Seed "today" with a couple of events so the day/week views show content. */
+export function demoSeedToday(): void {
+  const today = todayLocalISO();
+  if (!demoStore.has(today)) {
+    demoStore.set(today, { date: today, events: demoEventsFor(today), notes: {} });
+  }
+}

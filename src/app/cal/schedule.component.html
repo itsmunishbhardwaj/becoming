@@ -1,0 +1,29 @@
+@if (!goalsLoaded()) {
+  <div class="cal-loading"><p>Reading your vault…</p></div>
+} @else {
+  <app-gc-frame view="schedule" [anchorISO]="anchor()" [goals]="goals()">
+    <div class="sch">
+      @for (row of rows(); track row.iso) {
+        <div class="sch-row" (click)="openDay(row.iso)">
+          <div class="sch-date">
+            <span class="sch-dow">{{ row.dow }}</span>
+            <span class="sch-num" [class.sch-num--today]="row.iso === todayISO">{{ row.day }}</span>
+          </div>
+          <div class="sch-events">
+            @for (e of row.events; track e.key) {
+              <span class="sch-chip" [style.background]="e.color" [style.color]="e.textColor">
+                @if (e.time) {
+                  <span class="sch-time">{{ e.time }}</span>
+                }
+                {{ e.name }}
+              </span>
+            }
+          </div>
+        </div>
+      }
+      @if (rows().length === 0) {
+        <div class="sch-empty">Nothing scheduled in {{ monthLabel() }}.</div>
+      }
+    </div>
+  </app-gc-frame>
+}

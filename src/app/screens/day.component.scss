@@ -1,416 +1,265 @@
-// ── Host: fixed layout filling between nav bars ───────────────────────────────
-:host {
-  display: flex;
-  flex-direction: column;
-  position: fixed;
-  // Desktop: top nav 48px; mobile: no top nav
-  top: 48px;
-  left: 0;
-  right: 0;
-  // Desktop: no bottom nav; mobile: bottom nav ~60px + safe area
-  bottom: 0;
-  overflow: hidden;
-  background: var(--paper-bg);
+// Google-Calendar-style day view in Becoming's paper colors.
 
-  @media (max-width: 767px) {
-    top: 0;
-    bottom: calc(60px + env(safe-area-inset-bottom));
-  }
-}
-
-// ── Top bar ───────────────────────────────────────────────────────────────────
-.top-bar {
-  flex-shrink: 0;
-  height: 56px;
-  background: var(--paper-bg);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 14px;
-  position: relative;
-  z-index: 10;
-}
-
-.icon-btn {
+.cal-loading {
+  min-height: 60vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  color: var(--paper-dim);
-  transition: background 140ms ease, color 140ms ease;
-  flex-shrink: 0;
-  padding: 0;
-
-  &:hover { background: var(--paper-line); color: var(--paper-ink); }
-  &:active { background: var(--paper-faint); }
-}
-
-.burger { margin-right: 2px; }
-.nav-arrow { width: 28px; height: 28px; }
-
-.today-btn {
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
   color: var(--paper-dim);
-  background: transparent;
-  border: 1px solid var(--paper-line);
-  border-radius: 999px;
-  padding: 4px 10px;
-  cursor: pointer;
-  transition: background 140ms ease, color 140ms ease;
-  flex-shrink: 0;
-
-  &:hover { background: var(--paper-line); color: var(--paper-ink); }
-  &--active { color: var(--paper-ink); border-color: var(--paper-ink); }
+  font-size: 15px;
 }
 
-.date-label {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--paper-ink);
-  margin-left: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+$gutter: 56px;
 
-  @media (max-width: 480px) {
-    font-size: 12px;
-  }
-}
-
-// ── View switcher ─────────────────────────────────────────────────────────────
-.view-switcher-wrap {
-  margin-left: auto;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.view-switcher-btn {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--paper-dim);
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 999px;
-  padding: 5px 10px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  transition: background 140ms ease;
-
-  &:hover { background: var(--paper-line); }
-
-  .chevron { flex-shrink: 0; }
-}
-
-.view-dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.10);
-  overflow: hidden;
-  min-width: 100px;
-  z-index: 20;
-}
-
-.view-option {
-  display: block;
-  width: 100%;
-  padding: 9px 14px;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--paper-dim);
-  background: transparent;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-  transition: background 120ms ease;
-
-  &:hover { background: var(--paper-line); color: var(--paper-ink); }
-  &--active { color: var(--paper-ink); font-weight: 500; }
-}
-
-// ── Content area (sidebar + main) ─────────────────────────────────────────────
-.content-area {
-  flex: 1;
-  display: flex;
-  flex-direction: row;
-  overflow: hidden;
-  position: relative;
-}
-
-// ── Sidebar track — controls layout width on desktop ─────────────────────────
-// The track is the clipping container whose width animates 0 → 248px.
-// The sidebar inside keeps its natural width and slides via transform,
-// so its content never gets squished (GCal-style push).
-.sidebar-track {
-  flex-shrink: 0;
-
-  &--desktop {
-    width: 0;
-    overflow: hidden;
-    transition: width 240ms cubic-bezier(0.4, 0, 0.2, 1);
-
-    &.sidebar-track--open { width: 248px; }
-  }
-}
-
-// ── Sidebar ───────────────────────────────────────────────────────────────────
-.sidebar {
-  flex-shrink: 0;
+.day {
   display: flex;
   flex-direction: column;
-  background: var(--paper-bg);
-
-  // Desktop: fixed width, slides via transform inside the track
-  &--desktop {
-    width: 248px;
-    height: 100%;
-    transform: translateX(-100%);
-    transition: transform 240ms cubic-bezier(0.4, 0, 0.2, 1);
-    overflow-y: hidden;
-
-    &.sidebar--open {
-      transform: translateX(0);
-      overflow-y: auto;
-    }
-  }
-
-  // Mobile: absolute drawer overlay
-  &:not(.sidebar--desktop) {
-    position: absolute;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: 280px;
-    transform: translateX(-100%);
-    z-index: 15;
-    transition: transform 240ms cubic-bezier(0.4, 0, 0.2, 1);
-    overflow-y: auto;
-
-    &.sidebar--open { transform: translateX(0); }
-  }
+  height: 100%;
+  min-height: 0;
+  font-family: var(--font-sans);
 }
 
-// ── Sidebar backdrop (mobile) ─────────────────────────────────────────────────
-.sidebar-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,0.18);
-  z-index: 14;
-}
+// ── Day header (weekday + big circled number) ────────────────────────────
 
-// ── Mini calendar ─────────────────────────────────────────────────────────────
-.mini-cal {
-  padding: 14px 14px 8px;
+.day-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 8px 8px calc($gutter + 12px);
+  border-bottom: 1px solid var(--paper-line);
   flex-shrink: 0;
 }
 
-.mini-cal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.mini-cal-label {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--paper-ink);
-}
-
-.mini-nav-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--paper-dim);
-  padding: 0;
-
-  &:hover { background: var(--paper-line); }
-}
-
-.mini-dow-row {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  margin-bottom: 2px;
-}
-
-.mini-dow {
-  font-family: var(--font-sans);
-  font-size: 10px;
+.day-weekday {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--paper-faint);
-  text-align: center;
-  padding: 2px 0;
 }
 
-.mini-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 1px;
-}
-
-.mini-cell {
-  font-family: var(--font-sans);
-  font-size: 11px;
-  color: var(--paper-dim);
-  background: transparent;
-  border: none;
+.day-number-circle {
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  width: 28px;
-  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  margin: 0 auto;
-  transition: background 100ms ease, color 100ms ease;
-
-  &:hover:not(:disabled) { background: var(--paper-line); color: var(--paper-ink); }
-  &:disabled { pointer-events: none; }
-
-  &--empty { visibility: hidden; }
+  font-size: 20px;
+  color: var(--paper-ink);
+  font-variant-numeric: tabular-nums;
 
   &--today {
     background: var(--paper-ink);
-    color: var(--paper-card);
+    color: #fff;
     font-weight: 600;
-
-    &:hover { background: var(--paper-dim); }
-  }
-
-  &--selected:not(.mini-cell--today) {
-    border: 1.5px solid var(--paper-ink);
-    color: var(--paper-ink);
-    font-weight: 500;
   }
 }
 
-// ── Goals list ────────────────────────────────────────────────────────────────
-.sidebar-goals {
-  padding: 4px 14px 10px;
+// ── Time grid ─────────────────────────────────────────────────────────────
+
+.tg {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tg-gutter { width: $gutter; flex-shrink: 0; }
+
+.tg-allday {
+  display: flex;
+  border-bottom: 1px solid var(--paper-line);
+  flex-shrink: 0;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.tg-allday-gutter {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 6px 8px 0 0;
+
+  span { font-size: 10px; color: var(--paper-faint); }
+}
+
+.tg-allday-cell {
+  flex: 1;
+  min-width: 0;
+  border-left: 1px solid var(--paper-line);
+  padding: 4px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-content: flex-start;
+}
+
+.tg-pill {
+  border: none;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover { filter: brightness(0.94); }
+
+  &--ghost { color: var(--paper-dim); }
+}
+
+.tg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tg-grid {
+  display: flex;
+  position: relative;
+  height: 1440px;
+}
+
+.tg-hours { position: relative; }
+
+.tg-hourlabel {
+  height: 60px;
+  padding-right: 8px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--paper-faint);
+  transform: translateY(-5px);
+  font-variant-numeric: tabular-nums;
+
+  &:first-child { visibility: hidden; }
+}
+
+.tg-daycol {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  border-left: 1px solid var(--paper-line);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 59px,
+      var(--paper-line) 59px,
+      var(--paper-line) 60px
+    );
+
+  &--today { background-color: rgba(0, 0, 0, 0.015); }
+}
+
+.tg-slot, .tg-event {
+  position: absolute;
+  left: 4px;
+  right: 8px;
+  border-radius: 6px;
+  padding: 5px 8px;
+  overflow: hidden;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--paper-line);
+
+  &:hover { filter: brightness(0.95); }
 }
 
-.sidebar-goal-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+.tg-event { border-left: 3px solid; }
+
+.tg-slot-name, .tg-event-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.goal-dot {
+.tg-slot-time, .tg-event-dur {
+  font-size: 11px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.tg-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.tg-now-dot {
+  position: absolute;
+  left: -4px;
+  top: -4px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  flex-shrink: 0;
+  background: #EE4434; // Tomato from Becoming's palette
 }
 
-.goal-name {
+.tg-now-line {
+  display: block;
+  height: 2px;
+  background: #EE4434;
+}
+
+// ── Sidebar extra: Logged / Notes / Add tabs ─────────────────────────────
+
+.day-extra {
+  border-top: 1px solid var(--paper-line);
+  margin-top: 8px;
+  padding-top: 8px;
   font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--paper-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.sidebar-empty {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--paper-faint);
-  padding: 4px 0;
-}
-
-// ── Tab bar ───────────────────────────────────────────────────────────────────
 .tab-bar {
   display: flex;
-  border-bottom: 1px solid var(--paper-line);
-  flex-shrink: 0;
+  gap: 2px;
+  padding: 0 4px;
 }
 
 .tab-btn {
   flex: 1;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--paper-faint);
-  background: transparent;
   border: none;
-  padding: 10px 0;
+  background: transparent;
+  padding: 7px 0;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--paper-faint);
   cursor: pointer;
-  transition: color 140ms ease;
-  position: relative;
+  border-radius: 6px;
+
+  &:hover { background: var(--paper-panel); }
 
   &--active {
     color: var(--paper-ink);
-    font-weight: 500;
-
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 20%;
-      right: 20%;
-      height: 2px;
-      border-radius: 999px;
-      background: var(--paper-ink);
-    }
+    font-weight: 600;
+    background: var(--paper-panel);
   }
-
-  &:hover:not(.tab-btn--active) { color: var(--paper-dim); }
 }
 
-// ── Tab content ───────────────────────────────────────────────────────────────
 .tab-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  padding: 8px 4px 0;
 }
 
 .tab-empty {
-  font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--paper-faint);
-  margin: 8px 0 0;
+  padding: 4px 6px;
 }
 
-// Logged tab
 .logged-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 4px;
-  border-radius: 8px;
-  transition: background 100ms ease;
+  padding: 5px 6px;
+  border-radius: 6px;
 
-  &:hover { background: var(--paper-line); }
+  &:hover { background: var(--paper-panel); }
 }
 
 .logged-dot {
@@ -421,82 +270,69 @@
 }
 
 .logged-summary {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--paper-dim);
   flex: 1;
+  font-size: 12.5px;
+  color: var(--paper-ink);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .delete-btn {
-  flex-shrink: 0;
-  font-size: 11px;
-  color: var(--paper-faint);
-  background: transparent;
   border: none;
+  background: transparent;
+  color: var(--paper-faint);
   cursor: pointer;
+  font-size: 11px;
   padding: 2px 4px;
-  border-radius: 4px;
-  transition: color 100ms ease, background 100ms ease;
 
-  &:hover { color: var(--paper-ink); background: var(--paper-line); }
+  &:hover { color: var(--paper-ink); }
 }
 
-// Notes tab
-.notes-block {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
-}
+.notes-block { margin-bottom: 10px; }
 
 .notes-goal-label {
-  font-family: var(--font-sans);
+  display: block;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin-bottom: 4px;
+  padding: 0 6px;
 }
 
 .notes-textarea {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--paper-ink);
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 8px;
-  padding: 8px 10px;
-  resize: vertical;
-  outline: none;
-  transition: border-color 140ms ease;
   width: 100%;
   box-sizing: border-box;
+  border: 1px solid var(--paper-line);
+  border-radius: 8px;
+  background: var(--paper-card);
+  padding: 8px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--paper-ink);
+  resize: vertical;
 
-  &:focus { border-color: var(--paper-dim); }
-  &::placeholder { color: var(--paper-faint); }
+  &:focus {
+    outline: none;
+    border-color: var(--paper-faint);
+  }
 }
 
-// Add tab
 .add-goal-btn {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  padding: 8px 6px;
+  border-radius: 6px;
   font-family: var(--font-sans);
-  font-size: 12px;
-  color: var(--paper-dim);
+  font-size: 12.5px;
+  color: var(--paper-ink);
   cursor: pointer;
   text-align: left;
-  transition: background 120ms ease, color 120ms ease;
-  margin-bottom: 4px;
 
-  &:hover { background: var(--paper-line); color: var(--paper-ink); }
+  &:hover { background: var(--paper-panel); }
 }
 
 .add-dot {
@@ -506,241 +342,9 @@
   flex-shrink: 0;
 }
 
-// ── Main panel ────────────────────────────────────────────────────────────────
-.main-panel {
-  flex: 1;
-  background: var(--paper-bg);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
+@media (max-width: 767px) {
+  $gutter: 40px;
 
-// ── Day header ────────────────────────────────────────────────────────────────
-.day-header {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 20px 10px;
-}
-
-.day-weekday {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--paper-dim);
-  font-weight: 400;
-}
-
-.day-number-circle {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-sans);
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--paper-ink);
-  background: transparent;
-
-  &--today {
-    background: var(--paper-ink);
-    color: white;
-  }
-}
-
-// ── Time grid ─────────────────────────────────────────────────────────────────
-.time-grid {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  position: relative;
-}
-
-.tg-allday {
-  flex-shrink: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px 12px 6px 56px;
-  border-bottom: 1px solid var(--paper-line);
-}
-
-.tg-allday-pill {
-  font-family: var(--font-sans);
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-.tg-scroll {
-  flex: 1;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--paper-line) transparent;
-
-  &::-webkit-scrollbar       { width: 4px; }
-  &::-webkit-scrollbar-thumb { background: var(--paper-line); border-radius: 2px; }
-}
-
-.tg-inner {
-  position: relative;
-  padding-bottom: 24px;
-}
-
-// ── Hour rows ─────────────────────────────────────────────────────────────────
-.tg-hours {
-  display: flex;
-  flex-direction: column;
-}
-
-.tg-hour {
-  height: 60px;
-  display: flex;
-  align-items: flex-start;
-  flex-shrink: 0;
-}
-
-.tg-hour-label {
-  flex-shrink: 0;
-  width: 48px;
-  font-family: var(--font-sans);
-  font-size: 10px;
-  color: var(--paper-faint);
-  text-align: right;
-  padding-right: 8px;
-  line-height: 1;
-  margin-top: -6px; // baseline sits above the separator
-  letter-spacing: 0.03em;
-  user-select: none;
-}
-
-.tg-hour-sep {
-  flex: 1;
-  height: 1px;
-  background: var(--paper-line);
-  margin-top: 0;
-}
-
-// ── Events layer ──────────────────────────────────────────────────────────────
-.tg-events {
-  position: absolute;
-  top: 0;
-  left: 56px;
-  right: 10px;
-  bottom: 0;
-  pointer-events: none;
-}
-
-.tg-event {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-left: 3px solid;
-  border-radius: 0 6px 6px 0;
-  padding: 3px 6px;
-  overflow: hidden;
-  pointer-events: auto;
-  cursor: default;
-  box-sizing: border-box;
-}
-
-.tg-event-name {
-  display: block;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--paper-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.4;
-}
-
-.tg-event-dur {
-  font-family: var(--font-sans);
-  font-size: 10px;
-  color: var(--paper-dim);
-}
-
-// ── Goal slots ────────────────────────────────────────────────────────────────
-.tg-slot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-radius: 6px;
-  padding: 5px 8px;
-  overflow: hidden;
-  cursor: pointer;
-  pointer-events: auto;
-  box-sizing: border-box;
-  transition: filter 100ms ease;
-  user-select: none;
-
-  &:hover { filter: brightness(0.93); }
-  &:active { filter: brightness(0.86); }
-}
-
-.tg-slot-name {
-  display: block;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.4;
-}
-
-.tg-slot-time {
-  display: block;
-  font-family: var(--font-sans);
-  font-size: 10.5px;
-  opacity: 0.8;
-  line-height: 1.3;
-  margin-top: 1px;
-}
-
-// ── Current time ──────────────────────────────────────────────────────────────
-.tg-now {
-  position: absolute;
-  left: -8px;
-  right: 0;
-  display: flex;
-  align-items: center;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.tg-now-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #EA4335;
-}
-
-.tg-now-line {
-  flex: 1;
-  height: 1.5px;
-  background: #EA4335;
-  opacity: 1;
-}
-
-// ── Empty hint ────────────────────────────────────────────────────────────────
-.tg-empty-hint {
-  position: absolute;
-  top: 50%;
-  left: 56px;
-  right: 10px;
-  transform: translateY(-50%);
-  pointer-events: none;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 13px;
-  color: var(--paper-faint);
-  text-align: center;
+  .day-header { padding-left: calc($gutter + 12px); }
+  .tg-gutter { width: $gutter; }
 }
