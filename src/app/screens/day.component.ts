@@ -8,10 +8,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
+import { DayPanelsComponent } from './day-panels.component';
 import { todayLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
-import type { Goal, Log, LogEvent } from '../core/types';
+import type { Goal, Log, LogEvent, JournalEntry } from '../core/types';
 
 interface GoalSlot {
   goal: Goal;
@@ -36,7 +37,7 @@ function isoToYMD(iso: string): { y: number; m: number; d: number } {
 @Component({
   selector: 'app-day',
   standalone: true,
-  imports: [GcFrameComponent, NgStyle],
+  imports: [GcFrameComponent, NgStyle, DayPanelsComponent],
   templateUrl: './day.component.html',
   styleUrl: './day.component.scss',
 })
@@ -74,6 +75,8 @@ export class DayComponent implements OnInit, AfterViewInit {
   );
 
   readonly notes = computed<Record<string, string>>(() => this.rawLog()?.notes ?? {});
+
+  readonly journalEntries = signal<JournalEntry[]>([]);
 
   // ── Sidebar tabs ────────────────────────────────────────────────────────
   readonly activeTab = signal<'logged' | 'notes' | 'add'>('logged');
@@ -151,6 +154,11 @@ export class DayComponent implements OnInit, AfterViewInit {
   private async refreshLog(): Promise<void> {
     const log = await this.store.readLog(this.date());
     this.rawLog.set(log);
+    try {
+      this.journalEntries.set(await this.store.listJournal({ from: this.date(), to: this.date() }));
+    } catch {
+      this.journalEntries.set([]);
+    }
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────
