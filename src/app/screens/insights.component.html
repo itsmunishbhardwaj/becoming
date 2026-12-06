@@ -6,11 +6,12 @@
     @if (loading()) {
       <p class="insights-empty">Reading your vault…</p>
     } @else if (goalStats().length === 0) {
-      <p class="insights-empty">No active goals yet.</p>
+      <app-ui-empty-state kicker="No active goals yet" message="Once you begin something, its streaks, momentum and stats will show up here.">
+      </app-ui-empty-state>
     } @else {
       <div class="stat-cards-list">
         @for (gs of goalStats(); track gs.goal.id) {
-          <div class="stat-card">
+          <app-ui-card class="stat-card">
 
             <!-- Goal header -->
             <div class="stat-card-header">
@@ -54,7 +55,7 @@
               </div>
             }
 
-          </div>
+          </app-ui-card>
         }
       </div>
     }
