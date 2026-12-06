@@ -30,4 +30,17 @@ describe('carter smoke', () => {
     expect(TOOL_NAMES).toContain('release_item');
     expect(TOOL_NAMES).toContain('finish_refine');
   });
+
+  it('TOOL_NAMES includes the planner tools', async () => {
+    const { TOOL_NAMES } = await import('./carter.js');
+    for (const n of ['get_prefs', 'update_prefs', 'get_availability', 'propose_plan', 'commit_plan', 'move_block', 'replan_day', 'start_timer', 'time_summary', 'undo_last']) {
+      expect(TOOL_NAMES).toContain(n);
+    }
+  });
+
+  it('every planner tool has a matching /api/plan action (UI parity)', async () => {
+    const { PLAN_TOOL_NAMES } = await import('./planner/tools.js');
+    const { PLAN_ACTIONS } = await import('./planner/index.js');
+    expect([...PLAN_TOOL_NAMES].sort()).toEqual([...PLAN_ACTIONS].sort());
+  });
 });

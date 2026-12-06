@@ -40,4 +40,33 @@
       <div class="card__error">{{ sync.error() }}</div>
     }
   </div>
+
+  <header class="settings__header settings__header--sub">
+    <div class="settings__kicker">Planning</div>
+    <h2>Your day</h2>
+    <p>How Carter plans around your calendar, and when it checks in.</p>
+  </header>
+
+  @if (prefsMsg(); as m) {
+    <div class="banner" [class.banner--success]="m.tone === 'success'" [class.banner--error]="m.tone === 'error'"><span>{{ m.text }}</span></div>
+  }
+
+  @if (prefs()) {
+    <form class="card prefs" (ngSubmit)="savePrefs()">
+      <label>Timezone <input name="timezone" [(ngModel)]="form.timezone" /></label>
+      <label>Day starts <input type="time" name="day_start" [(ngModel)]="form.day_start" /></label>
+      <label>Day ends <input type="time" name="day_end" [(ngModel)]="form.day_end" /></label>
+      <label>Max blocks per day <input type="number" min="1" max="12" name="daily_capacity" [(ngModel)]="form.daily_capacity" /></label>
+      <label>Buffer (minutes) <input type="number" min="0" max="120" name="buffer_min" [(ngModel)]="form.buffer_min" /></label>
+      <label class="check"><input type="checkbox" name="brief_on" [(ngModel)]="form.brief_on" /> Morning brief</label>
+      <label>Brief time <input type="time" name="brief_at" [(ngModel)]="form.brief_at" /></label>
+      <label class="check"><input type="checkbox" name="close_on" [(ngModel)]="form.close_on" /> Evening close</label>
+      <label>Close time <input type="time" name="close_at" [(ngModel)]="form.close_at" /></label>
+      <label>Quiet until <input type="date" name="quiet_until" [(ngModel)]="form.quiet_until" /></label>
+      <div class="prefs__actions">
+        <button type="submit" class="btn btn--primary" [disabled]="prefsSaving()">{{ prefsSaving() ? 'Saving…' : 'Save' }}</button>
+      </div>
+    </form>
+  }
 </section>
+

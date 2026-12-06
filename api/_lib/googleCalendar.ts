@@ -109,6 +109,56 @@ export async function calendarDeleteEvent(userId: string, eventId: string): Prom
   });
 }
 
+// ── Timed plan blocks + availability ────────────────────────────────────────
+
+export async function calendarFreeBusy(userId: string, timeMin: string, timeMax: string, calendarIds: string[]): Promise<Array<{ start: string; end: string }> | null> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return null;
+  const cal = google.calendar({ version: 'v3', auth: ctx.client });
+  const ids = calendarIds.length ? calendarIds : ['primary'];
+  const res = await cal.freebusy.query({
+    requestBody: { timeMin, timeMax, items: ids.map((id) => ({ id })) },
+  });
+  const out: Array<{ start: string; end: string }> = [];
+  for (const c of Object.values(res.data.calendars ?? {})) {
+    for (const b of c.busy ?? []) if (b.start && b.end) out.push({ start: b.start, end: b.end });
+  }
+  return out;
+}
+
+export async function calendarCreateBlock(userId: string, opts: {
+  summary: string; startISO: string; endISO: string; timeZone: string; refId?: string;
+}): Promise<string | null> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return null;
+  const cal = google.calendar({ version: 'v3', auth: ctx.client });
+  const res = await cal.events.insert({
+    calendarId: ctx.calendarId,
+    requestBody: {
+      summary: opts.summary,
+      start: { dateTime: opts.startISO, timeZone: opts.timeZone },
+      end: { dateTime: opts.endISO, timeZone: opts.timeZone },
+      extendedProperties: { private: { becoming: 'v1', kind: 'block', ...(opts.refId ? { refId: opts.refId } : {}) } },
+    },
+  });
+  return res.data.id ?? null;
+}
+
+export async function calendarPatchBlock(userId: string, eventId: string, opts: {
+  summary?: string; startISO?: string; endISO?: string; timeZone?: string;
+}): Promise<void> {
+  const ctx = await authedClient(userId);
+  if (!ctx) return;
+  const cal = google.calendar({ version: 'v3', auth: ctx.client });
+  const patch: Record<string, unknown> = {};
+  if (opts.summary !== undefined) patch['summary'] = opts.summary;
+  if (opts.startISO && opts.endISO) {
+    patch['start'] = { dateTime: opts.startISO, timeZone: opts.timeZone };
+    patch['end'] = { dateTime: opts.endISO, timeZone: opts.timeZone };
+  }
+  await cal.events.patch({ calendarId: ctx.calendarId, eventId, requestBody: patch });
+}
+
 // ── Tasks ────────────────────────────────────────────────────────────────────
 
 export async function calendarAddTask(userId: string, opts: {
