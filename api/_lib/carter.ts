@@ -304,6 +304,28 @@ export const TOOL_SCHEMAS = TOOLS.map((t) => (t as { type: 'function'; function:
 
 // ── Tool execution ──────────────────────────────────────────────────────────
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isIsoDate(v: unknown): boolean {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/** Cheap argument checks that would otherwise reach Postgres and surface as a generic 500. */
+function checkCommonArgs(input: Record<string, unknown>): string | null {
+  for (const key of ['date', 'start_date', 'end_date']) {
+    if (input[key] !== undefined && input[key] !== '' && !isIsoDate(input[key])) return `Error: ${key} must be a real date, YYYY-MM-DD.`;
+  }
+  if (input['task_id'] !== undefined && !(typeof input['task_id'] === 'string' && UUID_RE.test(input['task_id']))) {
+    return 'Error: task_id must be a task UUID from list_tasks.';
+  }
+  if (input['days'] !== undefined && !(typeof input['days'] === 'number' && Number.isFinite(input['days']))) {
+    return 'Error: days must be a number.';
+  }
+  return null;
+}
+
 /** True when the user owns a goal with this id (any state). */
 async function goalExists(sb: ReturnType<typeof serviceSupabase>, userId: string, goalId: string): Promise<boolean> {
   if (typeof goalId !== 'string' || !goalId) return false;
@@ -315,6 +337,8 @@ const goalNotFound = (goalId: unknown): string =>
   `Error: Goal "${String(goalId)}" not found. Call list_goals for valid goal ids.`;
 
 async function executeToolInner(name: string, input: Record<string, unknown>, userId: string, today: string): Promise<string> {
+  const argError = checkCommonArgs(input);
+  if (argError) return argError;
   if (PLAN_TOOL_NAMES.has(name)) return executePlanTool(name, input, userId);
 
   const sb = serviceSupabase();
@@ -539,8 +563,9 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (name === 'complete_task') {
     const taskId = input['task_id'] as string;
     const done = input['done'] as boolean;
-    const { data: taskRow, error } = await sb.from('tasks').update({ done, done_at: done ? new Date().toISOString() : null }).eq('user_id', userId).eq('id', taskId).select('google_task_id').single();
+    const { data: taskRow, error } = await sb.from('tasks').update({ done, done_at: done ? new Date().toISOString() : null }).eq('user_id', userId).eq('id', taskId).select('google_task_id').maybeSingle();
     if (error) throw error;
+    if (!taskRow) return `Error: Task ${taskId} not found. Call list_tasks for valid task ids.`;
     const googleTaskId = (taskRow as { google_task_id?: string | null } | null)?.google_task_id;
     if (googleTaskId) {
       calendarCompleteTask(userId, googleTaskId, done).catch(() => undefined);
@@ -571,7 +596,8 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (name === 'set_timezone') {
     const tz = input['tz'] as string;
     // Validate before saving
-    new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+    try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); }
+    catch { return `Error: "${String(tz)}" is not a valid IANA timezone (e.g. Asia/Kolkata).`; }
     const { error } = await sb.from('user_prefs').upsert(
       { user_id: userId, timezone: tz, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' },
