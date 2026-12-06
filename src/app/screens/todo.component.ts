@@ -4,6 +4,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { UiCardComponent } from '../ui/card.component';
+import { UiButtonComponent } from '../ui/button.component';
 import { StoreService } from '../services/store.service';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
@@ -18,7 +20,7 @@ function humanDate(iso: string): string {
 @Component({
   selector: 'app-todo',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, UiCardComponent, UiButtonComponent],
   templateUrl: './todo.component.html',
   styleUrl: './todo.component.scss',
 })

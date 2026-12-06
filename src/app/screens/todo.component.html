@@ -18,7 +18,7 @@
       </button>
 
       @if (!isToday()) {
-        <button class="today-btn" (click)="goToday()">Today</button>
+        <app-ui-button variant="ghost" size="sm" (click)="goToday()">Today</app-ui-button>
       }
     </div>
 
@@ -28,22 +28,23 @@
 
       <!-- ── Carry forward banner ──────────────────────────────────────────── -->
       @if (carryTasks().length > 0) {
-        <div class="carry-banner">
+        <app-ui-card [level]="2" class="carry-card">
           <span class="carry-kicker">From yesterday</span>
           @for (task of carryTasks(); track task.id) {
             <div class="carry-row">
               <span class="carry-title">{{ task.title }}</span>
-              <button class="carry-yes-btn" (click)="handleCarry(task)">Carry forward</button>
-              <button class="carry-no-btn" (click)="dismissCarry(task)">Dismiss</button>
+              <app-ui-button size="sm" (click)="handleCarry(task)">Carry forward</app-ui-button>
+              <app-ui-button size="sm" variant="quiet" (click)="dismissCarry(task)">Dismiss</app-ui-button>
             </div>
           }
-        </div>
+        </app-ui-card>
       }
 
       <!-- ── Goals section ────────────────────────────────────────────────── -->
       @if (activeGoals().length > 0) {
         <section>
           <p class="section-kicker">Goals for today</p>
+          <app-ui-card [pad]="false" class="section-card">
           @for (goal of activeGoals(); track goal.id) {
             <button
               class="goal-row"
@@ -66,14 +67,14 @@
               <span class="goal-name">{{ goal.name }}</span>
             </button>
           }
+          </app-ui-card>
         </section>
-
-        <div class="divider"></div>
       }
 
       <!-- ── Own tasks section ────────────────────────────────────────────── -->
       <section>
         <p class="section-kicker">Own tasks</p>
+        <app-ui-card class="section-card tasks-card">
 
         <!-- Add task form -->
         <div class="task-form">
@@ -85,11 +86,10 @@
             (ngModelChange)="taskInput.set($event)"
             (keydown)="onTaskInputKeydown($event)"
           />
-          <button
-            class="add-task-btn"
+          <app-ui-button
             (click)="handleAddTask(taskInput())"
             [disabled]="!taskInput().trim() || busy()"
-          >Add</button>
+          >Add</app-ui-button>
         </div>
 
         <!-- Active tasks (draggable) -->
@@ -123,6 +123,7 @@
         @if (activeTasks().length === 0) {
           <p class="empty-hint">No tasks yet — add one above.</p>
         }
+        </app-ui-card>
       </section>
 
       <!-- ── Done section ─────────────────────────────────────────────────── -->
