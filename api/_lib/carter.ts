@@ -221,6 +221,17 @@ const TOOLS: ChatCompletionTool[] = [
   // Navigation
   {
     type: 'function', function: {
+      name: 'get_journal', description: "Read the user's journal entries, newest first. Use for a date, a recent window, or a goal.",
+      parameters: { type: 'object', properties: {
+        date: { type: 'string', description: 'ISO date YYYY-MM-DD. Returns only that day.' },
+        days: { type: 'number', description: 'Look back this many days from today. Default 7. Ignored when date is set.' },
+        goal_id: { type: 'string', description: 'Only entries tagged with this goal.' },
+        limit: { type: 'number', description: 'Max entries, 1 to 100. Default 30.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
       name: 'get_insight_link', description: 'Get a deep link to a UI view.',
       parameters: { type: 'object', required: ['view'], properties: {
         view: { type: 'string', enum: ['calendar', 'insights', 'goals', 'month', 'journal'] },
@@ -593,6 +604,25 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const { error } = await sb.from('journal_entries').insert({ user_id: userId, date, text, prompt, goal_ids: goalIds });
     if (error) throw error;
     return `Journal entry saved for ${date}.`;
+  }
+
+  if (name === 'get_journal') {
+    const limit = Math.min(Math.max(Math.trunc(Number(input['limit'] ?? 30)) || 30, 1), 100);
+    let q = sb.from('journal_entries').select('id,date,text,prompt,goal_ids,created_at').eq('user_id', userId)
+      .order('date', { ascending: false }).order('created_at', { ascending: false }).limit(limit);
+    const date = input['date'] as string | undefined;
+    if (date) {
+      q = q.eq('date', date);
+    } else {
+      const days = typeof input['days'] === 'number' ? input['days'] : 7;
+      const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+      q = q.gte('date', since);
+    }
+    if (input['goal_id']) q = q.contains('goal_ids', [input['goal_id'] as string]);
+    const { data, error } = await q;
+    if (error) throw error;
+    if (!data?.length) return 'No journal entries found.';
+    return JSON.stringify(data);
   }
 
   if (name === 'get_insight_link') {
