@@ -17,6 +17,7 @@ export function goalSlug(name: string): string {
 const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const MAX_ROUNDS = 10;
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
 
@@ -100,6 +101,7 @@ const TOOLS: ChatCompletionTool[] = [
         ambition: { type: 'string', description: "Why this matters, in the user's own words." },
         cat: { type: 'string', enum: ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'], description: "Use 'career' for work/job goals, 'creativity' for creative goals, 'reading' for learning/books." },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+        goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
       }},
     },
   },
@@ -111,6 +113,7 @@ const TOOLS: ChatCompletionTool[] = [
         name: { type: 'string', description: 'New goal name.' },
         ambition: { type: 'string', description: "Why this matters." },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+        goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
         color: { type: 'string', description: 'Hex color string, e.g. #84A8BA.' },
       }},
     },
@@ -318,6 +321,9 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const ambition = (input['ambition'] as string) ?? goalName;
     const endDate = (input['end_date'] as string) ?? `${new Date().getFullYear()}-12-31`;
     const id = goalSlug(goalName);
+    const goalTimeRaw = input['goal_time'];
+    if (goalTimeRaw !== undefined && goalTimeRaw !== '' && !HHMM_RE.test(String(goalTimeRaw))) return 'Error: goal_time must be HH:MM (24h).';
+    const goalTime = goalTimeRaw ? String(goalTimeRaw) : null;
 
     // No-overwrite: check for existing goal first
     const { data: existing } = await sb.from('goals').select('id').eq('user_id', userId).eq('id', id).maybeSingle();
@@ -331,7 +337,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       created_at: today, ambition,
       rounds: [], how_we_get_there: '',
       indicators: { right: [], wrong: [], stall: [] },
-      goal_time: null,
+      goal_time: goalTime ?? null,
     });
     if (error) throw error;
     return `Goal created: "${goalName}" (id: ${id}).`;
@@ -344,6 +350,11 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     if (input['ambition']) patch['ambition'] = input['ambition'];
     if (input['end_date']) patch['end_date'] = input['end_date'];
     if (input['color']) patch['color'] = input['color'];
+    if (input['goal_time'] !== undefined) {
+      const gt = String(input['goal_time']);
+      if (gt !== '' && !HHMM_RE.test(gt)) return 'Error: goal_time must be HH:MM (24h).';
+      patch['goal_time'] = gt || null;
+    }
     if (!Object.keys(patch).length) return 'No fields to update.';
     const { error } = await sb.from('goals').update(patch).eq('user_id', userId).eq('id', goalId);
     if (error) throw error;
