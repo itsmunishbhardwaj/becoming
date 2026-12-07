@@ -167,4 +167,7 @@
 
     }
   </div>
+
+  <app-log-blob (clicked)="logSheetOpen.set(true)" />
+  <app-log-sheet [open]="logSheetOpen()" (close)="logSheetOpen.set(false)" (saved)="onLogged()" />
 </div>

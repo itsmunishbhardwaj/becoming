@@ -352,3 +352,129 @@
   gap: 6px;
   margin-top: 10px;
 }
+
+// ── Heat strip + phone filter sheet ──────────────────────────────────────
+
+.heat-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 4px 2px;
+}
+
+.heat-cell {
+  aspect-ratio: 1;
+  min-height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper-panel);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.heat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.heat-cell--on .heat-dot {
+  background: var(--paper-ink);
+}
+
+.heat-cell--sel {
+  outline: 2px solid var(--paper-ink);
+  outline-offset: -2px;
+}
+
+.filter-fab {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .filter-bar { display: none; }
+
+  .filter-fab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-end;
+    min-height: 36px;
+    padding: 0 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--paper-line);
+    border-radius: 18px;
+    background: var(--paper-card);
+    color: var(--paper-ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .filter-fab-badge {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--paper-ink);
+  }
+
+  .filter-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 200;
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .filter-sheet {
+    width: 100%;
+    background: var(--paper-card);
+    border-radius: 16px 16px 0 0;
+    padding: 16px 18px calc(18px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .filter-sheet-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--paper-ink);
+    margin-bottom: 2px;
+  }
+
+  .filter-sheet-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--paper-dim);
+  }
+
+  .filter-sheet-date {
+    font-size: 13px;
+    color: var(--paper-ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .filter-sheet-clear {
+    border: 0;
+    background: none;
+    color: var(--paper-dim);
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: 12px;
+  }
+
+  .filter-sheet-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+  }
+}

@@ -5,6 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { UiCardComponent } from '../ui/card.component';
+import { LogBlobComponent } from '../components/log-blob.component';
+import { LogSheetComponent } from '../components/log-sheet.component';
 import { UiButtonComponent } from '../ui/button.component';
 import { StoreService } from '../services/store.service';
 import { goalColor } from '../core/goalColor';
@@ -21,7 +23,7 @@ function humanDate(iso: string): string {
 @Component({
   selector: 'app-todo',
   standalone: true,
-  imports: [FormsModule, UiCardComponent, UiButtonComponent],
+  imports: [FormsModule, UiCardComponent, UiButtonComponent, LogBlobComponent, LogSheetComponent],
   templateUrl: './todo.component.html',
   styleUrl: './todo.component.scss',
 })
@@ -78,6 +80,13 @@ export class TodoComponent implements OnInit {
         this.dateParam.set(p);
         this.load(this.date());
       });
+  }
+
+  // ── Quick log FAB ───────────────────────────────────────────────────────
+  readonly logSheetOpen = signal(false);
+
+  onLogged(): void {
+    void this.load(this.date());
   }
 
   async load(date: string): Promise<void> {
