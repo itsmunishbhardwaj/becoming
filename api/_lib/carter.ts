@@ -234,6 +234,25 @@ const TOOLS: ChatCompletionTool[] = [
       }},
     },
   },
+  // Did entries (Plan | Actual)
+  {
+    type: 'function', function: {
+      name: 'log_did', description: 'Record something the user actually did, at the time they really did it (the Actual lane of the Day view). Always ask for the time if the user did not give one; never invent it. Only set goal_id when the user confirmed the goal link.',
+      parameters: { type: 'object', required: ['text', 'start'], properties: {
+        text: { type: 'string', description: 'What they actually did, one line.' },
+        start: { type: 'string', description: 'HH:MM (24h), the real start time. Asked, never inferred.' },
+        end: { type: 'string', description: 'HH:MM (24h), real end time. Optional.' },
+        goal_id: { type: 'string', description: 'Optional confirmed goal link.' },
+        date: { type: 'string', description: 'ISO date. Defaults to today.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'list_did', description: "List what the user actually did on a date (the Actual lane), with real start/end times.",
+      parameters: { type: 'object', properties: { date: { type: 'string', description: 'ISO date. Defaults to today.' } } },
+    },
+  },
   // Journal
   {
     type: 'function', function: {
@@ -708,6 +727,40 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       calendarCompleteTask(userId, googleTaskId, done).catch(() => undefined);
     }
     return `Task ${taskId} marked ${done ? 'done' : 'undone'}.`;
+  }
+
+  if (name === 'log_did') {
+    const text = typeof input['text'] === 'string' ? input['text'].trim() : '';
+    if (!text) return 'Error: text is required.';
+    const start = typeof input['start'] === 'string' ? input['start'] : '';
+    if (!HHMM_RE.test(start)) return 'Error: start is required as HH:MM (24h). Ask the user when they actually did it.';
+    const end = typeof input['end'] === 'string' && input['end'] ? input['end'] : null;
+    if (end && !HHMM_RE.test(end)) return 'Error: end must be HH:MM (24h).';
+    const date = (input['date'] as string) ?? today;
+    const goalId = (input['goal_id'] as string) ?? null;
+    if (goalId && !(await goalExists(sb, userId, goalId))) return goalNotFound(goalId);
+    const [sh, sm] = start.split(':').map(Number);
+    const startMin = sh * 60 + sm;
+    let endMin: number | null = null;
+    if (end) {
+      const [eh, em] = end.split(':').map(Number);
+      endMin = eh * 60 + em;
+      if (endMin <= startMin) return 'Error: end must be after start.';
+    }
+    const { error } = await sb.from('did_entries').insert({
+      user_id: userId, date, text, start_min: startMin, end_min: endMin,
+      goal_id: goalId, source: 'carter',
+    });
+    if (error) throw error;
+    return `Logged "${text}" on ${date} at ${start}${end ? '–' + end : ''}.`;
+  }
+
+  if (name === 'list_did') {
+    const date = (input['date'] as string) ?? today;
+    const { data, error } = await sb.from('did_entries').select('text,start_min,end_min,goal_id').eq('user_id', userId).eq('date', date).order('start_min');
+    if (error) throw error;
+    if (!data?.length) return `Nothing recorded for ${date} yet.`;
+    return JSON.stringify(data);
   }
 
   if (name === 'write_journal') {

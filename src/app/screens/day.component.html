@@ -43,9 +43,15 @@
         }
       </div>
 
+      <!-- Lane labels: the schedule area is split Planned | Actual -->
+      <div class="tg-laneheads">
+        <div class="tg-gutter tg-laneheads-gutter"></div>
+        <div class="tg-laneheads-cell"><span>Planned</span><span>Actual</span></div>
+      </div>
+
       <div class="tg">
         <!-- All-day strip -->
-        @if (allDayGoals().length > 0 || untimedEvents().length > 0) {
+        @if (allDayGoals().length > 0 || untimedEvents().length > 0 || didUntimed().length > 0) {
           <div class="tg-allday">
             <div class="tg-gutter tg-allday-gutter"><span>All day</span></div>
             <div class="tg-allday-cell">
@@ -73,6 +79,11 @@
                   {{ goalById(e.goalId)?.name ?? e.verb }}
                 </button>
               }
+              @for (d of didUntimed(); track d.id) {
+                <button type="button" class="tg-pill tg-pill--did" (click)="onDidTap(d)">
+                  {{ d.text }}
+                </button>
+              }
             </div>
           </div>
         }
@@ -85,29 +96,75 @@
                 <div class="tg-hourlabel">{{ hourLabel(h) }}</div>
               }
             </div>
-            <div class="tg-daycol" [class.tg-daycol--today]="isToday()">
+            <div class="tg-daycol" [class.tg-daycol--today]="isToday()" (click)="closePrompt()">
+              <div class="tg-mid"></div>
 
+              <!-- Planned lane: the plan as made -->
               @for (slot of goalSlots(); track slot.goal.id) {
-                <div class="tg-slot"
+                <div class="tg-slot tg-slot--plan"
+                     [class.tg-slot--missed]="slotState(slot) === 'missed'"
                      [style.top.px]="slot.top"
                      [style.height.px]="slot.height"
-                     [ngStyle]="slotStyles(slot.goal, !!slot.event)"
+                     [ngStyle]="slotStyles(slot)"
                      (click)="toggleSlot(slot)">
                   <span class="tg-slot-name">{{ slot.goal.name }}</span>
-                  <span class="tg-slot-time">{{ slotTimeRange(slot) }}</span>
+                  <span class="tg-slot-time">{{ slotTimeRange(slot) }}@if (slotState(slot) === 'missed') { · didn't happen}</span>
                 </div>
               }
 
-              @for (e of orphanTimedEvents(); track $index) {
-                <div class="tg-event"
+              <!-- Actual lane: log events at their real time -->
+              @for (e of timedEvents(); track $index) {
+                <div class="tg-event tg-event--act"
                      [style.top.px]="eventTop(e)"
                      [style.height.px]="eventHeight(e)"
-                     [style.background]="'var(--surface-1, #FAFAFA)'"
-                     [style.border-left-color]="goalColor(goalById(e.goalId))"
+                     [style.background]="goalColor(goalById(e.goalId))"
+                     [style.color]="pillText(goalById(e.goalId))"
                      (click)="deleteEvent(e)">
                   <span class="tg-event-name">{{ goalById(e.goalId)?.name ?? e.verb }}</span>
-                  @if (e.durationMin) {
-                    <span class="tg-event-dur">{{ e.durationMin }}m</span>
+                  <span class="tg-event-dur">{{ eventTimeLabel(e) }}</span>
+                </div>
+              }
+
+              <!-- Actual lane: did entries (tasks grey, goal-linked in goal colour) -->
+              @for (d of didTimed(); track d.id) {
+                <div class="tg-event tg-event--act"
+                     [style.top.px]="didTop(d)"
+                     [style.height.px]="didHeight(d)"
+                     [ngStyle]="didStyles(d)"
+                     (click)="onDidTap(d)">
+                  <span class="tg-event-name">@if (!d.goalId) {<span class="tg-did-check">&#9744;</span> }{{ d.text }}</span>
+                  <span class="tg-event-dur">{{ didTimeRange(d) }}</span>
+                </div>
+              }
+
+              <!-- Discrepancy prompt: tap a planned block -->
+              @if (promptSlot(); as ps) {
+                <div class="did-prompt" [style.top.px]="ps.top + ps.height + 4" (click)="$event.stopPropagation()">
+                  <div class="did-prompt-title">{{ ps.goal.name }} · {{ ps.goal.goalTime }}</div>
+                  @if (promptStep() === 'choice') {
+                    <div class="did-prompt-sub">Did something else? What was it?</div>
+                    <div class="did-prompt-when">
+                      <label for="did-when">When did you do it?</label>
+                      <input id="did-when" type="time" [(ngModel)]="promptWhen">
+                    </div>
+                    <div class="did-prompt-btns">
+                      <button type="button" class="did-btn did-btn--primary" (click)="didIt()">Did it</button>
+                      <button type="button" class="did-btn" (click)="promptStep.set('else')">Did something else</button>
+                      <button type="button" class="did-btn" (click)="skipped()">Skipped</button>
+                    </div>
+                  } @else {
+                    <div class="did-prompt-when">
+                      <label for="did-what">What was it?</label>
+                      <input id="did-what" type="text" [(ngModel)]="promptWhat" placeholder="What you actually did">
+                    </div>
+                    <div class="did-prompt-when">
+                      <label for="did-when2">When did you do it?</label>
+                      <input id="did-when2" type="time" [(ngModel)]="promptWhen">
+                    </div>
+                    <div class="did-prompt-btns">
+                      <button type="button" class="did-btn did-btn--primary" [disabled]="!promptWhat.trim()" (click)="didSomethingElse()">Log it</button>
+                      <button type="button" class="did-btn" (click)="promptStep.set('choice')">Back</button>
+                    </div>
                   }
                 </div>
               }
