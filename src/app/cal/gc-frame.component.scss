@@ -5,7 +5,7 @@
 }
 
 // Fill the viewport under the app shell's top nav (48px desktop) and above
-// the bottom nav (60px + safe area on mobile), like Google Calendar's
+// the bottom nav (64px + safe area on mobile), like Google Calendar's
 // full-height app surface.
 .gc {
   display: flex;
@@ -17,7 +17,7 @@
   font-family: var(--font-sans);
 
   @media (max-width: 767px) {
-    height: calc(100dvh - 60px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 64px - env(safe-area-inset-bottom));
   }
 }
 
