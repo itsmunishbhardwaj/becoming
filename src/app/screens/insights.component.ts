@@ -57,6 +57,7 @@ export interface GoalStat {
   longestEnded: string | null;
   currentStreak: number;
   longestStreak: number;
+  last30: boolean[];
 }
 
 const YEAR = new Date().getFullYear();
@@ -105,6 +106,14 @@ export class InsightsComponent implements OnInit {
           ? addDaysLocalISO(streaks.longestTo, 1)
           : null;
 
+      // 30-day sparkline cells, oldest first.
+      const markedDates = new Set(
+        logs.filter((l) => l.events.some((e) => e.goalId === goal.id)).map((l) => l.date),
+      );
+      const last30 = Array.from({ length: 30 }, (_, i) =>
+        markedDates.has(addDaysLocalISO(today, i - 29)),
+      );
+
       const color = goalColor(goal);
 
       const stats: StatBlock[] = [
@@ -126,8 +135,37 @@ export class InsightsComponent implements OnInit {
         longestEnded,
         currentStreak: streaks.current,
         longestStreak: streaks.longest,
+        last30,
       };
     });
+  });
+
+  /** This week: days marked (of the last 7, today included) and total marks. */
+  readonly weekSummary = computed(() => {
+    const logs = this.rawLogs();
+    let days = 0;
+    let marks = 0;
+    for (let i = 6; i >= 0; i--) {
+      const iso = addDaysLocalISO(this.todayISO, -i);
+      const log = logs.find((l) => l.date === iso);
+      const n = log?.events.length ?? 0;
+      if (n > 0) days++;
+      marks += n;
+    }
+    return { days, marks };
+  });
+
+  /** Weekday with the most marks across the loaded year. */
+  readonly bestWeekday = computed(() => {
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+    for (const log of this.rawLogs()) {
+      if (log.events.length === 0) continue;
+      const dow = new Date(log.date + 'T00:00:00').getDay();
+      counts[dow] += log.events.length;
+    }
+    const max = Math.max(...counts);
+    if (max === 0) return null;
+    return ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][counts.indexOf(max)];
   });
 
   readonly aiQuestions = computed<InsightQuestion[]>(() =>

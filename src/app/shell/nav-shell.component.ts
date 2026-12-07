@@ -17,7 +17,7 @@ const TABS: NavTab[] = [
   { label: 'Goals',        short: 'Goals',   path: '/goals',        exact: false },
   { label: 'Journal',      short: 'Journal', path: '/journal',      exact: false },
   { label: 'To-do',        short: 'To-do',   path: '/todo',         exact: false },
-  { label: 'Plan',         short: 'Plan',    path: '/plan',         exact: false },
+  { label: 'Coach Plan',   short: 'Plan',    path: '/plan',         exact: false },
   { label: 'Insights',     short: 'Insights',path: '/insights',     exact: false },
   { label: 'Coach Carter', short: 'Carter',  path: '/coach-carter', exact: false },
 ];
