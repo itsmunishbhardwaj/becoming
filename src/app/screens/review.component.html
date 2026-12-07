@@ -1,0 +1,58 @@
+<div class="review-page">
+  <div class="review-container">
+
+    <header class="review-header">
+      <div class="eyebrow">Weekly review</div>
+      <h1 class="review-title">Week of {{ label }}</h1>
+      <p class="review-line">
+        @if (daysMarked() > 0) {
+          {{ daysMarked() }} of 7 days marked{{ topGoal() ? ', mostly ' + topGoal() : '' }}.
+        } @else {
+          Nothing marked this week yet.
+        }
+        Three questions. Ten minutes. Then next week is different.
+      </p>
+    </header>
+
+    @if (!loaded()) {
+      <p class="state-msg">Reading your week…</p>
+    } @else {
+      <app-ui-card class="review-card">
+        <div class="field">
+          <label class="field-label" for="r-moved">What moved?</label>
+          <textarea id="r-moved" class="field-input" [(ngModel)]="moved" rows="3"
+            placeholder="Wins, progress, proof you're not stuck…"></textarea>
+        </div>
+        <div class="field">
+          <label class="field-label" for="r-stalled">What stalled, and what pulled it?</label>
+          <textarea id="r-stalled" class="field-input" [(ngModel)]="stalled" rows="3"
+            placeholder="Name the stall and the pull: safety, comfort, approval, avoidance, certainty, familiarity…"></textarea>
+        </div>
+        <div class="field">
+          <label class="field-label" for="r-change">What changes next week?</label>
+          <textarea id="r-change" class="field-input" [(ngModel)]="change" rows="3"
+            placeholder="One or two concrete changes, not a new personality…"></textarea>
+        </div>
+        @if (error()) { <div class="error-line">{{ error() }}</div> }
+        <div class="review-actions">
+          <app-ui-button variant="primary" (click)="save()" [disabled]="saving() || (!moved.trim() && !stalled.trim() && !change.trim())">
+            {{ saving() ? 'Saving…' : (existingForThisWeek() ? 'Update review' : 'Save review') }}
+          </app-ui-button>
+        </div>
+      </app-ui-card>
+
+      @if (reviews().length > 0) {
+        <div class="past-label">Past reviews</div>
+        @for (r of reviews(); track r.id) {
+          <app-ui-card class="past-card">
+            <div class="past-week">{{ weekLabelFor(r) }}</div>
+            @if (r.moved)   { <div class="past-row"><span class="past-key">Moved</span>{{ r.moved }}</div> }
+            @if (r.stalled) { <div class="past-row"><span class="past-key">Stalled</span>{{ r.stalled }}</div> }
+            @if (r.change)  { <div class="past-row"><span class="past-key">Change</span>{{ r.change }}</div> }
+          </app-ui-card>
+        }
+      }
+    }
+
+  </div>
+</div>

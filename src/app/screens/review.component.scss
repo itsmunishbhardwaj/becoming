@@ -1,0 +1,108 @@
+:host { display: block; }
+
+.review-page {
+  min-height: 100vh;
+  background: var(--surface-0);
+  color: var(--paper-ink);
+  font-family: var(--font-sans);
+  padding:
+    clamp(28px, 4vw, 56px)
+    clamp(20px, 4vw, 64px)
+    120px;
+  box-sizing: border-box;
+}
+
+.review-container {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  margin-bottom: 10px;
+}
+
+.review-title {
+  font-size: 26px;
+  font-weight: 600;
+  margin: 0 0 10px;
+  line-height: 1.25;
+}
+
+.review-line {
+  color: var(--paper-dim);
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0 0 24px;
+}
+
+.state-msg { color: var(--paper-faint); font-size: 14px; }
+
+.review-card { display: block; }
+
+.field { margin-bottom: 16px; }
+
+.field-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--paper-ink);
+}
+
+.field-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-bottom: 1px solid var(--paper-line);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--paper-ink);
+  padding: 0 0 10px;
+  resize: vertical;
+  outline: none;
+
+  &::placeholder { color: var(--paper-faint); }
+}
+
+.error-line { font-size: 14px; color: #c0392b; margin-bottom: 8px; }
+
+.review-actions { display: flex; gap: 12px; }
+
+.past-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  margin: 24px 0 10px;
+}
+
+.past-card { display: block; margin-bottom: 10px; }
+
+.past-week {
+  font-weight: 600;
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+
+.past-row {
+  font-size: 14px;
+  color: var(--paper-dim);
+  line-height: 1.5;
+  margin-bottom: 6px;
+  white-space: pre-wrap;
+}
+
+.past-key {
+  display: inline-block;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  width: 64px;
+}

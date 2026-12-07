@@ -1,7 +1,10 @@
 <div class="insights-page">
   <div class="insights-container">
 
-    <h1 class="insights-h1">Insights</h1>
+    <div class="insights-head">
+      <h1 class="insights-h1">Insights</h1>
+      <a routerLink="/review" class="review-link">Weekly review →</a>
+    </div>
 
     @if (loading()) {
       <p class="insights-empty">Reading your vault…</p>
