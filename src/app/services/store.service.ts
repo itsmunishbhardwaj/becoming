@@ -5,6 +5,7 @@ import {
   readLog, readLogsInRange, appendLog, deleteLogEvent, saveNote,
   listJournal, saveJournal, deleteJournal,
   listIdentityDocs, saveIdentityDoc,
+  listEvidence, logEvidence,
   listTasks, addTask, setTaskDone, reorderTasks, carryTask, listTaskLog,
   listContracts, saveContract, retireContract,
 } from '../core/store';
@@ -87,6 +88,20 @@ export class StoreService {
     return DEMO_MODE ? Promise.resolve() : saveIdentityDoc(kind, body);
   }
   deleteJournal = deleteJournal;
+  listEvidence(limit = 10): Promise<import('../core/store').EvidenceItem[]> {
+    if (DEMO_MODE) {
+      const now = new Date().toISOString();
+      return Promise.resolve([
+        { id: 'e1', kind: 'proof', body: 'Two hours of deep work before checking the phone.', createdAt: now },
+        { id: 'e2', kind: 'proof', body: 'Gym at 7am, third day in a row.', createdAt: now },
+        { id: 'e3', kind: 'violation', body: 'Released planned block: Ship landing page draft', createdAt: now },
+      ]);
+    }
+    return listEvidence(limit);
+  }
+  logEvidence(kind: 'proof' | 'violation', body: string): Promise<void> {
+    return DEMO_MODE ? Promise.resolve() : logEvidence(kind, body);
+  }
   listTasks = listTasks;
   addTask = addTask;
   setTaskDone = setTaskDone;
