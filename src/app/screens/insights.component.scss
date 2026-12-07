@@ -155,3 +155,17 @@
   font-weight: 500;
   margin-bottom: 12px;
 }
+
+.insights-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.review-link {
+  font-size: 13px;
+  color: var(--paper-dim);
+  text-decoration: none;
+
+  &:hover { color: var(--paper-ink); }
+}
