@@ -197,3 +197,24 @@
   padding-top: calc(env(safe-area-inset-top) + 10px);
   padding-bottom: calc(64px + env(safe-area-inset-bottom));
 }
+
+// ── Mobile account entry in the bottom nav ───────────────────────────────
+
+.profile-wrap--mobile {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+}
+
+.profile-btn--nav {
+  width: 34px;
+  height: 34px;
+}
+
+.profile-dropdown--up {
+  top: auto;
+  bottom: calc(100% + 12px);
+}
