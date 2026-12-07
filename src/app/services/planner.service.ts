@@ -52,7 +52,9 @@ export class PlannerService {
   discard(proposalId: string)                  { return this.call<{ discarded: boolean }>('discard_plan', { proposal_id: proposalId }); }
   blocks(date: string)                         { return this.call<PlanBlock[]>('list_blocks', { date }); }
   move(blockId: string, start: string, date?: string) { return this.call<PlanBlock>('move_block', { block_id: blockId, start, date }); }
-  skip(blockId: string)                        { return this.call<PlanBlock>('skip_block', { block_id: blockId }); }
+  skip(blockId: string, pull?: string, note?: string) {
+    return this.call<PlanBlock>('skip_block', { block_id: blockId, ...(pull ? { pull } : {}), ...(note ? { note } : {}) });
+  }
   complete(blockId: string)                    { return this.call<PlanBlock>('complete_block', { block_id: blockId }); }
   replan(date: string)                         { return this.call<{ released: string[]; proposal: PlanProposal }>('replan_day', { date }); }
   startTimer(p: { block_id?: string; label?: string }) { return this.call<{ started: TimeEntry; stopped: TimeEntry | null }>('start_timer', p); }

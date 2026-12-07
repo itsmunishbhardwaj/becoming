@@ -128,7 +128,35 @@ export class PlanComponent implements OnInit, OnDestroy {
     return this.run(async () => { await this.planner.discard(p.id); this.proposal.set(null); this.released.set([]); }, false);
   }
   complete(b: PlanBlock): Promise<void> { return this.run(async () => { await this.planner.complete(b.id); }); }
-  skip(b: PlanBlock): Promise<void> { return this.run(async () => { await this.planner.skip(b.id); this.notice.set('Released. The item is back in your ready list.'); }); }
+  // Skip-reflection: releasing asks what pulled him away, once, in one tap.
+  readonly PULLS = [
+    { key: 'safety',      label: 'Safety' },
+    { key: 'comfort',     label: 'Comfort' },
+    { key: 'approval',    label: 'Approval' },
+    { key: 'avoidance',   label: 'Avoidance' },
+    { key: 'certainty',   label: 'Certainty' },
+    { key: 'familiarity', label: 'Familiarity' },
+  ];
+  readonly skipping = signal<PlanBlock | null>(null);
+
+  skip(b: PlanBlock): void { this.skipping.set(b); }
+
+  async confirmSkip(pull: string): Promise<void> {
+    const b = this.skipping();
+    if (!b) return;
+    this.skipping.set(null);
+    await this.run(async () => {
+      await this.planner.skip(b.id, pull);
+      this.notice.set('Released. Noted what pulled you away.');
+    });
+  }
+
+  async skipWithoutReflection(): Promise<void> {
+    const b = this.skipping();
+    if (!b) return;
+    this.skipping.set(null);
+    await this.run(async () => { await this.planner.skip(b.id); this.notice.set('Released. The item is back in your ready list.'); });
+  }
   startMove(b: PlanBlock): void { this.moving.set(b.id); this.moveTime = clock(b.start_at); }
   cancelMove(): void { this.moving.set(null); }
   confirmMove(b: PlanBlock): Promise<void> {
