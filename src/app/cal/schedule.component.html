@@ -4,10 +4,16 @@
   <app-gc-frame view="schedule" [anchorISO]="anchor()" [goals]="goals()">
     <div class="sch">
       @for (row of rows(); track row.iso) {
+        @if (row.iso === firstFutureIso()) {
+          <div class="sch-now"><span class="sch-now-label">Now</span><span class="sch-now-line"></span></div>
+        }
         <div class="sch-row" (click)="openDay(row.iso)">
           <div class="sch-date">
             <span class="sch-dow">{{ row.dow }}</span>
             <span class="sch-num" [class.sch-num--today]="row.iso === todayISO">{{ row.day }}</span>
+            @if (row.rel) {
+              <span class="sch-rel">{{ row.rel }}</span>
+            }
           </div>
           <div class="sch-events">
             @for (e of row.events; track e.key) {
@@ -23,6 +29,8 @@
       }
       @if (rows().length === 0) {
         <div class="sch-empty">Nothing scheduled in {{ monthLabel() }}.</div>
+      } @else if (firstFutureIso() === 'END') {
+        <div class="sch-now"><span class="sch-now-label">Now</span><span class="sch-now-line"></span></div>
       }
     </div>
   </app-gc-frame>
