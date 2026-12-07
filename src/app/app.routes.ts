@@ -12,6 +12,7 @@ import { ResetComponent } from './screens/reset.component';
 import { GameComponent } from './screens/game.component';
 import { JournalComponent }     from './screens/journal.component';
 import { TodoComponent }        from './screens/todo.component';
+import { ReviewComponent } from './screens/review.component';
 import { InsightsComponent }    from './screens/insights.component';
 import { CoachCarterComponent } from './screens/coach-carter.component';
 import { PlanComponent }        from './screens/plan.component';
@@ -52,6 +53,7 @@ export const routes: Routes = [
       { path: 'todo/:date',     component: TodoComponent },
       { path: 'plan',           component: PlanComponent },
       { path: 'insights',       component: InsightsComponent },
+      { path: 'review',         component: ReviewComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },
       { path: 'onboard',        component: OnboardComponent },
       { path: 'settings',       component: SettingsComponent },
