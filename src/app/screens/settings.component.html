@@ -62,6 +62,7 @@
       <label>Brief time <input type="time" name="brief_at" [(ngModel)]="form.brief_at" /></label>
       <label class="check"><input type="checkbox" name="close_on" [(ngModel)]="form.close_on" /> Evening close</label>
       <label>Close time <input type="time" name="close_at" [(ngModel)]="form.close_at" /></label>
+      <label class="check"><input type="checkbox" name="pings_on" [(ngModel)]="form.pings_on" /> Day check-in pings (12:30, 15:00, 17:30)</label>
       <label>Quiet until <input type="date" name="quiet_until" [(ngModel)]="form.quiet_until" /></label>
       <div class="prefs__actions">
         <app-ui-button type="submit" [disabled]="prefsSaving()">{{ prefsSaving() ? 'Saving…' : 'Save' }}</app-ui-button>
