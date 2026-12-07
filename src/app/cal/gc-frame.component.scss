@@ -91,6 +91,11 @@
 
 .gc-spacer { flex: 1; }
 
+@media (max-width: 767px) {
+  .gc-label { font-size: 16px; margin-left: 4px; flex-shrink: 0; }
+  .gc-today { padding: 0 10px; }
+}
+
 // ── View switcher ─────────────────────────────────────────────────────────
 
 .gc-viewsw { position: relative; }

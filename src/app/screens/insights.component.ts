@@ -1,5 +1,7 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { StoreService } from '../services/store.service';
+import { UiCardComponent } from '../ui/card.component';
+import { UiEmptyStateComponent } from '../ui/empty-state.component';
 import { InsightCardComponent } from '../components/insight-card.component';
 import { getStreaks, getProgress } from '../core/streaks';
 import { generateInsights } from '../core/insights';
@@ -62,7 +64,7 @@ const YEAR = new Date().getFullYear();
 @Component({
   selector: 'app-insights',
   standalone: true,
-  imports: [InsightCardComponent],
+  imports: [InsightCardComponent, UiCardComponent, UiEmptyStateComponent],
   templateUrl: './insights.component.html',
   styleUrl: './insights.component.scss',
 })
