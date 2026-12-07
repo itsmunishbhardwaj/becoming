@@ -155,3 +155,37 @@
   font-weight: 500;
   margin-bottom: 12px;
 }
+
+// ── Evidence ──────────────────────────────────────────────────────────────────
+
+.evidence-card { display: block; margin-bottom: var(--sp-4, 16px); }
+
+.evidence-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+}
+
+.evidence-sub {
+  font-size: 13px;
+  color: var(--paper-dim);
+  margin: 4px 0 10px;
+}
+
+.evidence-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+  font-size: 14px;
+  color: var(--paper-ink);
+}
+
+.evidence-mark {
+  font-weight: 700;
+  color: #2e7d32;
+  flex: none;
+}
+
+.evidence-mark--violation { color: #c0392b; }

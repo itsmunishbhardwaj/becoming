@@ -3,6 +3,19 @@
 
     <h1 class="insights-h1">Insights</h1>
 
+    @if (evidence().length > 0) {
+      <app-ui-card class="evidence-card">
+        <div class="evidence-label">Evidence</div>
+        <div class="evidence-sub">Proof you are who you say you are, and the flags against it.</div>
+        @for (e of evidence(); track e.id) {
+          <div class="evidence-row">
+            <span class="evidence-mark" [class.evidence-mark--violation]="e.kind === 'violation'">{{ e.kind === 'proof' ? '+' : '−' }}</span>
+            <span class="evidence-body">{{ e.body }}</span>
+          </div>
+        }
+      </app-ui-card>
+    }
+
     @if (loading()) {
       <p class="insights-empty">Reading your vault…</p>
     } @else if (goalStats().length === 0) {

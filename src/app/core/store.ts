@@ -328,3 +328,21 @@ export async function retireContract(id: string): Promise<void> {
   const { error } = await supabase.from('contracts').update({ retired_at: new Date().toISOString() }).eq('user_id', userId).eq('id', id);
   if (error) throw new Error(`retireContract ${id}: ${error.message}`);
 }
+
+// ---------- Identity evidence (article features) ----------
+export interface EvidenceItem { id: string; kind: 'proof' | 'violation'; body: string; createdAt: string; }
+
+export async function listEvidence(limit = 10): Promise<EvidenceItem[]> {
+  const userId = await uid();
+  const { data, error } = await supabase.from('identity_evidence')
+    .select('id, kind, body, created_at').eq('user_id', userId)
+    .order('created_at', { ascending: false }).limit(limit);
+  if (error) return [];
+  return (data || []).map((r) => ({ id: r['id'] as string, kind: r['kind'] as 'proof' | 'violation', body: r['body'] as string, createdAt: r['created_at'] as string }));
+}
+
+export async function logEvidence(kind: 'proof' | 'violation', body: string): Promise<void> {
+  const userId = await uid();
+  const { error } = await supabase.from('identity_evidence').insert({ user_id: userId, kind, body, source: 'app' });
+  if (error) throw new Error(`logEvidence: ${error.message}`);
+}

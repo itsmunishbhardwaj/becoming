@@ -360,6 +360,14 @@ export async function skipBlock(userId: string, blockId: string, sb: Sb = servic
     await enqueueCalendarOp({ kind: 'delete-block', userId, payload: { eventId: block.gcal_event_id } }, sb);
     await safeDrain(userId, sb);
   }
+  // Guardrail flag: a released block is evidence against the identity. Best-effort —
+  // a missing table (pre-migration) must never break the release itself.
+  try {
+    await sb.from('identity_evidence').insert({
+      user_id: userId, kind: 'violation',
+      body: `Released planned block: ${block.title}`, source: 'planner',
+    });
+  } catch { /* table not migrated yet */ }
   return data as BlockRow;
 }
 
