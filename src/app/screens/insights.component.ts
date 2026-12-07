@@ -8,6 +8,7 @@ import { generateInsights } from '../core/insights';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import type { Goal, Log, InsightQuestion } from '../core/types';
+import type { EvidenceItem } from '../core/store';
 
 // ── Helper functions ────────────────────────────────────────────────────────
 
@@ -73,6 +74,7 @@ export class InsightsComponent implements OnInit {
   private store = inject(StoreService);
 
   readonly loading = signal(true);
+  readonly evidence = signal<EvidenceItem[]>([]);
   private rawLogs  = signal<Log[]>([]);
 
   readonly todayISO  = todayLocalISO();
@@ -180,6 +182,7 @@ export class InsightsComponent implements OnInit {
     if (!this.store.goalsLoaded()) await this.store.loadGoals();
     const logs = await this.store.readLogsInRange({ from: this.yearFrom, to: this.yearTo });
     this.rawLogs.set(logs);
+    this.evidence.set(await this.store.listEvidence(6));
     this.loading.set(false);
   }
 

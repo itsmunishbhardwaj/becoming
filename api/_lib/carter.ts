@@ -310,6 +310,26 @@ const TOOLS: ChatCompletionTool[] = [
       }},
     },
   },
+  {
+    type: 'function', function: {
+      name: 'log_evidence',
+      description: "Log identity evidence: a proof (the user acted as the person they are becoming) or a violation (they acted against it). Call when the user reports a win, or names something they did against their stated identity.",
+      parameters: { type: 'object', required: ['kind', 'body'], properties: {
+        kind: { type: 'string', enum: ['proof', 'violation'] },
+        body: { type: 'string', description: 'One line: what happened, in plain words.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'get_evidence',
+      description: "Read the user's recent identity evidence log (proofs and violations), newest first.",
+      parameters: { type: 'object', properties: {
+        kind: { type: 'string', enum: ['proof', 'violation'], description: 'Optional filter.' },
+        limit: { type: 'number', description: 'Max rows, default 10.' },
+      }},
+    },
+  },
   // ── Memory tools ────────────────────────────────────────────────────────────
   {
     type: 'function', function: {
@@ -771,6 +791,29 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       .eq('user_id', userId).eq('id', (ping as { id: string }).id);
     if (error) throw error;
     return `Logged your answer to "${(ping as { question: string }).question}"`;
+  }
+
+  if (name === 'log_evidence') {
+    const kind = input['kind'] as string;
+    if (kind !== 'proof' && kind !== 'violation') return 'Error: kind must be proof or violation.';
+    const body = String(input['body'] ?? '').trim();
+    if (!body) return 'Error: body is empty.';
+    const { error } = await sb.from('identity_evidence').insert({ user_id: userId, kind, body, source: 'carter' });
+    if (error) throw error;
+    return kind === 'proof' ? 'Logged as proof. That counts.' : 'Logged as a violation. No lecture — it is on the record.';
+  }
+
+  if (name === 'get_evidence') {
+    const limit = Math.min(Math.max(Number(input['limit']) || 10, 1), 50);
+    let q = sb.from('identity_evidence').select('kind, body, created_at')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(limit);
+    if (input['kind'] === 'proof' || input['kind'] === 'violation') q = q.eq('kind', input['kind']);
+    const { data, error } = await q;
+    if (error) throw error;
+    if (!data?.length) return 'No evidence logged yet.';
+    return (data as Array<{ kind: string; body: string; created_at: string }>)
+      .map((r) => `${r.kind === 'proof' ? '+' : '-'} ${r.body} (${r.created_at.slice(0, 10)})`)
+      .join('\n');
   }
 
   if (name === 'set_timezone') {
