@@ -355,12 +355,11 @@ $gutter: 56px;
 }
 
 @media (max-width: 767px) {
-  // The grid flexes to the space left over, so the panels stay visible
-  // without scrolling past all 24 hours.
   .day { height: auto; flex: 1; min-height: 0; }
 
   .day-panels--inline {
-    display: block;
+    // Removed from phones: logging lives on the + FAB and the Journal tab.
+    display: none;
     flex: none;
     max-height: 40dvh;
     overflow-y: auto;

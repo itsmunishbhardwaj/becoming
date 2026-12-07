@@ -123,17 +123,6 @@
         </div>
       </div>
     </div>
-
-    <app-day-panels
-      class="day-panels--inline"
-      [goals]="activeGoals()"
-      [events]="events()"
-      [notes]="notes()"
-      [journalEntries]="journalEntries()"
-      (remove)="deleteEvent($event)"
-      (add)="addDefaultEvent($event)"
-      (noteSave)="saveNote($event.goalId, $event.value)">
-    </app-day-panels>
   </app-gc-frame>
 
   @if (activeGoals().length > 0) {
