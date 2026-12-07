@@ -316,3 +316,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+// ── Touch swipe actions ──────────────────────────────────────────────────
+
+.task-row {
+  transition: transform 160ms ease;
+  touch-action: pan-y;
+}
+
+.task-row--sw-done {
+  background: var(--paper-affirm);
+}
+
+.task-row--sw-snooze {
+  background: var(--paper-panel);
+}

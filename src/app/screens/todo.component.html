@@ -98,11 +98,17 @@
           <div
             class="task-row"
             [class.task-row--drag-over]="dragOverIndex() === i"
+            [class.task-row--sw-done]="swipeId() === task.id && swipeX() > 64"
+            [class.task-row--sw-snooze]="swipeId() === task.id && swipeX() < -64"
+            [style.transform]="swipeId() === task.id && swipeX() !== 0 ? 'translateX(' + swipeX() + 'px)' : null"
             draggable="true"
             (dragstart)="onDragStart(i)"
             (dragenter)="onDragEnter(i)"
             (dragend)="onDragEnd()"
             (dragover)="$event.preventDefault()"
+            (touchstart)="taskTouchStart(task.id, $event)"
+            (touchmove)="taskTouchMove(task.id, $event)"
+            (touchend)="taskTouchEnd(task)"
           >
             <button
               class="task-checkbox"

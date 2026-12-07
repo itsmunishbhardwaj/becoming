@@ -190,6 +190,48 @@ export class TodoComponent implements OnInit {
     this.carryTasks.update((ts) => ts.filter((t) => t.id !== task.id));
   }
 
+  // ── Touch swipe on task rows: right = done, left = snooze to tomorrow ────
+  readonly swipeId = signal<string | null>(null);
+  readonly swipeX  = signal<number>(0);
+  private swipeStart: { x: number; y: number } | null = null;
+
+  taskTouchStart(id: string, ev: TouchEvent): void {
+    const t = ev.changedTouches[0];
+    this.swipeStart = { x: t.clientX, y: t.clientY };
+    this.swipeId.set(id);
+    this.swipeX.set(0);
+  }
+
+  taskTouchMove(id: string, ev: TouchEvent): void {
+    if (!this.swipeStart || this.swipeId() !== id) return;
+    const t = ev.changedTouches[0];
+    const dx = t.clientX - this.swipeStart.x;
+    const dy = t.clientY - this.swipeStart.y;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      this.swipeX.set(Math.max(-96, Math.min(96, dx)));
+    }
+  }
+
+  taskTouchEnd(task: Task): void {
+    const dx = this.swipeX();
+    this.swipeStart = null;
+    this.swipeId.set(null);
+    this.swipeX.set(0);
+    if (dx > 64) void this.toggleTask(task);
+    else if (dx < -64) void this.snoozeTask(task);
+  }
+
+  /** Snooze: carry the task to the day after the one being viewed. */
+  async snoozeTask(task: Task): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.store.carryTask(task.id, addDaysLocalISO(this.date(), 1));
+      this.tasks.update((ts) => ts.filter((t) => t.id !== task.id));
+    } catch {}
+    this.busy.set(false);
+  }
+
   // ── Drag reorder ──────────────────────────────────────────────────────────
 
   onDragStart(index: number): void {
