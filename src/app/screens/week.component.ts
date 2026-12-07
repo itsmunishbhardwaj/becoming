@@ -78,6 +78,17 @@ export class WeekComponent implements OnInit, AfterViewInit {
   @ViewChild('weekScroll') private scrollRef?: ElementRef<HTMLElement>;
   @ViewChild('weekX') private scrollXRef?: ElementRef<HTMLElement>;
 
+  // Phone-only 3-day mode (GC's "3 days" view); toggle hidden on desktop.
+  readonly threeDay = signal<boolean>(
+    typeof localStorage !== 'undefined' && localStorage.getItem('becoming-week3d') === '1',
+  );
+
+  toggleThreeDay(): void {
+    const v = !this.threeDay();
+    this.threeDay.set(v);
+    try { localStorage.setItem('becoming-week3d', v ? '1' : '0'); } catch { /* private mode */ }
+  }
+
   readonly activeGoals = computed(() => this.goals().filter((g) => g.state === 'active'));
 
   readonly scheduledGoals = computed(() =>
@@ -97,6 +108,16 @@ export class WeekComponent implements OnInit, AfterViewInit {
   );
 
   readonly days = computed<WeekDay[]>(() => {
+    // Phone 3-day mode: the anchor day plus the next two.
+    if (this.threeDay()) {
+      const out: WeekDay[] = [];
+      for (let i = 0; i < 3; i++) {
+        const iso = addDaysLocalISO(this.anchorISO(), i);
+        const d = new Date(iso + 'T00:00:00');
+        out.push({ iso, dow: DOW_3[d.getDay()], num: d.getDate(), isToday: iso === this.todayISO });
+      }
+      return out;
+    }
     const start = sundayOf(this.anchorISO());
     const out: WeekDay[] = [];
     for (let i = 0; i < 7; i++) {
@@ -164,10 +185,14 @@ export class WeekComponent implements OnInit, AfterViewInit {
       .subscribe(async (params) => {
         const iso = normalizeParam(params['week'] ?? '') ?? this.todayISO;
         this.anchorISO.set(iso);
+        if (this.route.snapshot.queryParamMap.get('3d') === '1' && !this.threeDay()) {
+          this.toggleThreeDay();
+        }
         const start = sundayOf(iso);
+        // Cover the 3-day overflow past Saturday when the anchor is Fri/Sat.
         this.rawLogs.set(await this.store.readLogsInRange({
           from: start,
-          to: addDaysLocalISO(start, 6),
+          to: addDaysLocalISO(start, 9),
         }));
         setTimeout(() => this.scrollToStart());
       });

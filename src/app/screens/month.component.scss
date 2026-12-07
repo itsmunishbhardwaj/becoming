@@ -156,3 +156,77 @@
   .m-dow { text-align: center; padding: 4px 0; }
   .m-daynum { font-size: 11px; min-width: 22px; height: 22px; }
 }
+
+// ── Phone agenda preview ─────────────────────────────────────────────────
+
+.m-agenda {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .m-cell--sel {
+    outline: 2px solid var(--paper-ink);
+    outline-offset: -2px;
+    border-radius: 6px;
+  }
+
+  .m-agenda {
+    display: block;
+    border-top: 1px solid var(--paper-line);
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+    background: var(--paper-card);
+  }
+
+  .m-agenda-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .m-agenda-date {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--paper-ink);
+  }
+
+  .m-agenda-open {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--paper-ink);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .m-agenda-empty {
+    margin: 4px 0 2px;
+    font-size: 13px;
+    color: var(--paper-dim);
+  }
+
+  .m-agenda-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 13px;
+    color: var(--paper-ink);
+  }
+
+  .m-agenda-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+
+  .m-agenda-time {
+    margin-left: auto;
+    color: var(--paper-dim);
+    font-variant-numeric: tabular-nums;
+  }
+}

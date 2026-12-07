@@ -249,3 +249,33 @@ $gutter: 56px;
   .w-colhead, .w-allday-cell, .w-daycol { min-width: 84px; }
   .w-slot-name, .w-event-name { font-size: 12px; }
 }
+
+// ── Phone 3-day mode ─────────────────────────────────────────────────────
+
+.w-3dbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .w-3dbar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 4px 10px;
+  }
+
+  .w-3dbtn {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--paper-line);
+    border-radius: 16px;
+    background: var(--paper-card);
+    color: var(--paper-ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  // In 3-day mode the three columns fit the viewport; drop the week min-widths.
+  .w-x--3d .w-head, .w-x--3d .w-allday, .w-x--3d .w-scroll { min-width: 0; }
+  .w-x--3d .w-colhead, .w-x--3d .w-allday-cell, .w-x--3d .w-daycol { min-width: 0; }
+}
