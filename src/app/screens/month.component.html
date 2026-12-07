@@ -13,6 +13,7 @@
           <div class="m-cell"
                [class.m-cell--other]="!cell.inMonth"
                [class.m-cell--marking]="!!pen()"
+               [class.m-cell--sel]="cell.iso === selectedISO()"
                (click)="onCellClick(cell)">
             <div class="m-cell-head">
               <span class="m-daynum"
@@ -43,6 +44,29 @@
           </div>
         }
       </div>
+
+      <!-- Phone agenda preview for the selected day -->
+      @if (selectedISO(); as sel) {
+        <div class="m-agenda">
+          <div class="m-agenda-head">
+            <span class="m-agenda-date">{{ selectedLabel() }}</span>
+            <button type="button" class="m-agenda-open" (click)="openDay(sel)">Open day</button>
+          </div>
+          @if (selectedEvents().length === 0) {
+            <p class="m-agenda-empty">Nothing logged this day.</p>
+          } @else {
+            @for (item of selectedEvents(); track $index) {
+              <div class="m-agenda-row">
+                <span class="m-agenda-dot" [style.background]="item.color"></span>
+                <span class="m-agenda-name">{{ item.name }}</span>
+                @if (item.event.time) {
+                  <span class="m-agenda-time">{{ item.event.time }}</span>
+                }
+              </div>
+            }
+          }
+        </div>
+      }
     </div>
   </app-gc-frame>
 }

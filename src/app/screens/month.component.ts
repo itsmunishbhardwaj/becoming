@@ -160,6 +160,8 @@ export class MonthComponent implements OnInit {
         }
         const penQ = this.route.snapshot.queryParamMap.get('pen');
         if (penQ && !this.ui.penId()) this.ui.setPen(penQ);
+        const selQ = this.route.snapshot.queryParamMap.get('sel');
+        this.selectedISO.set(selQ && /^\d{4}-\d{2}-\d{2}$/.test(selQ) ? selQ : null);
         await this.refreshLogs();
       });
   }
@@ -179,6 +181,13 @@ export class MonthComponent implements OnInit {
   async onCellClick(cell: MonthCell): Promise<void> {
     const p = this.pen();
     if (!p) {
+      // Phones: first tap selects the day and shows the agenda preview
+      // under the grid; tapping the selected day again opens it.
+      const phone = typeof window !== 'undefined' && window.innerWidth < 768;
+      if (phone && this.selectedISO() !== cell.iso) {
+        this.selectedISO.set(cell.iso);
+        return;
+      }
       this.openDay(cell.iso);
       return;
     }
@@ -199,4 +208,28 @@ export class MonthComponent implements OnInit {
   openDay(iso: string): void {
     this.router.navigate(['/day', iso]);
   }
+
+  // ── Phone agenda preview: first tap selects, second tap opens ─────────
+  readonly selectedISO = signal<string | null>(null);
+
+  readonly selectedLabel = computed(() => {
+    const iso = this.selectedISO();
+    if (!iso) return '';
+    const d = new Date(iso + 'T00:00:00');
+    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  });
+
+  readonly selectedEvents = computed(() => {
+    const iso = this.selectedISO();
+    if (!iso) return [];
+    const log = this.rawLogs().find((l) => l.date === iso);
+    if (!log) return [];
+    return log.events
+      .filter((e) => this.ui.isVisible(e.goalId))
+      .map((e) => {
+        const goal = this.goals().find((g) => g.id === e.goalId) ?? null;
+        return { event: e, name: goal?.name ?? e.verb, color: goalColor(goal) };
+      })
+      .slice(0, 5);
+  });
 }
