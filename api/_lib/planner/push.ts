@@ -38,6 +38,14 @@ export function formatClose(done: number, open: Array<{ title: string }>, tracke
   return parts.join(' ');
 }
 
+// Day-block self-check questions, one per slot (12:30, 15:00, 17:30 local).
+const PING_SLOTS = ['12:30', '15:00', '17:30'] as const;
+const PING_QUESTIONS = [
+  'What are you doing right now? Is it what you planned, or what your ego picked?',
+  'What did you do in the last two hours to protect your ego?',
+  'What would you do in the next hour if you weren\'t afraid?',
+] as const;
+
 async function claim(sb: Sb, userId: string, kind: 'brief' | 'close', date: string): Promise<boolean> {
   const { error } = await sb.from('planner_pushes').insert({ user_id: userId, kind, date });
   if (!error) return true;
@@ -74,6 +82,20 @@ export async function runPushes(sb: Sb = serviceSupabase(), nowMs = Date.now()):
         const summary = await timeSummary(u.user_id, 1, sb);
         await sendText(u.wa_id, formatClose(done, open, summary.by_day[now.date] ?? 0));
         sent++;
+      }
+      if (prefs.pings_on) {
+        for (let slot = 0; slot < PING_SLOTS.length; slot++) {
+          if (!isDue(now.minutes, PING_SLOTS[slot], 30)) continue;
+          // Claim the slot in reflection_pings: the unique (user,date,slot) key dedupes.
+          const { error } = await sb.from('reflection_pings').insert({
+            user_id: u.user_id, date: now.date, slot,
+            question: PING_QUESTIONS[slot], sent_at: new Date(nowMs).toISOString(),
+          });
+          if (error) continue; // already sent (or table missing pre-migration)
+          await sendText(u.wa_id, `Check-in: ${PING_QUESTIONS[slot]} Reply here and it lands in your reset log.`);
+          sent++;
+          break; // one ping per tick at most
+        }
       }
     } catch (err) {
       console.error('[planner:push] failed for', u.user_id, err instanceof Error ? err.message : err);
