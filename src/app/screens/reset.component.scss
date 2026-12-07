@@ -1,0 +1,154 @@
+:host { display: block; }
+
+.reset-page {
+  min-height: 100vh;
+  background: var(--surface-0);
+  color: var(--paper-ink);
+  font-family: var(--font-sans);
+  padding:
+    clamp(28px, 4vw, 56px)
+    clamp(20px, 4vw, 64px)
+    120px;
+  box-sizing: border-box;
+}
+
+.reset-container {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+/* ── Intro / done ─────────────────────────────────────────────────────────── */
+
+.intro-card { display: block; }
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  margin-bottom: 10px;
+}
+
+.intro-title {
+  font-size: 26px;
+  font-weight: 600;
+  margin: 0 0 10px;
+  line-height: 1.25;
+  color: var(--paper-ink);
+}
+
+.intro-line {
+  color: var(--paper-dim);
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0 0 20px;
+}
+
+.phase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.phase-row {
+  padding: 12px 14px;
+  border: 1px solid var(--paper-line);
+  border-radius: 10px;
+}
+
+.phase-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.phase-label { font-weight: 600; font-size: 15px; color: var(--paper-ink); }
+.phase-window { font-size: 12px; color: var(--paper-faint); font-variant-numeric: tabular-nums; }
+.phase-line { font-size: 14px; color: var(--paper-dim); margin-top: 4px; }
+
+.done-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ── Step ─────────────────────────────────────────────────────────────────── */
+
+.progress-wrap { margin-bottom: 16px; }
+
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--paper-faint);
+  margin-bottom: 8px;
+}
+
+.progress-track {
+  height: 4px;
+  background: var(--paper-line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--paper-ink);
+  border-radius: 999px;
+  transition: width 240ms ease;
+}
+
+.step-card { display: block; }
+
+.step-prompt {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 6px;
+  color: var(--paper-ink);
+}
+
+.step-hint {
+  font-size: 14px;
+  color: var(--paper-dim);
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.step-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-bottom: 1px solid var(--paper-line);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--paper-ink);
+  padding: 0 0 12px;
+  resize: vertical;
+  outline: none;
+
+  &::placeholder { color: var(--paper-faint); }
+}
+
+.identity-note {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--paper-faint);
+}
+
+.error-line {
+  margin-top: 8px;
+  font-size: 14px;
+  color: #c0392b;
+}
+
+.step-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.step-actions app-ui-button:last-child { margin-left: auto; }

@@ -328,3 +328,26 @@ export async function retireContract(id: string): Promise<void> {
   const { error } = await supabase.from('contracts').update({ retired_at: new Date().toISOString() }).eq('user_id', userId).eq('id', id);
   if (error) throw new Error(`retireContract ${id}: ${error.message}`);
 }
+
+// ---------- Identity docs (article features) ----------
+export const IDENTITY_KINDS = [
+  'anti_vision', 'vision_3y', 'identity_statement',
+  'stakes', 'win_condition', 'mission', 'rules', 'guardrails',
+] as const;
+export type IdentityKind = (typeof IDENTITY_KINDS)[number];
+
+export interface IdentityDoc { kind: IdentityKind; body: string; updatedAt: string; }
+
+export async function listIdentityDocs(): Promise<IdentityDoc[]> {
+  const userId = await uid();
+  const { data, error } = await supabase.from('identity_docs').select('kind, body, updated_at').eq('user_id', userId);
+  if (error) return [];
+  return (data || []).map((r) => ({ kind: r['kind'] as IdentityKind, body: r['body'] as string, updatedAt: r['updated_at'] as string }));
+}
+
+export async function saveIdentityDoc(kind: IdentityKind, body: string): Promise<void> {
+  const userId = await uid();
+  const { error } = await supabase.from('identity_docs')
+    .upsert({ user_id: userId, kind, body, updated_at: new Date().toISOString() }, { onConflict: 'user_id,kind' });
+  if (error) throw new Error(`saveIdentityDoc ${kind}: ${error.message}`);
+}
