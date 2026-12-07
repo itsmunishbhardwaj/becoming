@@ -108,6 +108,25 @@ const TOOLS: ChatCompletionTool[] = [
   { type: 'function', function: { name: 'list_goals', description: "List the user's active and drift goals.", parameters: { type: 'object', properties: {} } } },
   {
     type: 'function', function: {
+      name: 'get_identity',
+      description: "Read the user's identity documents: anti-vision, 3-year vision, identity statement, stakes, win condition, mission, rules, guardrails. Omit kind to get all that are set.",
+      parameters: { type: 'object', properties: {
+        kind: { type: 'string', enum: ['anti_vision','vision_3y','identity_statement','stakes','win_condition','mission','rules','guardrails'], description: 'Which document to read; omit for all.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
+      name: 'set_identity',
+      description: "Write one of the user's identity documents (anti-vision, vision, identity statement, stakes, win condition, mission, rules, guardrails). Always confirm the text with the user before calling.",
+      parameters: { type: 'object', required: ['kind', 'body'], properties: {
+        kind: { type: 'string', enum: ['anti_vision','vision_3y','identity_statement','stakes','win_condition','mission','rules','guardrails'] },
+        body: { type: 'string', description: 'The full document text.' },
+      }},
+    },
+  },
+  {
+    type: 'function', function: {
       name: 'create_goal', description: 'Create a new goal for the user.',
       parameters: { type: 'object', required: ['name', 'cat'], properties: {
         name: { type: 'string', description: 'Short goal name.' },
@@ -699,6 +718,30 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     if (goalId) return `${base}/goal/${goalId}`;
     if (view === 'month') return `${base}/month/${today.slice(0, 7)}`;
     return `${base}/${view}`;
+  }
+
+  if (name === 'get_identity') {
+    const kind = input['kind'] as string | undefined;
+    let q = sb.from('identity_docs').select('kind, body, updated_at').eq('user_id', userId);
+    if (kind) q = q.eq('kind', kind);
+    const { data, error } = await q;
+    if (error) throw error;
+    if (!data || data.length === 0) return kind ? `No ${kind} written yet.` : 'No identity documents written yet.';
+    return data.map((d) => `[${d['kind']}]\n${d['body']}`).join('\n\n');
+  }
+
+  if (name === 'set_identity') {
+    const kind = input['kind'] as string;
+    const body = String(input['body'] ?? '').trim();
+    const KINDS = ['anti_vision','vision_3y','identity_statement','stakes','win_condition','mission','rules','guardrails'];
+    if (!KINDS.includes(kind)) return `Error: kind must be one of ${KINDS.join(', ')}.`;
+    if (!body) return 'Error: body is required.';
+    const { error } = await sb.from('identity_docs').upsert(
+      { user_id: userId, kind, body, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,kind' },
+    );
+    if (error) throw error;
+    return `${kind} saved.`;
   }
 
   if (name === 'set_timezone') {
