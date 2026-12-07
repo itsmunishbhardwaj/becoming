@@ -9,7 +9,8 @@ import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
 import { DayPanelsComponent } from './day-panels.component';
-import { todayLocalISO } from '../core/date';
+import { todayLocalISO, addDaysLocalISO } from '../core/date';
+import { classifySwipe } from '../core/swipe';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
 import type { Goal, Log, LogEvent, JournalEntry } from '../core/types';
@@ -61,6 +62,46 @@ export class DayComponent implements OnInit, AfterViewInit {
   readonly dayNumber = computed(() => isoToYMD(this.date()).d);
 
   readonly isToday = computed(() => this.date() === this.todayISO);
+
+  // ── Week strip (phones): the 7 days of this date's week, Sunday first ──
+  readonly weekDays = computed(() => {
+    const { y, m, d } = isoToYMD(this.date());
+    const dow = new Date(y, m, d).getDay();
+    const sunday = addDaysLocalISO(this.date(), -dow);
+    const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    return Array.from({ length: 7 }, (_, i) => {
+      const iso = addDaysLocalISO(sunday, i);
+      return {
+        iso,
+        letter: letters[i],
+        num: isoToYMD(iso).d,
+        today: iso === this.todayISO,
+        selected: iso === this.date(),
+        dots: this.dotsByDate()[iso] ?? [],
+      };
+    });
+  });
+
+  private weekLogs = signal<Log[]>([]);
+
+  /** Goal colors per date for the week strip dots (same rule as the year view). */
+  readonly dotsByDate = computed<Record<string, string[]>>(() => {
+    const out: Record<string, string[]> = {};
+    for (const log of this.weekLogs()) {
+      const colors: string[] = [];
+      const seen = new Set<string>();
+      for (const e of log.events) {
+        if (seen.has(e.goalId)) continue;
+        seen.add(e.goalId);
+        if (!this.ui.isVisible(e.goalId)) continue;
+        const goal = this.goals().find((g) => g.id === e.goalId);
+        if (!goal) continue;
+        colors.push(goalColor(goal));
+      }
+      if (colors.length > 0) out[log.date] = colors;
+    }
+    return out;
+  });
 
   // ── Data ────────────────────────────────────────────────────────────────
   readonly goals       = this.store.goals;
@@ -154,6 +195,13 @@ export class DayComponent implements OnInit, AfterViewInit {
   private async refreshLog(): Promise<void> {
     const log = await this.store.readLog(this.date());
     this.rawLog.set(log);
+    const { y, m, d } = isoToYMD(this.date());
+    const sunday = addDaysLocalISO(this.date(), -new Date(y, m, d).getDay());
+    try {
+      this.weekLogs.set(await this.store.readLogsInRange({ from: sunday, to: addDaysLocalISO(sunday, 6) }));
+    } catch {
+      this.weekLogs.set([]);
+    }
     try {
       this.journalEntries.set(await this.store.listJournal({ from: this.date(), to: this.date() }));
     } catch {
@@ -164,6 +212,32 @@ export class DayComponent implements OnInit, AfterViewInit {
   // ── Helpers ─────────────────────────────────────────────────────────────
 
   goalColor(g: Goal | null | undefined): string { return goalColor(g); }
+
+  openDay(iso: string): void {
+    if (iso !== this.date()) this.router.navigate(['/day', iso]);
+  }
+
+  // ── Swipe to change day (phones) ────────────────────────────────────────
+  private touchStart: { x: number; y: number; t: number } | null = null;
+
+  onTouchStart(ev: TouchEvent): void {
+    const t = ev.changedTouches[0];
+    this.touchStart = { x: t.clientX, y: t.clientY, t: Date.now() };
+  }
+
+  onTouchEnd(ev: TouchEvent): void {
+    if (!this.touchStart) return;
+    const t = ev.changedTouches[0];
+    const dir = classifySwipe({
+      dx: t.clientX - this.touchStart.x,
+      dy: t.clientY - this.touchStart.y,
+      dtMs: Date.now() - this.touchStart.t,
+    });
+    this.touchStart = null;
+    if (!dir) return;
+    const next = addDaysLocalISO(this.date(), dir === 'next' ? 1 : -1);
+    this.router.navigate(['/day', next]);
+  }
 
   private calcNowMinutes(): number {
     const n = new Date();
