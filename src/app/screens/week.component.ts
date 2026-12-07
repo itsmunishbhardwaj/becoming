@@ -76,6 +76,7 @@ export class WeekComponent implements OnInit, AfterViewInit {
   readonly currentTimeTop = computed(() => this.nowMinutes() * this.PX_PER_MIN);
 
   @ViewChild('weekScroll') private scrollRef?: ElementRef<HTMLElement>;
+  @ViewChild('weekX') private scrollXRef?: ElementRef<HTMLElement>;
 
   readonly activeGoals = computed(() => this.goals().filter((g) => g.state === 'active'));
 
@@ -183,6 +184,17 @@ export class WeekComponent implements OnInit, AfterViewInit {
     el.scrollTop = todayCol
       ? Math.max(0, this.currentTimeTop() - 120)
       : 7 * 60 - 60;
+
+    // On phones the grid is wider than the viewport: bring today's column
+    // into view instead of leaving the user at the week's left edge.
+    const x = this.scrollXRef?.nativeElement;
+    if (x && x.scrollWidth > x.clientWidth) {
+      const idx = this.days().findIndex((d) => d.isToday);
+      if (idx >= 0) {
+        const colW = (x.scrollWidth - 40) / 7;
+        x.scrollLeft = Math.max(0, 40 + idx * colW - (x.clientWidth - colW) / 2);
+      }
+    }
   }
 
   private calcNowMinutes(): number {
