@@ -342,7 +342,9 @@ export async function moveBlock(userId: string, blockId: string, input: { start:
   return data as BlockRow;
 }
 
-export async function skipBlock(userId: string, blockId: string, sb: Sb = serviceSupabase()): Promise<BlockRow> {
+const PULLS = ['safety', 'comfort', 'approval', 'avoidance', 'certainty', 'familiarity'] as const;
+
+export async function skipBlock(userId: string, blockId: string, sb: Sb = serviceSupabase(), reflection?: { pull: string; note?: string }): Promise<BlockRow> {
   const block = await getBlock(sb, userId, blockId);
   if (block.status !== 'committed') throw new PlannerError(`Block is already ${block.status}.`);
   type SkipItem = { id: string; status: string };
@@ -361,6 +363,15 @@ export async function skipBlock(userId: string, blockId: string, sb: Sb = servic
   if (block.gcal_event_id) {
     await enqueueCalendarOp({ kind: 'delete-block', userId, payload: { eventId: block.gcal_event_id } }, sb);
     await safeDrain(userId, sb);
+  }
+  if (reflection) {
+    if (!(PULLS as readonly string[]).includes(reflection.pull)) {
+      throw new PlannerError(`pull must be one of: ${PULLS.join(', ')}.`);
+    }
+    await sb.from('skip_reflections').insert({
+      user_id: userId, block_id: blockId, title: block.title,
+      pull: reflection.pull, note: reflection.note ?? null,
+    });
   }
   return data as BlockRow;
 }
@@ -585,7 +596,10 @@ export async function runPlanAction(action: PlanAction, input: Record<string, un
     case 'discard_plan': return discardProposal(userId, str('proposal_id'), sb);
     case 'list_blocks': return listBlocks(userId, date, sb);
     case 'move_block': return moveBlock(userId, str('block_id'), { start: str('start'), date: input['date'] as string | undefined }, sb);
-    case 'skip_block': return skipBlock(userId, str('block_id'), sb);
+    case 'skip_block': {
+      const pull = input['pull'] as string | undefined;
+      return skipBlock(userId, str('block_id'), sb, pull ? { pull, note: input['note'] as string | undefined } : undefined);
+    }
     case 'complete_block': return completeBlock(userId, str('block_id'), sb);
     case 'replan_day': return replanDay(userId, date, sb);
     case 'start_timer': return startTimer(userId, { block_id: input['block_id'] as string | undefined, label: input['label'] as string | undefined, item_id: input['item_id'] as string | undefined }, sb);

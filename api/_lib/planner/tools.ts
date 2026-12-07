@@ -30,7 +30,11 @@ export const PLAN_TOOLS: ChatCompletionTool[] = [
   fn('move_block', 'Move a planned block to a new start time (same length). Fails if it overlaps something.', {
     block_id: { type: 'string' }, start: { type: 'string', description: 'HH:MM 24h.' }, date: DATE,
   }, ['block_id', 'start']),
-  fn('skip_block', 'Drop a planned block. Its item goes back to ready. Never frame it as failure.', { block_id: { type: 'string' } }, ['block_id']),
+  fn('skip_block', 'Drop a planned block. Its item goes back to ready. Never frame it as failure. When the user says why they are dropping it, pass pull: what pulled them away (safety, comfort, approval, avoidance, certainty or familiarity) and optionally note.', {
+    block_id: { type: 'string' },
+    pull: { type: 'string', enum: ['safety', 'comfort', 'approval', 'avoidance', 'certainty', 'familiarity'] },
+    note: { type: 'string' },
+  }, ['block_id']),
   fn('complete_block', 'Mark a planned block done. Also marks its memory item done and stops its timer.', { block_id: { type: 'string' } }, ['block_id']),
   fn('replan_day', "Release blocks that already ended unfinished (back to ready) and propose a fresh plan for the rest of the day. Show the proposal and ask before committing.", { date: DATE }),
   fn('start_timer', 'Start tracking time on a planned block or a free-text label. Stops any running timer first.', {
