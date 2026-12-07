@@ -60,12 +60,18 @@ export class GoalsComponent implements OnInit {
     this.insights().find((q) => !this.dismissedIds().has(q.id)) ?? null,
   );
 
+  // The intro curtain plays once per tab session, not on every visit.
   readonly showIntro = signal(
-    typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    typeof window !== 'undefined'
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      && !sessionStorage.getItem('becoming.introSeen'),
   );
 
   constructor() {
-    if (this.showIntro()) setTimeout(() => this.showIntro.set(false), 3700);
+    if (this.showIntro()) {
+      sessionStorage.setItem('becoming.introSeen', '1');
+      setTimeout(() => this.showIntro.set(false), 3700);
+    }
   }
 
   async ngOnInit(): Promise<void> {
