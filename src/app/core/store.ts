@@ -52,6 +52,8 @@ function rowToGoal(row: Record<string, unknown>): Goal {
     howWeGetThere: (row['how_we_get_there'] as string) || '',
     indicators: (row['indicators'] as Goal['indicators']) || { right: [], wrong: [], stall: [] },
     goalTime: (row['goal_time'] ?? null) as string | null,
+    level: (row['level'] ?? null) as Goal['level'],
+    parentGoalId: (row['parent_goal_id'] ?? null) as string | null,
   };
 }
 
@@ -66,6 +68,7 @@ function goalToRow(g: Goal, userId: string): Record<string, unknown> {
     how_we_get_there: g.howWeGetThere || '',
     indicators: g.indicators || { right: [], wrong: [], stall: [] },
     goal_time: g.goalTime ?? null,
+    level: g.level ?? null, parent_goal_id: g.parentGoalId ?? null,
   };
 }
 

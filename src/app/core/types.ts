@@ -15,6 +15,8 @@ export interface Indicators {
   stall: string[];
 }
 
+export type GoalLevel = 'vision' | 'year' | 'month' | 'lever' | 'constraint';
+
 export interface Goal {
   id: string;
   name: string;
@@ -32,6 +34,8 @@ export interface Goal {
   howWeGetThere: string;
   indicators: Indicators;
   goalTime?: string | null;
+  level?: GoalLevel | null;
+  parentGoalId?: string | null;
 }
 
 export interface LogEvent {
