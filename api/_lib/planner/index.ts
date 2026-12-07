@@ -20,6 +20,7 @@ export interface Prefs {
   close_on: boolean;
   quiet_until: string | null;
   busy_calendar_ids: string[];
+  pings_on: boolean;
 }
 
 export interface BlockRow {
@@ -27,7 +28,7 @@ export interface BlockRow {
   start_at: string; end_at: string; status: 'committed' | 'done' | 'skipped'; gcal_event_id: string | null;
 }
 
-const PREF_COLUMNS = 'timezone,day_start,day_end,daily_capacity,buffer_min,brief_at,close_at,brief_on,close_on,quiet_until,busy_calendar_ids';
+const PREF_COLUMNS = 'timezone,day_start,day_end,daily_capacity,buffer_min,brief_at,close_at,brief_on,close_on,quiet_until,busy_calendar_ids,pings_on';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
@@ -60,6 +61,7 @@ export async function getPrefs(userId: string, sb: Sb = serviceSupabase()): Prom
     close_on: p.close_on ?? true,
     quiet_until: p.quiet_until ?? null,
     busy_calendar_ids: p.busy_calendar_ids ?? ['primary'],
+    pings_on: p.pings_on ?? false,
   };
 }
 
@@ -83,7 +85,7 @@ export async function updatePrefs(userId: string, input: Record<string, unknown>
     if (!Number.isInteger(n) || n < 0 || n > 120) throw new PlannerError('buffer_min must be 0 to 120.');
     patch['buffer_min'] = n;
   }
-  for (const k of ['brief_on', 'close_on'] as const) {
+  for (const k of ['brief_on', 'close_on', 'pings_on'] as const) {
     if (input[k] !== undefined) patch[k] = Boolean(input[k]);
   }
   if (input['quiet_until'] !== undefined) {

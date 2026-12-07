@@ -136,7 +136,7 @@ export class SettingsComponent implements OnInit {
       const p = await this.planner.updatePrefs({
         timezone: f.timezone, day_start: f.day_start, day_end: f.day_end,
         daily_capacity: Number(f.daily_capacity), buffer_min: Number(f.buffer_min),
-        brief_at: f.brief_at, close_at: f.close_at, brief_on: !!f.brief_on, close_on: !!f.close_on,
+        brief_at: f.brief_at, close_at: f.close_at, brief_on: !!f.brief_on, close_on: !!f.close_on, pings_on: !!f.pings_on,
         quiet_until: f.quiet_until || null,
       });
       this.prefs.set(p);

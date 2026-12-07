@@ -4,7 +4,7 @@ import { AuthService } from './auth.service';
 
 export interface PlanPrefs {
   timezone: string; day_start: string; day_end: string; daily_capacity: number; buffer_min: number;
-  brief_at: string; close_at: string; brief_on: boolean; close_on: boolean; quiet_until: string | null;
+  brief_at: string; close_at: string; brief_on: boolean; close_on: boolean; pings_on: boolean; quiet_until: string | null;
   busy_calendar_ids: string[];
 }
 export interface PlanBlock {
