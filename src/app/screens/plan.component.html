@@ -82,6 +82,17 @@
                 <app-ui-button size="sm" (click)="startMove(b)" [disabled]="busy()">Move</app-ui-button>
                 <app-ui-button size="sm" variant="ghost" (click)="skip(b)" [disabled]="busy()">Release</app-ui-button>
               </div>
+              @if (skipping()?.id === b.id) {
+                <div class="skip-reflect">
+                  <div class="skip-reflect-q">What pulled you away?</div>
+                  <div class="skip-reflect-tags">
+                    @for (p of PULLS; track p.key) {
+                      <button type="button" class="skip-tag" (click)="confirmSkip(p.key)" [disabled]="busy()">{{ p.label }}</button>
+                    }
+                  </div>
+                  <button type="button" class="skip-just" (click)="skipWithoutReflection()" [disabled]="busy()">Just release it</button>
+                </div>
+              }
               @if (moving() === b.id) {
                 <div class="move">
                   <input type="time" [(ngModel)]="moveTime" aria-label="New start time" />
