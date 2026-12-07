@@ -42,6 +42,10 @@ $gutter: 56px;
 .day-number-circle {
   width: 40px;
   height: 40px;
+  aspect-ratio: 1 / 1;
+  flex: none;
+  padding: 0;
+  line-height: 1;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -55,6 +59,36 @@ $gutter: 56px;
     color: #fff;
     font-weight: 600;
   }
+}
+
+// ── Lane labels (Planned | Actual) ───────────────────────────────────────
+
+.tg-laneheads {
+  display: flex;
+  border-bottom: 1px solid var(--paper-line);
+  flex-shrink: 0;
+}
+
+.tg-laneheads-gutter { flex-shrink: 0; }
+
+.tg-laneheads-cell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border-left: 1px solid var(--paper-line);
+
+  span {
+    flex: 1;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--paper-faint);
+    padding: 5px 0;
+  }
+
+  span + span { border-left: 1px solid var(--paper-line); }
 }
 
 // ── Time grid ─────────────────────────────────────────────────────────────
@@ -107,6 +141,8 @@ $gutter: 56px;
   &:hover { filter: brightness(0.94); }
 
   &--ghost { color: var(--paper-dim); }
+
+  &--did { background: #696969; color: #fff; }
 }
 
 .tg-scroll {
@@ -152,12 +188,20 @@ $gutter: 56px;
   &--today { background-color: rgba(0, 0, 0, 0.015); }
 }
 
+// Center divider between the Planned and Actual lanes.
+.tg-mid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--paper-line);
+  pointer-events: none;
+}
+
 .tg-slot, .tg-event {
   position: absolute;
-  left: 4px;
-  right: 8px;
   border-radius: 6px;
-  padding: 5px 8px;
+  padding: 3px 8px;
   overflow: hidden;
   cursor: pointer;
   display: flex;
@@ -167,7 +211,102 @@ $gutter: 56px;
   &:hover { filter: brightness(0.95); }
 }
 
-.tg-event { border-left: 3px solid; }
+.tg-slot--plan {
+  left: 4px;
+  width: calc(50% - 9px);
+}
+
+.tg-event--act {
+  left: calc(50% + 5px);
+  width: calc(50% - 9px);
+}
+
+.tg-slot--missed .tg-slot-name { font-weight: 500; }
+
+.tg-did-check { font-size: 11px; margin-right: 3px; }
+
+// ── Discrepancy prompt (tap a planned block) ──────────────────────────────
+
+.did-prompt {
+  position: absolute;
+  left: 4px;
+  width: calc(50% - 9px);
+  z-index: 6;
+  background: var(--surface-2, #FFFFFF);
+  border: 1px solid var(--paper-card-border);
+  border-radius: 14px;
+  box-shadow: var(--elev-3, 0 10px 32px rgba(0, 0, 0, 0.12));
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+}
+
+.did-prompt-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--paper-ink);
+}
+
+.did-prompt-sub {
+  font-size: 12.5px;
+  color: var(--paper-dim);
+}
+
+.did-prompt-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--paper-dim);
+
+  label { flex: none; }
+
+  input {
+    min-width: 0;
+    border: 1px solid var(--paper-line);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    background: var(--paper-card);
+    color: var(--paper-ink);
+  }
+
+  input[type='time'] { width: 88px; flex: none; }
+  input[type='text'] { flex: 1; }
+}
+
+.did-prompt-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.did-btn {
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  background: var(--surface-2, #FFFFFF);
+  padding: 5px 12px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--paper-ink);
+  cursor: pointer;
+
+  &:hover { background: var(--paper-panel); }
+
+  &--primary {
+    background: var(--paper-ink);
+    border-color: var(--paper-ink);
+    color: #fff;
+
+    &:hover { background: var(--paper-ink); filter: brightness(1.15); }
+  }
+
+  &:disabled { opacity: 0.45; cursor: default; }
+}
+
 
 .tg-slot-name, .tg-event-name {
   font-size: 12.5px;

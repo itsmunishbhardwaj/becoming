@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgStyle } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
@@ -15,7 +16,8 @@ import { LogBlobComponent } from '../components/log-blob.component';
 import { LogSheetComponent } from '../components/log-sheet.component';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
-import type { Goal, Log, LogEvent, JournalEntry } from '../core/types';
+import type { Goal, Log, LogEvent, JournalEntry, DidEntry } from '../core/types';
+import { DEMO_MODE, DEMO_DIDPROMPT } from '../cal/demo';
 
 interface GoalSlot {
   goal: Goal;
@@ -24,6 +26,7 @@ interface GoalSlot {
   height: number;
 }
 
+const HHMM = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const DOW_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function isoToYMD(iso: string): { y: number; m: number; d: number } {
@@ -40,7 +43,7 @@ function isoToYMD(iso: string): { y: number; m: number; d: number } {
 @Component({
   selector: 'app-day',
   standalone: true,
-  imports: [GcFrameComponent, NgStyle, DayPanelsComponent, LogBlobComponent, LogSheetComponent],
+  imports: [GcFrameComponent, NgStyle, FormsModule, DayPanelsComponent, LogBlobComponent, LogSheetComponent],
   templateUrl: './day.component.html',
   styleUrl: './day.component.scss',
 })
@@ -120,6 +123,21 @@ export class DayComponent implements OnInit, AfterViewInit {
   readonly notes = computed<Record<string, string>>(() => this.rawLog()?.notes ?? {});
 
   readonly journalEntries = signal<JournalEntry[]>([]);
+
+  // ── Plan | Actual: did entries (actual lane) ──────────────────────────
+  readonly didEntries = signal<DidEntry[]>([]);
+
+  readonly didTimed = computed(() => this.didEntries().filter((d) => d.startMin != null));
+  readonly didUntimed = computed(() => this.didEntries().filter((d) => d.startMin == null));
+
+  /** Timed log events render on the Actual lane at their real time. */
+  readonly timedEvents = computed(() => this.events().filter((e) => !!e.time));
+
+  // ── Discrepancy prompt (tap a planned block) ───────────────────────────
+  readonly promptSlot = signal<GoalSlot | null>(null);
+  readonly promptStep = signal<'choice' | 'else'>('choice');
+  promptWhen = '';
+  promptWhat = '';
 
   // ── Sidebar tabs ────────────────────────────────────────────────────────
   readonly activeTab = signal<'logged' | 'notes' | 'add'>('logged');
@@ -209,6 +227,19 @@ export class DayComponent implements OnInit, AfterViewInit {
     } catch {
       this.journalEntries.set([]);
     }
+    try {
+      this.didEntries.set(await this.store.readDidEntries(this.date()));
+    } catch {
+      this.didEntries.set([]);
+    }
+    this.maybeOpenDemoPrompt();
+  }
+
+  /** Screenshot aid: ?demo=1&didprompt=1 opens the discrepancy prompt on the first missed slot. */
+  private maybeOpenDemoPrompt(): void {
+    if (!DEMO_MODE || !new URLSearchParams(window.location.search).has('didprompt')) return;
+    const missed = this.goalSlots().find((s) => this.slotState(s) === 'missed');
+    if (missed && !this.promptSlot()) this.openPrompt(missed);
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────
@@ -256,9 +287,11 @@ export class DayComponent implements OnInit, AfterViewInit {
   private scrollToNow(): void {
     const el = this.timeScrollRef?.nativeElement;
     if (!el) return;
-    const target = this.isToday()
-      ? Math.max(0, this.currentTimeTop() - 90)
-      : 7 * 60 - 30;
+    const target = DEMO_DIDPROMPT
+      ? 6 * 60
+      : this.isToday()
+        ? Math.max(0, this.currentTimeTop() - 90)
+        : 7 * 60 - 30;
     el.scrollTop = target;
   }
 
@@ -278,20 +311,142 @@ export class DayComponent implements OnInit, AfterViewInit {
     return Math.max(28, (e.durationMin ?? 60) * this.PX_PER_MIN);
   }
 
+  eventTimeLabel(e: LogEvent): string {
+    if (!e.time) return '';
+    const [h, m] = e.time.split(':').map(Number);
+    const start = h * 60 + m;
+    const end = start + (e.durationMin ?? 60);
+    const fmt = (min: number): string => {
+      const hh = Math.floor(min / 60) % 24;
+      const mm = min % 60;
+      const ap = hh < 12 ? 'AM' : 'PM';
+      const h12 = hh % 12 === 0 ? 12 : hh % 12;
+      return `${h12}:${String(mm).padStart(2, '0')} ${ap}`;
+    };
+    return `${fmt(start)} – ${fmt(end)}`;
+  }
+
   pillText(goal: Goal | null | undefined): string {
     return textOn(goalColor(goal));
   }
 
-  slotStyles(goal: Goal, logged: boolean): Record<string, string> {
-    const color = goalColor(goal);
-    return logged
-      ? { background: color, color: textOn(color) }
-      : {
-          background: 'var(--surface-1, #FAFAFA)',
-          color: '#2B2B2B',
-          'border-left': `3px solid ${color}`,
-          'box-shadow': 'inset 0 0 0 1px var(--paper-line)',
-        };
+  /** done = logged; missed = its time passed with no log; planned = still ahead. */
+  slotState(slot: GoalSlot): 'done' | 'missed' | 'planned' {
+    if (slot.event) return 'done';
+    const [h, m] = slot.goal.goalTime!.split(':').map(Number);
+    const endMin = h * 60 + m + 60; // planned blocks default to 60m
+    if (this.date() < this.todayISO) return 'missed';
+    if (this.isToday() && endMin <= this.nowMinutes()) return 'missed';
+    return 'planned';
+  }
+
+  slotStyles(slot: GoalSlot): Record<string, string> {
+    const state = this.slotState(slot);
+    if (state === 'done') {
+      const color = goalColor(slot.goal);
+      return { background: color, color: textOn(color) };
+    }
+    if (state === 'missed') {
+      return {
+        background: 'var(--surface-1, #FAFAFA)',
+        color: 'var(--paper-faint, #9A9A9A)',
+        border: '1.5px dashed #C9C9C9',
+      };
+    }
+    const color = goalColor(slot.goal);
+    return {
+      background: 'var(--surface-1, #FAFAFA)',
+      color: '#2B2B2B',
+      'border-left': `3px solid ${color}`,
+      'box-shadow': 'inset 0 0 0 1px var(--paper-line)',
+    };
+  }
+
+  // ── Actual lane: did entries ───────────────────────────────────────────
+
+  didTop(d: DidEntry): number { return (d.startMin ?? 0) * this.PX_PER_MIN; }
+
+  didHeight(d: DidEntry): number {
+    const dur = d.startMin != null && d.endMin != null ? d.endMin - d.startMin : 30;
+    return Math.max(28, dur * this.PX_PER_MIN);
+  }
+
+  didStyles(d: DidEntry): Record<string, string> {
+    if (d.goalId) {
+      const color = goalColor(this.goalById(d.goalId));
+      return { background: color, color: textOn(color) };
+    }
+    // Tasks and unlinked actuals: one neutral colour (user call, Dec 7), never a goal colour.
+    return { background: '#696969', color: '#fff' };
+  }
+
+  private fmtMin(min: number): string {
+    const h = Math.floor(min / 60) % 24;
+    const m = min % 60;
+    const ap = h < 12 ? 'AM' : 'PM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${String(m).padStart(2, '0')} ${ap}`;
+  }
+
+  didTimeRange(d: DidEntry): string {
+    if (d.startMin == null) return '';
+    return d.endMin != null ? `${this.fmtMin(d.startMin)} – ${this.fmtMin(d.endMin)}` : this.fmtMin(d.startMin);
+  }
+
+  // ── Discrepancy prompt actions ─────────────────────────────────────────
+
+  openPrompt(slot: GoalSlot): void {
+    this.promptSlot.set(slot);
+    this.promptStep.set('choice');
+    this.promptWhen = slot.goal.goalTime ?? '';
+    this.promptWhat = '';
+  }
+
+  closePrompt(): void { this.promptSlot.set(null); }
+
+  private promptWhenMin(): number | null {
+    if (!HHMM.test(this.promptWhen)) return null;
+    const [h, m] = this.promptWhen.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  /** "Did it" — log the goal at the asked-for time (default: the planned time). */
+  async didIt(): Promise<void> {
+    const slot = this.promptSlot();
+    if (!slot) return;
+    const when = this.promptWhenMin();
+    await this.store.appendLog(this.date(), {
+      verb: 'done',
+      goalId: slot.goal.id,
+      time: when != null ? this.promptWhen : (slot.goal.goalTime ?? undefined),
+      durationMin: 60,
+    });
+    this.closePrompt();
+    await this.refreshLog();
+  }
+
+  /** "Did something else" — a did_entries row on the Actual lane; the plan stays dashed. */
+  async didSomethingElse(): Promise<void> {
+    const slot = this.promptSlot();
+    const text = this.promptWhat.trim();
+    if (!slot || !text) return;
+    const startMin = this.promptWhenMin();
+    await this.store.addDidEntry({
+      date: this.date(),
+      text,
+      startMin,
+      endMin: startMin != null ? startMin + 60 : null,
+    });
+    this.closePrompt();
+    await this.refreshLog();
+  }
+
+  /** "Skipped" — nothing stored; a past unlogged slot already reads as missed. */
+  skipped(): void { this.closePrompt(); }
+
+  async onDidTap(d: DidEntry): Promise<void> {
+    await this.store.deleteDidEntry(d.id);
+    await this.refreshLog();
   }
 
   slotTimeRange(slot: GoalSlot): string {
@@ -333,15 +488,11 @@ export class DayComponent implements OnInit, AfterViewInit {
   async toggleSlot(slot: GoalSlot): Promise<void> {
     if (slot.event) {
       await this.store.deleteLogEvent(this.date(), slot.event);
+      await this.refreshLog();
     } else {
-      await this.store.appendLog(this.date(), {
-        verb: 'done',
-        goalId: slot.goal.id,
-        time: slot.goal.goalTime ?? undefined,
-        durationMin: 60,
-      });
+      // Unlogged plan: ask what actually happened (did it / something else / skipped).
+      this.openPrompt(slot);
     }
-    await this.refreshLog();
   }
 
   async deleteEvent(event: LogEvent): Promise<void> {

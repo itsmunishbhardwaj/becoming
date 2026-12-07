@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import type { Goal, Log, LogEvent, JournalEntry, Task, Contract } from '../core/types';
+import type { Goal, Log, LogEvent, JournalEntry, Task, Contract, DidEntry } from '../core/types';
 import {
   listGoals, getGoal, saveGoal, deleteGoal,
   readLog, readLogsInRange, appendLog, deleteLogEvent, saveNote,
@@ -8,11 +8,12 @@ import {
   listEvidence, logEvidence,
   listTasks, addTask, setTaskDone, reorderTasks, carryTask, listTaskLog,
   listContracts, saveContract, retireContract,
+  readDidEntries, addDidEntry, deleteDidEntry,
 } from '../core/store';
 import {
   DEMO_MODE, DEMO_GOALS,
   demoReadLog, demoReadLogsInRange, demoAppendLog, demoDeleteLogEvent, demoSaveNote,
-  demoListJournal,
+  demoListJournal, demoReadDidEntries, demoAddDidEntry, demoDeleteDidEntry,
 } from '../cal/demo';
 
 @Injectable({ providedIn: 'root' })
@@ -102,6 +103,20 @@ export class StoreService {
   logEvidence(kind: 'proof' | 'violation', body: string): Promise<void> {
     return DEMO_MODE ? Promise.resolve() : logEvidence(kind, body);
   }
+  readDidEntries(date: string): Promise<DidEntry[]> {
+    return DEMO_MODE ? Promise.resolve(demoReadDidEntries(date)) : readDidEntries(date);
+  }
+
+  async addDidEntry(entry: Parameters<typeof addDidEntry>[0]): Promise<DidEntry> {
+    if (DEMO_MODE) return demoAddDidEntry(entry);
+    return addDidEntry(entry);
+  }
+
+  async deleteDidEntry(id: string): Promise<void> {
+    if (DEMO_MODE) { demoDeleteDidEntry(id); return; }
+    await deleteDidEntry(id);
+  }
+
   listTasks = listTasks;
   addTask = addTask;
   setTaskDone = setTaskDone;

@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Goal, Log, LogEvent, JournalEntry, Task, Contract } from './types';
+import type { Goal, Log, LogEvent, JournalEntry, Task, Contract, DidEntry } from './types';
 
 async function uid(): Promise<string> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -169,6 +169,60 @@ export async function deleteLogEvent(date: string, event: LogEvent): Promise<voi
     .select('id').single();
   const logEventId = (data as { id?: string } | null)?.id;
   if (logEventId) gcalMirror({ op: 'delete-log', logEventId });
+}
+
+// ── Did entries (Plan | Actual) ─────────────────────────────────────────────
+
+function rowToDid(r: Record<string, unknown>): DidEntry {
+  return {
+    id: r['id'] as string,
+    date: r['date'] as string,
+    text: r['text'] as string,
+    startMin: (r['start_min'] ?? null) as number | null,
+    endMin: (r['end_min'] ?? null) as number | null,
+    goalId: (r['goal_id'] ?? null) as string | null,
+    taskId: (r['task_id'] ?? null) as string | null,
+    replacedBlockId: (r['replaced_block_id'] ?? null) as string | null,
+    source: (r['source'] ?? 'app') as string,
+    createdAt: r['created_at'] as string,
+  };
+}
+
+export async function readDidEntries(date: string): Promise<DidEntry[]> {
+  const { data, error } = await supabase.from('did_entries').select('*').eq('date', date).order('created_at');
+  if (error) throw new Error(`readDidEntries: ${error.message}`);
+  return (data || []).map((r) => rowToDid(r as Record<string, unknown>));
+}
+
+export async function addDidEntry(entry: {
+  date: string;
+  text: string;
+  startMin?: number | null;
+  endMin?: number | null;
+  goalId?: string | null;
+  taskId?: string | null;
+  replacedBlockId?: string | null;
+}): Promise<DidEntry> {
+  const userId = await uid();
+  const { data, error } = await supabase.from('did_entries').insert({
+    user_id: userId,
+    date: entry.date,
+    text: entry.text,
+    start_min: entry.startMin ?? null,
+    end_min: entry.endMin ?? null,
+    goal_id: entry.goalId ?? null,
+    task_id: entry.taskId ?? null,
+    replaced_block_id: entry.replacedBlockId ?? null,
+    source: 'app',
+  }).select().single();
+  if (error) throw new Error(`addDidEntry: ${error.message}`);
+  return rowToDid(data as Record<string, unknown>);
+}
+
+export async function deleteDidEntry(id: string): Promise<void> {
+  const userId = await uid();
+  const { error } = await supabase.from('did_entries').delete().eq('user_id', userId).eq('id', id);
+  if (error) throw new Error(`deleteDidEntry: ${error.message}`);
 }
 
 export async function saveNote(date: string, goalId: string, text: string): Promise<void> {

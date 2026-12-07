@@ -11,6 +11,10 @@ export const DEMO_MODE =
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
   new URLSearchParams(window.location.search).has('demo');
 
+/** Screenshot aid: ?demo=1&didprompt=1 forces a deterministic Plan|Actual scenario for today. */
+export const DEMO_DIDPROMPT =
+  DEMO_MODE && new URLSearchParams(window.location.search).has('didprompt');
+
 function demoGoal(partial: Partial<Goal> & { id: string; name: string; cat: string }): Goal {
   return {
     type: 'habit',
@@ -69,6 +73,12 @@ const demoStore = new Map<string, Log>();
 export function demoReadLog(date: string): Log {
   const existing = demoStore.get(date);
   if (existing) return existing;
+  if (DEMO_DIDPROMPT && date === todayLocalISO()) {
+    // Gym done as planned (solid both lanes); Deep work planned but never logged (dashed grey).
+    const log: Log = { date, events: [{ verb: 'session', goalId: 'demo-gym', time: '07:00', durationMin: 60 }], notes: {} };
+    demoStore.set(date, log);
+    return log;
+  }
   return { date, events: demoEventsFor(date), notes: {} };
 }
 
@@ -138,4 +148,58 @@ export function demoListJournal(from?: string, to?: string): import('../core/typ
     },
   ];
   return all.filter((e) => (!from || e.date >= from) && (!to || e.date <= to));
+}
+
+// ── Demo did entries (Plan | Actual) ──────────────────────────────────────
+
+const demoDidStore = new Map<string, import('../core/types').DidEntry[]>();
+
+export function demoReadDidEntries(date: string): import('../core/types').DidEntry[] {
+  const existing = demoDidStore.get(date);
+  if (existing) return existing;
+  const today = todayLocalISO();
+  if (date !== today) return [];
+  // One unplanned actual so the Actual lane shows a solid task block.
+  const seeded: import('../core/types').DidEntry[] = [{
+    id: 'demo-did-1',
+    date,
+    text: 'Called the bank about the mortgage rate',
+    startMin: 13 * 60 + 10,
+    endMin: 13 * 60 + 40,
+    goalId: null,
+    taskId: null,
+    replacedBlockId: null,
+    source: 'app',
+    createdAt: `${date}T13:40:00`,
+  }];
+  demoDidStore.set(date, seeded);
+  return seeded;
+}
+
+export function demoAddDidEntry(entry: {
+  date: string; text: string; startMin?: number | null; endMin?: number | null;
+  goalId?: string | null; taskId?: string | null; replacedBlockId?: string | null;
+}): import('../core/types').DidEntry {
+  const list = demoReadDidEntries(entry.date);
+  const created: import('../core/types').DidEntry = {
+    id: `demo-did-${list.length + 1}-${Date.now()}`,
+    date: entry.date,
+    text: entry.text,
+    startMin: entry.startMin ?? null,
+    endMin: entry.endMin ?? null,
+    goalId: entry.goalId ?? null,
+    taskId: entry.taskId ?? null,
+    replacedBlockId: entry.replacedBlockId ?? null,
+    source: 'app',
+    createdAt: new Date().toISOString(),
+  };
+  demoDidStore.set(entry.date, [...list, created]);
+  return created;
+}
+
+export function demoDeleteDidEntry(id: string): void {
+  for (const [date, list] of demoDidStore) {
+    const next = list.filter((e) => e.id !== id);
+    if (next.length !== list.length) demoDidStore.set(date, next);
+  }
 }

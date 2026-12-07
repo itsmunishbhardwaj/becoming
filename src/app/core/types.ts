@@ -75,6 +75,19 @@ export interface Task {
   carriedFrom: string | null;
 }
 
+export interface DidEntry {
+  id: string;
+  date: string;
+  text: string;
+  startMin: number | null;   // minutes from local midnight; null = untimed
+  endMin: number | null;
+  goalId: string | null;     // confirmed goal link, if any
+  taskId: string | null;
+  replacedBlockId: string | null;
+  source: string;
+  createdAt: string;
+}
+
 export interface Contract {
   id: string;
   goalId: string;
