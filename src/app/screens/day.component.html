@@ -17,12 +17,30 @@
     </app-day-panels>
 
     <!-- Main: day header + time grid -->
-    <div class="day">
+    <div class="day" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
       <div class="day-header">
         <span class="day-weekday">{{ weekdayLabel() }}</span>
         <div class="day-number-circle" [class.day-number-circle--today]="isToday()">
           {{ dayNumber() }}
         </div>
+      </div>
+
+      <!-- Phone week strip: one-tap day switching without the chevrons -->
+      <div class="day-weekstrip">
+        @for (wd of weekDays(); track wd.iso) {
+          <button type="button" class="day-ws-cell"
+                  [class.day-ws-cell--sel]="wd.selected"
+                  [class.day-ws-cell--today]="wd.today && !wd.selected"
+                  (click)="openDay(wd.iso)">
+            <span class="day-ws-letter">{{ wd.letter }}</span>
+            <span class="day-ws-num">{{ wd.num }}</span>
+            <span class="day-ws-dots">
+              @for (color of wd.dots.slice(0, 3); track $index) {
+                <span class="day-ws-dot" [style.background]="color"></span>
+              }
+            </span>
+          </button>
+        }
       </div>
 
       <div class="tg">
