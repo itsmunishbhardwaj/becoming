@@ -4,6 +4,7 @@ import {
   listGoals, getGoal, saveGoal, deleteGoal,
   readLog, readLogsInRange, appendLog, deleteLogEvent, saveNote,
   listJournal, saveJournal, deleteJournal,
+  listIdentityDocs, saveIdentityDoc,
   listTasks, addTask, setTaskDone, reorderTasks, carryTask, listTaskLog,
   listContracts, saveContract, retireContract,
 } from '../core/store';
@@ -72,6 +73,12 @@ export class StoreService {
     return DEMO_MODE ? Promise.resolve(demoListJournal(range.from, range.to)) : listJournal(range);
   }
   saveJournal = saveJournal;
+  listIdentityDocs(): Promise<import('../core/store').IdentityDoc[]> {
+    return DEMO_MODE ? Promise.resolve([]) : listIdentityDocs();
+  }
+  saveIdentityDoc(kind: import('../core/store').IdentityKind, body: string): Promise<void> {
+    return DEMO_MODE ? Promise.resolve() : saveIdentityDoc(kind, body);
+  }
   deleteJournal = deleteJournal;
   listTasks = listTasks;
   addTask = addTask;

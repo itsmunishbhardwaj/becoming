@@ -1,0 +1,79 @@
+<div class="reset-page">
+  <div class="reset-container">
+
+    @if (stepIndex() === -1) {
+      <!-- Intro -->
+      <app-ui-card [level]="2" class="intro-card">
+        <div class="eyebrow">One-Day Reset</div>
+        <h1 class="intro-title">Fix your life in one day.</h1>
+        <p class="intro-line">
+          Thirteen questions, three blocks. Write honestly; nobody else reads this.
+          Everything you write lands in your journal, and your anti-vision, vision,
+          and identity statement are saved so Carter can hold you to them.
+        </p>
+        <div class="phase-list">
+          @for (p of PHASES; track p.key) {
+            <div class="phase-row">
+              <div class="phase-head">
+                <span class="phase-label">{{ p.label }}</span>
+                <span class="phase-window">{{ p.window }}</span>
+              </div>
+              <div class="phase-line">{{ p.line }}</div>
+            </div>
+          }
+        </div>
+        <app-ui-button variant="primary" (click)="start()">Start the reset</app-ui-button>
+      </app-ui-card>
+    } @else if (saved()) {
+      <!-- Done -->
+      <app-ui-card [level]="2" class="intro-card">
+        <div class="eyebrow">Reset complete</div>
+        <h1 class="intro-title">{{ answeredCount() }} of 13 answered.</h1>
+        <p class="intro-line">
+          Your answers are in today's journal. Your identity docs are updated.
+          Tomorrow's question is only: what actions move me there?
+        </p>
+        <div class="done-actions">
+          <app-ui-button variant="primary" routerLink="/journal">Open journal</app-ui-button>
+          <app-ui-button variant="ghost" (click)="stepIndex.set(-1); saved.set(false)">Review answers</app-ui-button>
+        </div>
+      </app-ui-card>
+    } @else {
+      <!-- Step -->
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span class="progress-phase">{{ phaseOf()!.label }} · {{ phaseOf()!.window }}</span>
+          <span class="progress-count">{{ stepIndex() + 1 }} / 13</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" [style.width.%]="progress()"></div></div>
+      </div>
+
+      <app-ui-card [level]="2" class="step-card">
+        <div class="step-prompt">{{ currentStep()!.prompt }}</div>
+        <div class="step-hint">{{ currentStep()!.hint }}</div>
+        <textarea
+          class="step-textarea"
+          [(ngModel)]="currentAnswer"
+          (keydown.meta.enter)="next()"
+          placeholder="Write it plainly…"
+          rows="8"
+          autofocus
+        ></textarea>
+        @if (currentStep()!.identityKind) {
+          <div class="identity-note">This one is saved as an identity doc Carter can see.</div>
+        }
+        @if (error()) {
+          <div class="error-line">{{ error() }}</div>
+        }
+        <div class="step-actions">
+          <app-ui-button variant="ghost" (click)="back()">Back</app-ui-button>
+          <app-ui-button variant="ghost" (click)="next()" [disabled]="saving()">Skip</app-ui-button>
+          <app-ui-button variant="primary" (click)="next()" [disabled]="saving() || !currentAnswer.trim()">
+            {{ isLast() ? (saving() ? 'Saving…' : 'Finish') : 'Next' }}
+          </app-ui-button>
+        </div>
+      </app-ui-card>
+    }
+
+  </div>
+</div>

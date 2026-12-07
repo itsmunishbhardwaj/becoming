@@ -478,3 +478,31 @@
     margin-top: 6px;
   }
 }
+
+// ── One-Day Reset entry ───────────────────────────────────────────────────────
+
+.reset-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  margin-bottom: var(--sp-4);
+  border: 1px solid var(--paper-line);
+  border-radius: 10px;
+  background: var(--paper-card);
+  text-decoration: none;
+  transition: background 120ms ease;
+
+  &:hover { background: var(--paper-panel); }
+}
+
+.reset-link-title {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--paper-ink);
+}
+
+.reset-link-sub {
+  font-size: 13px;
+  color: var(--paper-dim);
+}
