@@ -8,6 +8,7 @@ import { QuickCreateComponent } from './screens/quick-create.component';
 import { DayComponent }         from './screens/day.component';
 import { MonthComponent }       from './screens/month.component';
 import { WeekComponent }        from './screens/week.component';
+import { GameComponent } from './screens/game.component';
 import { JournalComponent }     from './screens/journal.component';
 import { TodoComponent }        from './screens/todo.component';
 import { InsightsComponent }    from './screens/insights.component';
@@ -43,6 +44,7 @@ export const routes: Routes = [
       { path: 'goal/:id',       component: GoalComponent },
       { path: 'create',         component: QuickCreateComponent },
       { path: 'journal',        component: JournalComponent },
+      { path: 'game',           component: GameComponent },
       { path: 'journal/:id',    component: JournalComponent },
       { path: 'todo',           component: TodoComponent },
       { path: 'todo/:date',     component: TodoComponent },

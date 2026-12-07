@@ -1,0 +1,50 @@
+<div class="game-page">
+  <div class="game-container">
+
+    <header class="game-header">
+      <div class="eyebrow">The game</div>
+      <h1 class="game-title">Your life as a game board.</h1>
+      <p class="game-line">Everything on one ladder. Every rung either feeds the one above it or it doesn't belong here.</p>
+    </header>
+
+    @if (!loaded()) {
+      <p class="state-msg">Reading your board…</p>
+    } @else {
+      <div class="ladder">
+        @for (rung of rungs(); track rung.key; let first = $first) {
+          <app-ui-card class="rung" [class.rung--anti]="rung.key === 'anti'" [class.rung--empty]="!rung.text && (!rung.goals || rung.goals.length === 0)">
+            <div class="rung-label">{{ rung.label }}</div>
+
+            @if (rung.text) {
+              <div class="rung-text">{{ rung.text }}</div>
+            } @else if (rung.goals && rung.goals.length > 0) {
+              <div class="rung-goals">
+                @for (g of rung.goals; track g.id) {
+                  <a class="rung-goal" [routerLink]="['/goal', g.id]">
+                    <span class="rung-dot" [style.background]="g.color || 'var(--paper-ink)'"></span>
+                    <span>{{ g.name }}</span>
+                    @if (parentName(g)) {
+                      <span class="rung-parent">→ {{ parentName(g) }}</span>
+                    }
+                  </a>
+                }
+              </div>
+            } @else {
+              <div class="rung-empty">
+                @if (rung.key === 'anti' || rung.key === 'vision') {
+                  Not written yet. <a routerLink="/reset">The One-Day Reset</a> asks for it.
+                } @else {
+                  Nothing on this rung. <a routerLink="/create">Add one</a> and pick the {{ rung.label }} rung.
+                }
+              </div>
+            }
+          </app-ui-card>
+          @if (!first) { }
+        }
+      </div>
+
+      <div class="board-count">{{ filledCount() }} of {{ rungs().length }} rungs on the board</div>
+    }
+
+  </div>
+</div>

@@ -185,3 +185,11 @@
   font-size: 12px;
   color: var(--paper-faint);
 }
+
+.game-link {
+  font-size: 13px;
+  color: var(--paper-dim);
+  text-decoration: none;
+
+  &:hover { color: var(--paper-ink); }
+}
