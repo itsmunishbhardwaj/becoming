@@ -26,18 +26,19 @@
         </select>
 
         <!-- Plan placeholder -->
-        <div class="plan-placeholder">
+        <app-ui-card class="plan-block">
           <div class="section-kicker">Plan</div>
           @if (selectedGoal()?.howWeGetThere) {
             <p class="plan-text">{{ selectedGoal()!.howWeGetThere }}</p>
           } @else {
             <p class="plan-empty">No plan written for this goal yet.</p>
           }
-        </div>
+        </app-ui-card>
 
         <!-- Contract section for selected goal -->
         @if (goalContract()) {
-          <div class="contract-row">
+          <app-ui-card class="contract-card">
+           <div class="contract-row">
             <div class="contract-row-meta">
               <div class="section-kicker">Contract</div>
               <p class="contract-row-change">{{ goalContract()!.change }}</p>
@@ -46,22 +47,17 @@
               </p>
             </div>
             <div class="contract-row-actions">
-              <button class="view-btn" type="button" (click)="openRead(goalContract()!)">
-                Read
-              </button>
-              <button class="retire-btn" type="button" (click)="retireContract(goalContract()!)">
-                Retire
-              </button>
+              <app-ui-button variant="ghost" size="sm" (click)="openRead(goalContract()!)">Read</app-ui-button>
+              <app-ui-button variant="ghost" size="sm" (click)="retireContract(goalContract()!)">Retire</app-ui-button>
             </div>
-          </div>
+           </div>
+          </app-ui-card>
         } @else if (selectedGoal()) {
-          <div class="sign-section">
+          <app-ui-card class="sign-section">
             <div class="section-kicker">Contract</div>
             <p class="no-contract-msg">No active contract for this goal.</p>
-            <button class="sign-btn" type="button" (click)="openCompose(selectedGoal()!)">
-              Sign a contract
-            </button>
-          </div>
+            <app-ui-button (click)="openCompose(selectedGoal()!)">Sign a contract</app-ui-button>
+          </app-ui-card>
         }
 
         <!-- All contracts list -->
@@ -83,9 +79,7 @@
                     @if (c.retiredAt) {
                       <span class="retired-badge">Retired</span>
                     } @else {
-                      <button class="view-btn view-btn--sm" type="button" (click)="openRead(c)">
-                        Read
-                      </button>
+                      <app-ui-button variant="ghost" size="sm" (click)="openRead(c)">Read</app-ui-button>
                     }
                   </div>
                 </div>
@@ -100,7 +94,7 @@
          COMPOSE VIEW
     ══════════════════════════════════════════════════════════════════ -->
     @if (view() === 'compose') {
-      <button class="back-btn" type="button" (click)="backToMain()">← Back</button>
+      <app-ui-button variant="quiet" (click)="backToMain()">← Back</app-ui-button>
 
       <div class="doc-wrap">
 
@@ -177,14 +171,10 @@
         <!-- Signature -->
         @if (!signing()) {
           <div class="doc-section">
-            <button
-              class="sign-btn"
-              type="button"
+            <app-ui-button
               [disabled]="!composingAction().trim() || !composingByDate().trim()"
               (click)="signing.set(true)"
-            >
-              Sign this contract
-            </button>
+            >Sign this contract</app-ui-button>
           </div>
         } @else {
           <div class="doc-section">
@@ -205,28 +195,16 @@
             </div>
             <div class="sig-actions">
               @if (!capturedSvg()) {
-                <button class="sign-btn" type="button" (click)="captureSig()">
-                  Confirm signature
-                </button>
-                <button class="cancel-btn" type="button" (click)="clearSig()">
-                  Clear
-                </button>
+                <app-ui-button (click)="captureSig()">Confirm signature</app-ui-button>
+                <app-ui-button variant="ghost" (click)="clearSig()">Clear</app-ui-button>
               } @else {
-                <button
-                  class="sign-btn"
-                  type="button"
+                <app-ui-button
                   [disabled]="savingContract()"
                   (click)="handleConfirmSign()"
-                >
-                  {{ savingContract() ? 'Saving…' : 'Finalise contract' }}
-                </button>
-                <button class="cancel-btn" type="button" (click)="clearSig()">
-                  Redo
-                </button>
+                >{{ savingContract() ? 'Saving…' : 'Finalise contract' }}</app-ui-button>
+                <app-ui-button variant="ghost" (click)="clearSig()">Redo</app-ui-button>
               }
-              <button class="cancel-btn" type="button" (click)="signing.set(false)">
-                Cancel
-              </button>
+              <app-ui-button variant="ghost" (click)="signing.set(false)">Cancel</app-ui-button>
             </div>
           </div>
         }
@@ -245,15 +223,11 @@
     ══════════════════════════════════════════════════════════════════ -->
     @if (view() === 'read' && readingContract()) {
       <div class="read-actions-top">
-        <button class="back-btn" type="button" (click)="backToMain()">← Back</button>
+        <app-ui-button variant="quiet" (click)="backToMain()">← Back</app-ui-button>
         <div class="read-btn-group">
-          <button class="print-btn" type="button" (click)="printContract()">
-            Print this contract
-          </button>
+          <app-ui-button variant="ghost" (click)="printContract()">Print this contract</app-ui-button>
           @if (!readingContract()!.retiredAt) {
-            <button class="retire-btn" type="button" (click)="retireContract(readingContract()!)">
-              Retire
-            </button>
+            <app-ui-button variant="ghost" (click)="retireContract(readingContract()!)">Retire</app-ui-button>
           }
         </div>
       </div>
