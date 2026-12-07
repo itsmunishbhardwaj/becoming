@@ -301,6 +301,15 @@ const TOOLS: ChatCompletionTool[] = [
       }},
     },
   },
+  {
+    type: 'function', function: {
+      name: 'answer_ping',
+      description: "Record the user's answer to today's latest unanswered day-block check-in ping. Call when the user replies to a check-in question.",
+      parameters: { type: 'object', required: ['answer'], properties: {
+        answer: { type: 'string', description: "The user's answer, verbatim but trimmed." },
+      }},
+    },
+  },
   // ── Memory tools ────────────────────────────────────────────────────────────
   {
     type: 'function', function: {
@@ -742,6 +751,26 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     );
     if (error) throw error;
     return `${kind} saved.`;
+  }
+
+  if (name === 'answer_ping') {
+    const answer = String(input['answer'] ?? '').trim();
+    if (!answer) return 'Error: answer is empty.';
+    const { data: ping } = await sb
+      .from('reflection_pings')
+      .select('id,question')
+      .eq('user_id', userId)
+      .eq('date', today)
+      .is('answered_at', null)
+      .order('slot', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!ping) return 'No unanswered check-in today. If the user is reflecting anyway, use write_journal instead.';
+    const { error } = await sb.from('reflection_pings')
+      .update({ answer, answered_at: new Date().toISOString() })
+      .eq('user_id', userId).eq('id', (ping as { id: string }).id);
+    if (error) throw error;
+    return `Logged your answer to "${(ping as { question: string }).question}"`;
   }
 
   if (name === 'set_timezone') {
