@@ -6,7 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { CalUiService } from './cal-ui.service';
 import { GcFrameComponent } from './gc-frame.component';
-import { todayLocalISO } from '../core/date';
+import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
 import { textOn } from './color.util';
 import type { Goal, Log, LogEvent } from '../core/types';
@@ -29,6 +29,7 @@ interface SchedRow {
   iso: string;
   day: number;
   dow: string;
+  rel: string | null;
   events: SchedEvent[];
 }
 
@@ -94,10 +95,15 @@ export class ScheduleComponent implements OnInit {
         .filter((e): e is SchedEvent => e !== null);
       if (events.length === 0) continue;
       const dt = new Date(log.date + 'T00:00:00');
+      const rel = log.date === this.todayISO ? 'Today'
+        : log.date === addDaysLocalISO(this.todayISO, 1) ? 'Tomorrow'
+        : log.date === addDaysLocalISO(this.todayISO, -1) ? 'Yesterday'
+        : null;
       out.push({
         iso: log.date,
         day: dt.getDate(),
         dow: DOW_3[dt.getDay()],
+        rel,
         events,
       });
     }
@@ -120,4 +126,13 @@ export class ScheduleComponent implements OnInit {
   openDay(iso: string): void {
     this.router.navigate(['/day', iso]);
   }
+
+  /** Iso of the first future row: the "Now" divider sits just above it. */
+  readonly firstFutureIso = computed(() => {
+    const { y, m } = this.anchorParts();
+    const [ty, tm] = this.todayISO.split('-').map(Number);
+    if (y !== ty || m !== tm - 1) return null; // only in the current month
+    const future = this.rows().find((r) => r.iso > this.todayISO);
+    return future?.iso ?? (this.rows().length > 0 ? 'END' : null);
+  });
 }

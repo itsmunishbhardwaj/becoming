@@ -11,6 +11,8 @@ import { GcFrameComponent } from '../cal/gc-frame.component';
 import { DayPanelsComponent } from './day-panels.component';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import { classifySwipe } from '../core/swipe';
+import { LogBlobComponent } from '../components/log-blob.component';
+import { LogSheetComponent } from '../components/log-sheet.component';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
 import type { Goal, Log, LogEvent, JournalEntry } from '../core/types';
@@ -38,7 +40,7 @@ function isoToYMD(iso: string): { y: number; m: number; d: number } {
 @Component({
   selector: 'app-day',
   standalone: true,
-  imports: [GcFrameComponent, NgStyle, DayPanelsComponent],
+  imports: [GcFrameComponent, NgStyle, DayPanelsComponent, LogBlobComponent, LogSheetComponent],
   templateUrl: './day.component.html',
   styleUrl: './day.component.scss',
 })
@@ -237,6 +239,13 @@ export class DayComponent implements OnInit, AfterViewInit {
     if (!dir) return;
     const next = addDaysLocalISO(this.date(), dir === 'next' ? 1 : -1);
     this.router.navigate(['/day', next]);
+  }
+
+  // ── Quick log FAB (same as Goals) ───────────────────────────────────────
+  readonly logSheetOpen = signal(false);
+
+  onLogged(): void {
+    void this.refreshLog();
   }
 
   private calcNowMinutes(): number {

@@ -93,3 +93,33 @@
   color: var(--paper-faint);
   font-size: 14px;
 }
+
+// ── Relative labels + Now divider ────────────────────────────────────────
+
+.sch-rel {
+  font-size: 11px;
+  color: var(--paper-dim);
+  margin-top: 1px;
+}
+
+.sch-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 14px;
+}
+
+.sch-now-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #EE4434;
+}
+
+.sch-now-line {
+  flex: 1;
+  height: 2px;
+  background: #EE4434;
+  border-radius: 1px;
+}
