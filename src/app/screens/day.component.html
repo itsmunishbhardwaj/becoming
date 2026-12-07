@@ -135,4 +135,9 @@
       (noteSave)="saveNote($event.goalId, $event.value)">
     </app-day-panels>
   </app-gc-frame>
+
+  @if (activeGoals().length > 0) {
+    <app-log-blob (clicked)="logSheetOpen.set(true)" />
+    <app-log-sheet [open]="logSheetOpen()" (close)="logSheetOpen.set(false)" (saved)="onLogged()" />
+  }
 }

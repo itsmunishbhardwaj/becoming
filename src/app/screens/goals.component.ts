@@ -2,6 +2,7 @@ import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { advanceGoal } from '../core/rounds';
+import { getStreaks } from '../core/streaks';
 import { momentum } from '../core/adherence';
 import { generateInsights } from '../core/insights';
 import { todayLocalISO } from '../core/date';
@@ -49,6 +50,7 @@ export class GoalsComponent implements OnInit {
         n: logs.filter((l) => l.events.some((e) => e.goalId === g.id)).length,
         unit: 'days marked',
       },
+      streak: getStreaks(g.id, logs, this.todayISO).current,
     }));
   });
 
