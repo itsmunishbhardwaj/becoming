@@ -6,7 +6,7 @@ import { getStreaks } from '../core/streaks';
 import { momentum } from '../core/adherence';
 import { generateInsights } from '../core/insights';
 import { todayLocalISO } from '../core/date';
-import type { InsightQuestion } from '../core/types';
+import type { GoalLevel, InsightQuestion } from '../core/types';
 import type { Log } from '../core/types';
 import { GoalCardComponent, type EnrichedGoal } from '../components/goal-card.component';
 import { InsightCardComponent } from '../components/insight-card.component';
@@ -43,7 +43,8 @@ export class GoalsComponent implements OnInit {
 
   readonly enriched = computed<EnrichedGoal[]>(() => {
     const logs = this.rawLogs();
-    return this.store.goals().map((g) => ({
+    // Ladder goals live in the ladder section, not the flat list.
+    return this.store.goals().filter((g) => !g.level).map((g) => ({
       ...g,
       momentum: momentum({ goal: g, logs, asOf: this.todayISO }),
       headline: {
@@ -53,6 +54,29 @@ export class GoalsComponent implements OnInit {
       streak: getStreaks(g.id, logs, this.todayISO).current,
     }));
   });
+
+  // Ladder rungs in game order, top-down. Only rungs with goals render.
+  readonly LADDER: { key: GoalLevel; label: string }[] = [
+    { key: 'vision',     label: 'Vision' },
+    { key: 'year',       label: '1-Year Goals' },
+    { key: 'month',      label: '1-Month Projects' },
+    { key: 'lever',      label: 'Daily Levers' },
+    { key: 'constraint', label: 'Constraints' },
+  ];
+
+  readonly ladder = computed(() => {
+    const goals = this.store.goals();
+    return this.LADDER
+      .map((rung) => ({
+        ...rung,
+        goals: goals
+          .filter((g) => g.level === rung.key)
+          .map((g) => ({ ...g, parentName: goals.find((p) => p.id === g.parentGoalId)?.name ?? null })),
+      }))
+      .filter((rung) => rung.goals.length > 0);
+  });
+
+  readonly hasLadder = computed(() => this.ladder().length > 0);
 
   readonly insights = computed<InsightQuestion[]>(() =>
     generateInsights({ goals: this.store.goals(), logs: this.rawLogs(), today: this.todayISO }),
