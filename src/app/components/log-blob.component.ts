@@ -19,6 +19,10 @@ import { Component, Output, EventEmitter } from '@angular/core';
       display: flex; align-items: center; justify-content: center;
       z-index: 100;
     }
+    /* Phones: float above the 64px bottom nav instead of behind it. */
+    @media (max-width: 767px) {
+      button { bottom: calc(64px + env(safe-area-inset-bottom) + 16px); }
+    }
   `],
   template: `<button aria-label="log your day" (click)="clicked.emit()">+</button>`,
 })
