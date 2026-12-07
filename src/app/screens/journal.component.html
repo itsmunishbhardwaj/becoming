@@ -68,7 +68,24 @@
 
     </app-ui-card>
 
-    <!-- ── Filter bar ─────────────────────────────────────────────────────── -->
+    <!-- ── Heat strip: last 5 weeks, tap a day to filter ────────────────── -->
+    <div class="heat-strip">
+      @for (h of heatDays(); track h.iso) {
+        <button type="button" class="heat-cell"
+                [class.heat-cell--on]="h.has"
+                [class.heat-cell--sel]="filterDate() === h.iso"
+                [attr.title]="h.iso"
+                (click)="toggleDateFilter(h.iso)">
+          <span class="heat-dot"></span>
+        </button>
+      }
+    </div>
+
+    <!-- ── Filter bar (desktop) / sheet trigger (phones) ────────────────── -->
+    <button type="button" class="filter-fab" (click)="filterSheetOpen.set(true)">
+      Filters@if (hasFilters()) { <span class="filter-fab-badge"></span> }
+    </button>
+
     <div class="filter-bar">
       <select class="filter-select" [ngModel]="filterGoalId()" (ngModelChange)="filterGoalId.set($event)">
         <option value="">All goals</option>
@@ -88,6 +105,40 @@
         <app-ui-button variant="ghost" size="sm" (click)="clearFilters()">Clear</app-ui-button>
       }
     </div>
+
+    <!-- Phone filter sheet -->
+    @if (filterSheetOpen()) {
+      <div class="filter-sheet-backdrop" (click)="filterSheetOpen.set(false)">
+        <div class="filter-sheet" (click)="$event.stopPropagation()">
+          <div class="filter-sheet-title">Filters</div>
+          <label class="filter-sheet-label">Goal</label>
+          <select class="filter-select" [ngModel]="filterGoalId()" (ngModelChange)="filterGoalId.set($event)">
+            <option value="">All goals</option>
+            @for (g of activeGoals(); track g.id) {
+              <option [value]="g.id">{{ g.name }}</option>
+            }
+          </select>
+          <label class="filter-sheet-label">Prompt</label>
+          <select class="filter-select" [ngModel]="filterPrompt()" (ngModelChange)="filterPrompt.set($event)">
+            <option value="">All prompts</option>
+            @for (p of PROMPTS; track p.key) {
+              <option [value]="p.key">{{ p.label }}</option>
+            }
+          </select>
+          @if (filterDate()) {
+            <div class="filter-sheet-date">Day: {{ filterDate() }}
+              <button type="button" class="filter-sheet-clear" (click)="filterDate.set('')">clear</button>
+            </div>
+          }
+          <div class="filter-sheet-actions">
+            @if (hasFilters()) {
+              <app-ui-button variant="ghost" size="sm" (click)="clearFilters()">Clear all</app-ui-button>
+            }
+            <app-ui-button size="sm" (click)="filterSheetOpen.set(false)">Done</app-ui-button>
+          </div>
+        </div>
+      </div>
+    }
 
     <!-- ── Entry list ─────────────────────────────────────────────────────── -->
     @if (loading()) {

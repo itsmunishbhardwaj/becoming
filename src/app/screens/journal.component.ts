@@ -10,7 +10,7 @@ import { UiEmptyStateComponent } from '../ui/empty-state.component';
 import { StoreService } from '../services/store.service';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
-import { todayLocalISO } from '../core/date';
+import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import type { Goal, JournalEntry } from '../core/types';
 
 const PROMPTS = [
@@ -57,6 +57,22 @@ export class JournalComponent implements OnInit {
   // ── Filter state ──────────────────────────────────────────────────────────
   readonly filterGoalId  = signal<string>('');
   readonly filterPrompt  = signal<string>('');
+  readonly filterDate    = signal<string>('');
+  readonly filterSheetOpen = signal(false);
+
+  /** Last 35 days, oldest first, for the heat strip. */
+  readonly heatDays = computed(() => {
+    const have = new Set(this.entries().map((e) => e.date));
+    const today = todayLocalISO();
+    return Array.from({ length: 35 }, (_, i) => {
+      const iso = addDaysLocalISO(today, i - 34);
+      return { iso, has: have.has(iso) };
+    });
+  });
+
+  toggleDateFilter(iso: string): void {
+    this.filterDate.set(this.filterDate() === iso ? '' : iso);
+  }
 
   // ── Entries ───────────────────────────────────────────────────────────────
   readonly entries    = signal<JournalEntry[]>([]);
@@ -81,12 +97,13 @@ export class JournalComponent implements OnInit {
     return this.entries().filter((e) => {
       if (gid && !e.goalIds.includes(gid)) return false;
       if (p   && e.prompt !== p)           return false;
+      if (this.filterDate() && e.date !== this.filterDate()) return false;
       return true;
     });
   });
 
   readonly hasFilters = computed(() =>
-    !!this.filterGoalId() || !!this.filterPrompt(),
+    !!this.filterGoalId() || !!this.filterPrompt() || !!this.filterDate(),
   );
 
   // ── Debounce handle ───────────────────────────────────────────────────────
@@ -234,6 +251,7 @@ export class JournalComponent implements OnInit {
   clearFilters(): void {
     this.filterGoalId.set('');
     this.filterPrompt.set('');
+    this.filterDate.set('');
   }
 
   // ── Template helpers ──────────────────────────────────────────────────────
