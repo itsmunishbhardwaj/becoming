@@ -193,5 +193,7 @@
 
 
 .content--bottom {
+  // Keep content clear of the iPhone status bar in standalone/PWA mode.
+  padding-top: calc(env(safe-area-inset-top) + 10px);
   padding-bottom: calc(64px + env(safe-area-inset-bottom));
 }
