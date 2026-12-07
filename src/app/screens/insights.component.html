@@ -9,6 +9,20 @@
       <app-ui-empty-state kicker="No active goals yet" message="Once you begin something, its streaks, momentum and stats will show up here.">
       </app-ui-empty-state>
     } @else {
+      <!-- This week summary -->
+      <app-ui-card class="stat-card week-card">
+        <div class="section-kicker">This week</div>
+        <div class="week-line">
+          {{ weekSummary().days }} of 7 days marked &middot; {{ weekSummary().marks }} mark{{ weekSummary().marks === 1 ? '' : 's' }}
+        </div>
+        @if (bestWeekday(); as bw) {
+          <div class="meta-line">
+            <span class="meta-label">Best day</span>
+            <span class="meta-value">{{ bw }}</span>
+          </div>
+        }
+      </app-ui-card>
+
       <div class="stat-cards-list">
         @for (gs of goalStats(); track gs.goal.id) {
           <app-ui-card class="stat-card">
@@ -26,6 +40,13 @@
                   <div class="stat-label">{{ s.label }}</div>
                   <div class="stat-value" [style.color]="s.accent || null">{{ s.value }}</div>
                 </div>
+              }
+            </div>
+
+            <!-- 30-day sparkline -->
+            <div class="spark" aria-hidden="true">
+              @for (on of gs.last30; track $index) {
+                <span class="spark-cell" [class.spark-cell--on]="on" [style.background]="on ? gs.color : null"></span>
               }
             </div>
 

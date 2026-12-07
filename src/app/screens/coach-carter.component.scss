@@ -481,3 +481,36 @@
     padding: 32px;
   }
 }
+
+.coach-context {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.coach-context-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+.goal-select--inline {
+  flex: 1;
+  min-width: 0;
+}
+
+.talk-card .talk-text {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  color: var(--paper-ink);
+  line-height: 1.5;
+}
+
+.talk-card .talk-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--paper-ink);
+}

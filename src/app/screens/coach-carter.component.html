@@ -8,22 +8,35 @@
 
       <h1 class="h1">Coach Carter</h1>
 
-      <!-- Goal picker -->
       @if (loading()) {
         <p class="state-msg">Loading…</p>
       } @else if (activeGoals().length === 0) {
         <p class="state-msg">No active goals yet. <a routerLink="/create">Create one →</a></p>
       } @else {
-        <div class="section-kicker">Goal</div>
-        <select
-          class="goal-select"
-          [ngModel]="selectedGoalId()"
-          (ngModelChange)="selectedGoalId.set($event)"
-        >
-          @for (g of activeGoals(); track g.id) {
-            <option [value]="g.id">{{ g.name }}</option>
-          }
-        </select>
+        <!-- Goal as context header, not a gate -->
+        <div class="coach-context">
+          <label class="coach-context-label" for="cc-goal">Coaching</label>
+          <select
+            id="cc-goal"
+            class="goal-select goal-select--inline"
+            [ngModel]="selectedGoalId()"
+            (ngModelChange)="selectedGoalId.set($event)"
+          >
+            @for (g of activeGoals(); track g.id) {
+              <option [value]="g.id">{{ g.name }}</option>
+            }
+          </select>
+        </div>
+
+        <!-- Check-ins: Carter lives on WhatsApp -->
+        <app-ui-card class="talk-card">
+          <div class="section-kicker">Check-ins</div>
+          <p class="talk-text">
+            Carter checks in with you on WhatsApp: morning nudge, midday pulse, evening review.
+            What you reply there shapes tomorrow's plan.
+          </p>
+          <a routerLink="/link" class="talk-link">Manage the WhatsApp connection →</a>
+        </app-ui-card>
 
         <!-- Plan placeholder -->
         <app-ui-card class="plan-block">

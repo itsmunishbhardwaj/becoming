@@ -25,6 +25,25 @@
       <p class="muted">Loading…</p>
     } @else {
 
+      <!-- Explainer: what Carter does here -->
+      @if (!explainerDismissed()) {
+        <app-ui-card class="plan-card plan-intro">
+          <div class="card__head">
+            <div class="kicker">How this works</div>
+            <button type="button" class="intro-close" (click)="dismissExplainer()" aria-label="Dismiss">✕</button>
+          </div>
+          <p class="muted">
+            Carter builds your day from your goals. Give items an estimate below, and he proposes
+            time blocks around whatever is already on your calendar — you review the proposal
+            and lock it in.
+          </p>
+          <p class="muted plan-intro-stats">
+            Right now: {{ readyItems().length }} item{{ readyItems().length === 1 ? '' : 's' }} ready to place,
+            {{ formatMinutes(freeMinutes()) }} free {{ availability()?.calendarConnected ? 'around your calendar' : 'in your day hours' }}.
+          </p>
+        </app-ui-card>
+      }
+
       <!-- Proposal -->
       @if (proposal(); as p) {
         <app-ui-card class="plan-card card--proposal">
