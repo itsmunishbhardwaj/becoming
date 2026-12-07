@@ -74,7 +74,14 @@ export class StoreService {
   }
   saveJournal = saveJournal;
   listIdentityDocs(): Promise<import('../core/store').IdentityDoc[]> {
-    return DEMO_MODE ? Promise.resolve([]) : listIdentityDocs();
+    if (DEMO_MODE) {
+      const now = new Date().toISOString();
+      return Promise.resolve([
+        { kind: 'anti_vision', body: 'Same job, same loop, three years older. Evenings gone to the phone, the project still "next month", the gym a membership I pay for but never visit.', updatedAt: now },
+        { kind: 'vision_3y', body: 'Work for myself on something people pay for. Strong enough to play with my kids without getting winded. Dinner with the family most nights, phone in a drawer.', updatedAt: now },
+      ]);
+    }
+    return listIdentityDocs();
   }
   saveIdentityDoc(kind: import('../core/store').IdentityKind, body: string): Promise<void> {
     return DEMO_MODE ? Promise.resolve() : saveIdentityDoc(kind, body);

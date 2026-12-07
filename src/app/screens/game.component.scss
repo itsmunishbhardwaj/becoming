@@ -1,0 +1,119 @@
+:host { display: block; }
+
+.game-page {
+  min-height: 100vh;
+  background: var(--surface-0);
+  color: var(--paper-ink);
+  font-family: var(--font-sans);
+  padding:
+    clamp(28px, 4vw, 56px)
+    clamp(20px, 4vw, 64px)
+    120px;
+  box-sizing: border-box;
+}
+
+.game-container {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  margin-bottom: 10px;
+}
+
+.game-title {
+  font-size: 26px;
+  font-weight: 600;
+  margin: 0 0 10px;
+  line-height: 1.25;
+}
+
+.game-line {
+  color: var(--paper-dim);
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0 0 24px;
+}
+
+.state-msg {
+  color: var(--paper-faint);
+  font-size: 14px;
+}
+
+.ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rung { display: block; }
+
+.rung--anti {
+  border-left: 3px solid #c0392b;
+}
+
+.rung--empty {
+  opacity: 0.75;
+}
+
+.rung-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  margin-bottom: 8px;
+}
+
+.rung-text {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--paper-ink);
+  white-space: pre-wrap;
+}
+
+.rung-goals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rung-goal {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  text-decoration: none;
+  color: var(--paper-ink);
+  font-size: 15px;
+}
+
+.rung-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  align-self: center;
+}
+
+.rung-parent {
+  font-size: 12px;
+  color: var(--paper-faint);
+}
+
+.rung-empty {
+  font-size: 14px;
+  color: var(--paper-dim);
+
+  a { color: var(--paper-ink); }
+}
+
+.board-count {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--paper-faint);
+}
