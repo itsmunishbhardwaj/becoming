@@ -54,6 +54,29 @@
         </a>
       </div>
     }
+
+    @if (hasLadder()) {
+      <div class="section-label">Your ladder</div>
+      <app-ui-card class="ladder-card" [pad]="false">
+        <div class="ladder-list">
+          @for (rung of ladder(); track rung.key) {
+            <div class="ladder-rung">
+              <div class="ladder-rung-label">{{ rung.label }}</div>
+              @for (g of rung.goals; track g.id) {
+                <a class="ladder-goal" [routerLink]="['/goal', g.id]">
+                  <span class="ladder-dot" [style.background]="g.color || 'var(--paper-ink)'"></span>
+                  <span class="ladder-goal-name">{{ g.name }}</span>
+                  @if (g.parentName) {
+                    <span class="ladder-parent">→ {{ g.parentName }}</span>
+                  }
+                </a>
+              }
+            </div>
+          }
+        </div>
+      </app-ui-card>
+    }
+
   </main>
 
   <!-- Footer — activity grid -->

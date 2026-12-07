@@ -6,7 +6,7 @@ import { CATS } from '../core/tokens';
 import { autoPickColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
 import { buildRounds } from '../core/goalTypes/simple';
-import type { Goal } from '../core/types';
+import type { Goal, GoalLevel } from '../core/types';
 import { ColorWheelComponent } from '../components/color-wheel.component';
 
 function slugify(s: string): string {
@@ -38,6 +38,25 @@ export class QuickCreateComponent implements OnInit {
   endDate = signal(endOfYearISO());
   timeMode = signal<'none' | 'allday' | 'specific'>('none');
   goalTime = signal('');
+  level = signal<GoalLevel | ''>('');
+  parentGoalId = signal('');
+
+  readonly LEVELS: { value: GoalLevel; label: string }[] = [
+    { value: 'vision',     label: 'Vision' },
+    { value: 'year',       label: '1-Year Goal' },
+    { value: 'month',      label: '1-Month Project' },
+    { value: 'lever',      label: 'Daily Lever' },
+    { value: 'constraint', label: 'Constraint' },
+  ];
+
+  /** A rung hangs off the rung above it: year goals hang off visions, months off years, etc. */
+  parentOptions(): Goal[] {
+    const order: GoalLevel[] = ['vision', 'year', 'month', 'lever'];
+    const lvl = this.level();
+    if (!lvl || lvl === 'vision') return [];
+    const parentLevel = lvl === 'constraint' ? 'lever' : order[order.indexOf(lvl as (typeof order)[number]) - 1];
+    return this.store.goals().filter((g) => g.level === parentLevel);
+  }
   ambition = signal('');
   error = signal('');
   saving = signal(false);
@@ -97,6 +116,8 @@ export class QuickCreateComponent implements OnInit {
         howWeGetThere: '',
         indicators: { right: [], wrong: [], stall: [] },
         goalTime: this.timeMode() === 'allday' ? 'allday' : (this.timeMode() === 'specific' ? this.goalTime() || null : null),
+        level: this.level() || null,
+        parentGoalId: this.parentGoalId() || null,
       };
 
       await this.store.saveGoal(goal);
