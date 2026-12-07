@@ -45,6 +45,20 @@ export class PlanComponent implements OnInit, OnDestroy {
     return t ? elapsedMinutes(t.started_at, this.now()) : 0;
   });
 
+  // Explainer card (dismissable, remembered)
+  readonly explainerDismissed = signal<boolean>(
+    typeof localStorage !== 'undefined' && localStorage.getItem('becoming-plan-intro') === '1',
+  );
+
+  dismissExplainer(): void {
+    this.explainerDismissed.set(true);
+    try { localStorage.setItem('becoming-plan-intro', '1'); } catch { /* private mode */ }
+  }
+
+  readonly freeMinutes = computed(() =>
+    (this.availability()?.free ?? []).reduce((sum, w) => sum + w.minutes, 0),
+  );
+
   readonly clock = clock;
   readonly formatMinutes = formatMinutes;
   private tick?: ReturnType<typeof setInterval>;
