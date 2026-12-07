@@ -34,7 +34,15 @@ export const DEMO_GOALS: Goal[] = [
   demoGoal({ id: 'demo-deep', name: 'Deep work', cat: 'career', goalTime: '09:30' }),
   demoGoal({ id: 'demo-read', name: 'Read 20 pages', cat: 'reading', goalTime: 'allday' }),
   demoGoal({ id: 'demo-meditate', name: 'Meditate', cat: 'creativity' }),
+  demoGoal({ id: 'demo-vision', name: 'Work for myself, strong body, present family', cat: 'career' }),
+  demoGoal({ id: 'demo-year', name: 'Ship the side project to 100 users', cat: 'career', level: 'year', parentGoalId: 'demo-vision' }),
+  demoGoal({ id: 'demo-month', name: 'Close the beta in March', cat: 'career', level: 'month', parentGoalId: 'demo-year' }),
+  demoGoal({ id: 'demo-lever', name: 'No phone before deep work', cat: 'career', level: 'constraint', parentGoalId: 'demo-deep' }),
 ];
+DEMO_GOALS.find((g) => g.id === 'demo-vision')!.level = 'vision';
+DEMO_GOALS.find((g) => g.id === 'demo-deep')!.level = 'lever';
+DEMO_GOALS.find((g) => g.id === 'demo-deep')!.parentGoalId = 'demo-month';
+DEMO_GOALS.find((g) => g.id === 'demo-gym')!.level = 'lever';
 
 /** Deterministic hash so the demo calendar looks the same on every load. */
 function seedOf(s: string): number {

@@ -138,3 +138,50 @@
 .year-card { max-width: 640px; }
 
 .footer-count { font-size: 12px; color: var(--paper-faint); margin-top: var(--sp-2); }
+
+// ── Ladder ────────────────────────────────────────────────────────────────────
+
+.ladder-card { display: block; }
+
+.ladder-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ladder-rung {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--paper-line);
+
+  &:last-child { border-bottom: none; }
+}
+
+.ladder-rung-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  margin-bottom: 6px;
+}
+
+.ladder-goal {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  text-decoration: none;
+  color: var(--paper-ink);
+  font-size: 15px;
+}
+
+.ladder-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  align-self: center;
+}
+
+.ladder-parent {
+  font-size: 12px;
+  color: var(--paper-faint);
+}

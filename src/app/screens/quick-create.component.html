@@ -55,6 +55,41 @@
       }
     </div>
 
+    <!-- Ladder level -->
+    <div class="field">
+      <label class="field-label" for="goal-level">Ladder rung (optional)</label>
+      <select
+        id="goal-level"
+        class="field-input"
+        [ngModel]="level()"
+        (ngModelChange)="level.set($event); parentGoalId.set('')"
+        name="goalLevel"
+      >
+        <option value="">Not on the ladder</option>
+        @for (l of LEVELS; track l.value) {
+          <option [value]="l.value">{{ l.label }}</option>
+        }
+      </select>
+    </div>
+
+    @if (level() && parentOptions().length > 0) {
+      <div class="field">
+        <label class="field-label" for="goal-parent">Moves toward</label>
+        <select
+          id="goal-parent"
+          class="field-input"
+          [ngModel]="parentGoalId()"
+          (ngModelChange)="parentGoalId.set($event)"
+          name="goalParent"
+        >
+          <option value="">No parent</option>
+          @for (g of parentOptions(); track g.id) {
+            <option [value]="g.id">{{ g.name }}</option>
+          }
+        </select>
+      </div>
+    }
+
     <!-- End date -->
     <div class="field">
       <label class="field-label" for="goal-end">End date</label>
