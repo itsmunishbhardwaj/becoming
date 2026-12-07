@@ -144,7 +144,10 @@
 .bottom-nav {
   position: fixed;
   bottom: 0; left: 0; right: 0;
-  height: calc(60px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  // 64px of usable bar above the home-indicator inset, so every tab is a
+  // >=48px tap target and the bar clears the system gesture area.
+  height: calc(64px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--paper-card);
   border-top: 1px solid var(--paper-line);
@@ -162,15 +165,15 @@
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  gap: 3px;
+  gap: 4px;
   position: relative;
-  min-width: 0;
+  min-width: 48px;
   color: var(--paper-faint);
 }
 
 .bottom-icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 }
 
@@ -190,5 +193,5 @@
 
 
 .content--bottom {
-  padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
 }
