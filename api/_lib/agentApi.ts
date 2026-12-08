@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { handleChat } from './chat';
 import { serviceSupabase, userIdFromAuthHeader } from './supabase';
 import { generateApiKey, userIdFromApiKey } from './apiKeys';
 import { runTool, TOOL_SCHEMAS } from './carter';
@@ -158,6 +159,7 @@ export async function handleAgentApi(req: VercelRequest, res: VercelResponse): P
   if (!seg && req.url) {
     seg = req.url.split('?')[0].replace(/^\/api\/agent\/?/, '').replace(/\/$/, '');
   }
+  if (seg === 'chat') return handleChat(req, res);
   if (seg === 'tools') return handleTools(req, res);
   if (seg === 'keys') return handleKeys(req, res);
   if (seg === 'debug') return handleDebug(req, res);

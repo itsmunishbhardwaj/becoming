@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { randomUUID } from 'node:crypto';
-import { serviceSupabase, userIdFromAuthHeader } from '../_lib/supabase';
-import { runCarter, type CarterMessage } from '../_lib/carter';
+import { serviceSupabase, userIdFromAuthHeader } from './supabase';
+import { runCarter, type CarterMessage } from './carter';
 
 const HISTORY_LIMIT = 20;
 const MAX_MESSAGE = 4000;
@@ -12,8 +12,9 @@ const MAX_MESSAGE = 4000;
  * POST { message } → { reply }
  * Uses the same runCarter brain and tools as Telegram. History is shared with the
  * user's linked Telegram chat when there is one, otherwise it is kept under web:<userId>.
+ * Routed through the /api/agent catch-all (Hobby plan caps deployments at 12 functions).
  */
-export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
+export async function handleChat(req: VercelRequest, res: VercelResponse): Promise<void> {
   const userId = await userIdFromAuthHeader(req.headers['authorization'] as string | undefined);
   if (!userId) { res.status(401).json({ error: 'Unauthorized' }); return; }
   const sb = serviceSupabase();
