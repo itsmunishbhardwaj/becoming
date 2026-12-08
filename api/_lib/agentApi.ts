@@ -156,7 +156,10 @@ export async function handleAgentApi(req: VercelRequest, res: VercelResponse): P
   const raw = (req.query as Record<string, unknown>)['path'];
   let seg = Array.isArray(raw) ? raw.join('/') : typeof raw === 'string' ? raw : '';
   if (!seg && req.url) {
-    seg = req.url.split('?')[0].replace(/^\/api\/agent\/?/, '').replace(/\/$/, '');
+    // Rewritten URLs (vercel.json, e.g. /api/chat → /api/agent/chat) can keep the
+    // original path in req.url, so normalize both shapes to bare segments.
+    seg = req.url.split('?')[0].replace(/^\/api\/agent\/?/, '').replace(/\/+$/, '').replace(/^\/+/, '');
+    if (seg === 'api/chat') seg = 'chat';
   }
   if (seg === 'tools') return handleTools(req, res);
   if (seg === 'keys') return handleKeys(req, res);
