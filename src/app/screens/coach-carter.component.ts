@@ -41,15 +41,29 @@ export class CoachCarterComponent implements OnInit {
   readonly composingForGoal  = signal<Goal | null>(null);
   readonly readingContract   = signal<Contract | null>(null);
 
-  // ── chat + panels ───────────────────────────────────────────────────────
-  readonly panel         = signal<'goal' | 'plans'>('goal');
+  // ── chat + sheets ───────────────────────────────────────────────────────
+  readonly sheet         = signal<'none' | 'plans' | 'goal' | 'contracts'>('none');
+  readonly plusOpen      = signal(false);
   readonly chatMessages  = signal<ChatMessage[]>([]);
   readonly chatLoading   = signal(true);
   readonly chatBusy      = signal(false);
   readonly chatError     = signal<string | null>(null);
   chatInput = '';
 
-  setPanel(p: 'goal' | 'plans'): void { this.panel.set(p); }
+  readonly sheetTitle = computed(() => ({
+    none: '', plans: 'My plans', goal: 'Coach a goal', contracts: 'Contracts',
+  })[this.sheet()]);
+
+  openSheet(s: 'plans' | 'goal' | 'contracts'): void { this.sheet.set(s); this.plusOpen.set(false); }
+  closeSheet(): void { this.sheet.set('none'); }
+  togglePlus(): void { this.plusOpen.update(v => !v); }
+
+  /** Shortcut buttons under the chat: they just say it for him. */
+  quick(text: string): void {
+    if (this.chatBusy()) return;
+    this.chatInput = text;
+    void this.sendChat();
+  }
 
   signContract(): void {
     const g = this.selectedGoal();
@@ -167,6 +181,7 @@ export class CoachCarterComponent implements OnInit {
 
   backToMain(): void {
     this.view.set('main');
+    this.closeSheet();
     this.composingForGoal.set(null);
     this.readingContract.set(null);
     this.signing.set(false);
