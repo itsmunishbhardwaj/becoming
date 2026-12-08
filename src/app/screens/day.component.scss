@@ -223,6 +223,20 @@ $gutter: 56px;
 
 .tg-slot--missed .tg-slot-name { font-weight: 500; }
 
+// Planner blocks added from the UI: solid ink, white text (same rule as goal chips).
+.tg-slot--block {
+  background: var(--paper-ink, #2B2B2B);
+  color: #fff;
+  border: none;
+  box-shadow: none;
+}
+
+// Actual entries added by time: one neutral colour, like unlinked did entries.
+.tg-event--actual {
+  background: #696969;
+  color: #fff;
+}
+
 .tg-did-check { font-size: 11px; margin-right: 3px; }
 
 // ── Discrepancy prompt (tap a planned block) ──────────────────────────────

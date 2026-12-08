@@ -96,7 +96,7 @@
                 <div class="tg-hourlabel">{{ hourLabel(h) }}</div>
               }
             </div>
-            <div class="tg-daycol" [class.tg-daycol--today]="isToday()" (click)="closePrompt()">
+            <div class="tg-daycol" [class.tg-daycol--today]="isToday()" (click)="onGridClick($event)">
               <div class="tg-mid"></div>
 
               <!-- Planned lane: the plan as made -->
@@ -109,6 +109,17 @@
                      (click)="toggleSlot(slot); $event.stopPropagation()">
                   <span class="tg-slot-name">{{ slot.goal.name }}</span>
                   <span class="tg-slot-time">{{ slotTimeRange(slot) }}@if (slotState(slot) === 'missed') { · didn't happen}</span>
+                </div>
+              }
+
+              <!-- Planned lane: timed blocks added from the planner (same /api/plan Carter uses) -->
+              @for (b of planBlocks(); track b.id) {
+                <div class="tg-slot tg-slot--plan tg-slot--block"
+                     [style.top.px]="blockTop(b)"
+                     [style.height.px]="blockHeight(b)"
+                     (click)="$event.stopPropagation()">
+                  <span class="tg-slot-name">{{ b.title }}</span>
+                  <span class="tg-slot-time">{{ blockTimeRange(b) }}</span>
                 </div>
               }
 
@@ -134,6 +145,81 @@
                      (click)="onDidTap(d)">
                   <span class="tg-event-name">@if (!d.goalId) {<span class="tg-did-check">&#9744;</span> }{{ d.text }}</span>
                   <span class="tg-event-dur">{{ didTimeRange(d) }}</span>
+                </div>
+              }
+
+              <!-- Actual lane: entries added by time via the planner API -->
+              @for (a of actuals(); track a.id) {
+                <div class="tg-event tg-event--act tg-event--actual"
+                     [style.top.px]="actualTop(a)"
+                     [style.height.px]="actualHeight(a)"
+                     (click)="onActualTap(a); $event.stopPropagation()">
+                  <span class="tg-event-name">{{ a.label }}</span>
+                  <span class="tg-event-dur">{{ actualTimeRange(a) }}</span>
+                </div>
+              }
+
+              <!-- Empty-slot add prompt: tap the grid, Planned on the left half, Actual on the right -->
+              @if (addPrompt(); as ap) {
+                <div class="did-prompt" [style.top.px]="ap.top" (click)="$event.stopPropagation()">
+                  <div class="did-prompt-title">Add to your day</div>
+                  <div class="did-prompt-btns">
+                    <button type="button" class="did-btn" [class.did-btn--primary]="ap.lane === 'plan'" (click)="setAddLane('plan')">Planned</button>
+                    <button type="button" class="did-btn" [class.did-btn--primary]="ap.lane === 'actual'" (click)="setAddLane('actual')">Actual</button>
+                  </div>
+                  <div class="did-prompt-when">
+                    <label for="add-what">{{ ap.lane === 'plan' ? 'Plan what?' : 'What happened?' }}</label>
+                    <input id="add-what" type="text" [(ngModel)]="addTitle" placeholder="Title">
+                  </div>
+                  <div class="did-prompt-when">
+                    <label for="add-start">Start</label>
+                    <input id="add-start" type="time" [(ngModel)]="addStart">
+                  </div>
+                @if (ap.lane === 'plan') {
+                  <div class="did-prompt-when">
+                    <label for="add-dur">Minutes</label>
+                    <input id="add-dur" type="number" min="5" max="480" step="5" [(ngModel)]="addDur">
+                  </div>
+                } @else {
+                  <div class="did-prompt-when">
+                    <label for="add-end">End</label>
+                    <input id="add-end" type="time" [(ngModel)]="addEnd">
+                  </div>
+                }
+                  @if (addError(); as addErr) {
+                    <div class="did-prompt-sub">{{ addErr }}</div>
+                  }
+                  <div class="did-prompt-btns">
+                    <button type="button" class="did-btn did-btn--primary" [disabled]="!addTitle.trim()" (click)="saveAdd()">Save</button>
+                    <button type="button" class="did-btn" (click)="closeAddPrompt()">Cancel</button>
+                  </div>
+                </div>
+              }
+
+              <!-- Edit an actual entry: when it happened, or remove it -->
+              @if (editingActual(); as ea) {
+                <div class="did-prompt" [style.top.px]="actualTop(ea) + actualHeight(ea) + 4" (click)="$event.stopPropagation()">
+                  <div class="did-prompt-title">Edit actual</div>
+                  <div class="did-prompt-when">
+                    <label for="edit-what">What was it?</label>
+                    <input id="edit-what" type="text" [(ngModel)]="editLabel">
+                  </div>
+                  <div class="did-prompt-when">
+                    <label for="edit-start">Start</label>
+                    <input id="edit-start" type="time" [(ngModel)]="editStart">
+                  </div>
+                  <div class="did-prompt-when">
+                    <label for="edit-end">End</label>
+                    <input id="edit-end" type="time" [(ngModel)]="editEnd">
+                  </div>
+                  @if (actualError(); as actErr) {
+                    <div class="did-prompt-sub">{{ actErr }}</div>
+                  }
+                  <div class="did-prompt-btns">
+                    <button type="button" class="did-btn did-btn--primary" [disabled]="!editLabel.trim()" (click)="saveActualEdit()">Save</button>
+                    <button type="button" class="did-btn" (click)="deleteActualEntry()">Delete</button>
+                    <button type="button" class="did-btn" (click)="closeEditActual()">Cancel</button>
+                  </div>
                 </div>
               }
 

@@ -64,6 +64,31 @@ export class PlannerService {
   scheduleItem(itemId: string, patch: { due_on?: string | null; estimate_min?: number }) {
     return this.call<ReadyItem>('schedule_item', { item_id: itemId, ...patch });
   }
+  addBlock(p: { title: string; date?: string; start: string; duration_min?: number }) {
+    return this.call<PlanBlock>('add_block', p);
+  }
+  logActual(p: { label: string; date?: string; start: string; end?: string }) {
+    return this.call<TimeEntry>('log_actual', p);
+  }
+  updateActual(entryId: string, patch: { label?: string; start?: string; end?: string }) {
+    return this.call<TimeEntry>('update_actual', { entry_id: entryId, ...patch });
+  }
+  deleteActual(entryId: string) {
+    return this.call<{ deleted: boolean }>('delete_actual', { entry_id: entryId });
+  }
+
+  /** Finished time entries for one local day (RLS covers the read). */
+  async actuals(date: string): Promise<TimeEntry[]> {
+    const from = new Date(`${date}T00:00:00`);
+    const to = new Date(from); to.setDate(to.getDate() + 1);
+    const { data, error } = await supabase.from('time_entries')
+      .select('id,block_id,item_id,label,started_at,ended_at')
+      .gte('started_at', from.toISOString()).lt('started_at', to.toISOString())
+      .not('ended_at', 'is', null)
+      .order('started_at', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as TimeEntry[];
+  }
 
   // Reads that RLS already covers go straight to Supabase.
   async items(): Promise<ReadyItem[]> {
