@@ -106,7 +106,7 @@
                      [style.top.px]="slot.top"
                      [style.height.px]="slot.height"
                      [ngStyle]="slotStyles(slot)"
-                     (click)="toggleSlot(slot)">
+                     (click)="toggleSlot(slot); $event.stopPropagation()">
                   <span class="tg-slot-name">{{ slot.goal.name }}</span>
                   <span class="tg-slot-time">{{ slotTimeRange(slot) }}@if (slotState(slot) === 'missed') { · didn't happen}</span>
                 </div>
