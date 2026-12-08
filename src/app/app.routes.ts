@@ -15,7 +15,6 @@ import { TodoComponent }        from './screens/todo.component';
 import { ReviewComponent } from './screens/review.component';
 import { InsightsComponent }    from './screens/insights.component';
 import { CoachCarterComponent } from './screens/coach-carter.component';
-import { PlanComponent }        from './screens/plan.component';
 import { OnboardComponent }     from './screens/onboard.component';
 import { SettingsComponent }    from './screens/settings.component';
 import { WaLinkComponent }      from './screens/wa-link.component';
@@ -51,7 +50,7 @@ export const routes: Routes = [
       { path: 'journal/:id',    component: JournalComponent },
       { path: 'todo',           component: TodoComponent },
       { path: 'todo/:date',     component: TodoComponent },
-      { path: 'plan',           component: PlanComponent },
+      { path: 'plan',           redirectTo: 'coach-carter', pathMatch: 'full' },
       { path: 'insights',       component: InsightsComponent },
       { path: 'review',         component: ReviewComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },

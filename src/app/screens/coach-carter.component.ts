@@ -5,6 +5,8 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { UiCardComponent } from '../ui/card.component';
 import { UiButtonComponent } from '../ui/button.component';
+import { PlanComponent } from './plan.component';
+import { ChatService, type ChatMessage } from '../services/chat.service';
 import { StoreService } from '../services/store.service';
 import { AuthService } from '../services/auth.service';
 import { goalColor } from '../core/goalColor';
@@ -14,13 +16,17 @@ import type { Goal, Contract } from '../core/types';
 @Component({
   selector: 'app-coach-carter',
   standalone: true,
-  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent],
+  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent],
   templateUrl: './coach-carter.component.html',
   styleUrl: './coach-carter.component.scss',
 })
 export class CoachCarterComponent implements OnInit {
   readonly store = inject(StoreService);
   readonly auth  = inject(AuthService);
+  private readonly chat = inject(ChatService);
+
+  @ViewChild('chatLog', { static: false })
+  chatLog?: ElementRef<HTMLDivElement>;
 
   @ViewChild('sigCanvas', { static: false })
   sigCanvas?: ElementRef<HTMLCanvasElement>;
@@ -34,6 +40,55 @@ export class CoachCarterComponent implements OnInit {
   readonly userName          = signal('');
   readonly composingForGoal  = signal<Goal | null>(null);
   readonly readingContract   = signal<Contract | null>(null);
+
+  // ── chat + panels ───────────────────────────────────────────────────────
+  readonly panel         = signal<'goal' | 'plans'>('goal');
+  readonly chatMessages  = signal<ChatMessage[]>([]);
+  readonly chatLoading   = signal(true);
+  readonly chatBusy      = signal(false);
+  readonly chatError     = signal<string | null>(null);
+  chatInput = '';
+
+  setPanel(p: 'goal' | 'plans'): void { this.panel.set(p); }
+
+  signContract(): void {
+    const g = this.selectedGoal();
+    if (g) this.openCompose(g);
+  }
+
+  onChatEnter(ev: Event): void {
+    const e = ev as KeyboardEvent;
+    if (e.shiftKey) return;
+    e.preventDefault();
+    void this.sendChat();
+  }
+
+  async sendChat(): Promise<void> {
+    const text = this.chatInput.trim();
+    if (!text || this.chatBusy()) return;
+    this.chatInput = '';
+    this.chatError.set(null);
+    this.chatMessages.update(m => [...m, { role: 'user', content: text }]);
+    this.chatBusy.set(true);
+    this.scrollChat();
+    try {
+      const reply = await this.chat.send(text);
+      this.chatMessages.update(m => [...m, { role: 'assistant', content: reply }]);
+      // Carter may have changed goals or contracts: refresh what this page shows.
+      await this.store.loadGoals();
+      this.goals.set(this.store.goals());
+      try { this.contracts.set(await this.store.listContracts()); } catch { /* ignore */ }
+    } catch (e) {
+      this.chatError.set(e instanceof Error ? e.message : 'Carter could not answer.');
+    } finally {
+      this.chatBusy.set(false);
+      this.scrollChat();
+    }
+  }
+
+  private scrollChat(): void {
+    setTimeout(() => { const el = this.chatLog?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }, 0);
+  }
 
   // ── compose signals ─────────────────────────────────────────────────────
   readonly composingAction  = signal('');
@@ -72,6 +127,8 @@ export class CoachCarterComponent implements OnInit {
     const meta = session?.user?.user_metadata;
     this.userName.set(meta?.['full_name'] || meta?.['name'] || '');
 
+    void this.loadChat();
+
     try {
       const cs = await this.store.listContracts();
       this.contracts.set(cs);
@@ -82,6 +139,12 @@ export class CoachCarterComponent implements OnInit {
     if (this.activeGoals().length > 0 && !this.selectedGoalId()) {
       this.selectedGoalId.set(this.activeGoals()[0].id);
     }
+  }
+
+  private async loadChat(): Promise<void> {
+    try { this.chatMessages.set((await this.chat.history()) as ChatMessage[]); }
+    catch { /* empty chat is fine */ }
+    finally { this.chatLoading.set(false); this.scrollChat(); }
   }
 
   // ── navigation ───────────────────────────────────────────────────────────

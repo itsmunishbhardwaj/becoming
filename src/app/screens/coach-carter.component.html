@@ -8,6 +8,49 @@
 
       <h1 class="h1">Coach Carter</h1>
 
+      <!-- Chat: same Carter as on Telegram. Anything the buttons do, you can also just say. -->
+      <app-ui-card class="chat-card">
+        <div class="chat-log" #chatLog>
+          @if (chatLoading()) {
+            <p class="chat-empty">Loading…</p>
+          } @else if (chatMessages().length === 0) {
+            <p class="chat-empty">Ask Carter anything: coach me on a goal, plan my day, log what you did, start a new goal.</p>
+          }
+          @for (m of chatMessages(); track $index) {
+            <div class="chat-msg" [class.chat-msg--user]="m.role === 'user'">
+              <div class="chat-bubble">{{ m.content }}</div>
+            </div>
+          }
+          @if (chatBusy()) {
+            <div class="chat-msg"><div class="chat-bubble chat-bubble--typing">Carter is typing…</div></div>
+          }
+        </div>
+        @if (chatError(); as ce) { <div class="chat-error" role="alert">{{ ce }}</div> }
+        <form class="chat-form" (ngSubmit)="sendChat()">
+          <textarea
+            class="chat-input" name="chat" rows="1" placeholder="Message Carter"
+            [(ngModel)]="chatInput" [disabled]="chatBusy()"
+            (keydown.enter)="onChatEnter($event)"
+            aria-label="Message Carter"
+          ></textarea>
+          <button type="submit" class="chat-send" [disabled]="chatBusy() || !chatInput.trim()" aria-label="Send">&#8593;</button>
+        </form>
+      </app-ui-card>
+
+      <!-- Actions: each one is also available by chatting -->
+      <div class="action-chips">
+        <button type="button" class="chip" [class.chip--on]="panel() === 'goal'" (click)="setPanel('goal')">Coach a goal</button>
+        <a class="chip" routerLink="/create">New goal</a>
+        <a class="chip" routerLink="/link">WhatsApp</a>
+        <button type="button" class="chip" [class.chip--on]="panel() === 'plans'" (click)="setPanel('plans')">My plans</button>
+        <button type="button" class="chip" (click)="signContract()" [disabled]="!selectedGoal()">Sign a contract</button>
+      </div>
+
+      @if (panel() === 'plans') {
+        <app-plan [embedded]="true" />
+      }
+
+      @if (panel() === 'goal') {
       @if (loading()) {
         <p class="state-msg">Loading…</p>
       } @else if (activeGoals().length === 0) {
@@ -100,6 +143,7 @@
             </div>
           </div>
         }
+      }
       }
     }
 

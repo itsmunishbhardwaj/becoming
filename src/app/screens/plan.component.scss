@@ -103,3 +103,5 @@ input[type='time'], input[type='date'], select { font: inherit; font-size: 13px;
   cursor: pointer;
   text-decoration: underline;
 }
+
+.plan-page--embedded { min-height: 0; padding: 0; background: transparent; }

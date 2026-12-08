@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Component, Input, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { UiCardComponent } from '../ui/card.component';
 import { UiButtonComponent } from '../ui/button.component';
@@ -15,6 +15,8 @@ import { clock, elapsedMinutes, formatMinutes } from '../core/planFormat';
 })
 export class PlanComponent implements OnInit, OnDestroy {
   private readonly planner = inject(PlannerService);
+  /** True when shown inside the Coach Carter page (no page padding or full-height background). */
+  @Input() embedded = false;
 
   readonly date = signal(todayLocalISO());
   readonly loading = signal(true);
