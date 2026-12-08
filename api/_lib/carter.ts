@@ -1033,6 +1033,31 @@ export interface CarterMessage {
   content: string;
 }
 
+// Groq's on-demand tier caps input at ~7k tokens/min for the configured model.
+// System prompt (~1.2k) + tool schemas (~3.7k) leave little room, so history is
+// trimmed to a char budget (~4 chars/token) before every call. Tool-call rounds
+// re-send the conversation, so the budget stays conservative on purpose.
+const HISTORY_CHAR_BUDGET = 3000;
+const HISTORY_MESSAGE_MAX_CHARS = 800;
+
+export function trimHistoryForBudget(
+  history: CarterMessage[],
+  budgetChars: number = HISTORY_CHAR_BUDGET,
+): CarterMessage[] {
+  const kept: CarterMessage[] = [];
+  let used = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i];
+    const content = m.content.length > HISTORY_MESSAGE_MAX_CHARS
+      ? `${m.content.slice(0, HISTORY_MESSAGE_MAX_CHARS)}…`
+      : m.content;
+    if (used + content.length > budgetChars) break;
+    kept.unshift({ role: m.role, content });
+    used += content.length;
+  }
+  return kept;
+}
+
 export async function runCarter(
   userId: string,
   history: CarterMessage[],
@@ -1058,7 +1083,7 @@ export async function runCarter(
 
   const messages: ChatCompletionMessageParam[] = [
     { role: 'system', content: `${SYSTEM_PROMPT}${systemSuffix}\nToday's date: ${today}` },
-    ...history.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
+    ...trimHistoryForBudget(history).map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
     { role: 'user', content: userMessage },
   ];
 

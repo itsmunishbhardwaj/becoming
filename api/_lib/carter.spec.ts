@@ -44,3 +44,33 @@ describe('carter smoke', () => {
     expect([...PLAN_TOOL_NAMES].sort()).toEqual([...PLAN_ACTIONS].sort());
   });
 });
+
+describe('trimHistoryForBudget', () => {
+  it('keeps newest messages within the char budget', async () => {
+    const { trimHistoryForBudget } = await import('./carter.js');
+    const hist = [
+      { role: 'user' as const, content: 'a'.repeat(1200) },
+      { role: 'assistant' as const, content: 'b'.repeat(1200) },
+      { role: 'user' as const, content: 'c'.repeat(1200) },
+    ];
+    const out = trimHistoryForBudget(hist, 1700);
+    expect(out.map((m) => m.content[0])).toEqual(['b', 'c']);
+  });
+
+  it('truncates a single long message', async () => {
+    const { trimHistoryForBudget } = await import('./carter.js');
+    const out = trimHistoryForBudget([{ role: 'user' as const, content: 'x'.repeat(5000) }]);
+    expect(out).toHaveLength(1);
+    expect(out[0].content.length).toBeLessThanOrEqual(801);
+    expect(out[0].content.endsWith('…')).toBe(true);
+  });
+
+  it('keeps short history intact and in order', async () => {
+    const { trimHistoryForBudget } = await import('./carter.js');
+    const hist = [
+      { role: 'user' as const, content: 'hi' },
+      { role: 'assistant' as const, content: 'hello' },
+    ];
+    expect(trimHistoryForBudget(hist)).toEqual(hist);
+  });
+});
