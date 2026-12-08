@@ -74,3 +74,18 @@ describe('trimHistoryForBudget', () => {
     expect(trimHistoryForBudget(hist)).toEqual(hist);
   });
 });
+
+describe('compactTools', () => {
+  it('strips parameter descriptions but keeps tool names and structure', async () => {
+    const { compactTools } = await import('./carter.js');
+    const out = compactTools([
+      { type: 'function', function: { name: 't', description: 'd', parameters: { type: 'object', required: ['a'], properties: { a: { type: 'string', description: 'param doc' } } } } } as never,
+    ]);
+    const fn = (out[0] as unknown as { function: Record<string, unknown> }).function;
+    expect(fn.name).toBe('t');
+    expect(fn.description).toBe('d');
+    const params = fn.parameters as { required: string[]; properties: Record<string, Record<string, unknown>> };
+    expect(params.required).toEqual(['a']);
+    expect(params.properties.a).toEqual({ type: 'string' });
+  });
+});
