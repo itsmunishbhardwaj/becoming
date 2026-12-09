@@ -1033,12 +1033,30 @@ export interface CarterMessage {
   content: string;
 }
 
-// Groq's on-demand tier caps input at ~7k tokens/min for the configured model.
-// System prompt (~1.2k) + tool schemas (~3.7k) leave little room, so history is
-// trimmed to a char budget (~4 chars/token) before every call. Tool-call rounds
-// re-send the conversation, so the budget stays conservative on purpose.
+// Groq's on-demand tier rejects any single request over ~7k input tokens.
+// The fixed overhead (system prompt + 33 tool schemas) is the driver, not
+// history: schemas are compacted per request (parameter descriptions stripped)
+// and history is trimmed to a char budget (~4 chars/token). A 413 retries once
+// with an empty history as a last resort.
 const HISTORY_CHAR_BUDGET = 3000;
 const HISTORY_MESSAGE_MAX_CHARS = 800;
+
+export function compactTools(tools: ChatCompletionTool[]): ChatCompletionTool[] {
+  return tools.map((t) => {
+    if (t.type !== 'function' || !('function' in t)) return t;
+    const fn = t.function;
+    const params = fn.parameters as { properties?: Record<string, Record<string, unknown>> } | undefined;
+    if (!params?.properties) return t;
+    const props = Object.fromEntries(
+      Object.entries(params.properties).map(([k, v]) => {
+        const { description: _d, ...rest } = v;
+        return [k, rest];
+      }),
+    );
+    return { ...t, function: { ...fn, parameters: { ...params, properties: props } } };
+  });
+}
+const COMPACT_TOOLS = compactTools(TOOLS);
 
 export function trimHistoryForBudget(
   history: CarterMessage[],
@@ -1081,20 +1099,37 @@ export async function runCarter(
 
   const client = new OpenAI({ apiKey, baseURL });
 
+  const trimmed = trimHistoryForBudget(history);
   const messages: ChatCompletionMessageParam[] = [
     { role: 'system', content: `${SYSTEM_PROMPT}${systemSuffix}\nToday's date: ${today}` },
-    ...trimHistoryForBudget(history).map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
+    ...trimmed.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
     { role: 'user', content: userMessage },
   ];
 
   let round = 0;
   while (round++ < MAX_ROUNDS) {
-    const response = await client.chat.completions.create({
-      model,
-      messages,
-      tools: TOOLS,
-      tool_choice: 'auto',
-    });
+    let response;
+    try {
+      response = await client.chat.completions.create({
+        model,
+        messages,
+        tools: COMPACT_TOOLS,
+        tool_choice: 'auto',
+      });
+    } catch (err) {
+      // Input over the provider's per-request token cap: retry once with no history.
+      if (round === 1 && err instanceof Error && 'status' in err && (err as { status?: number }).status === 413) {
+        messages.splice(1, messages.length - 2);
+        response = await client.chat.completions.create({
+          model,
+          messages,
+          tools: COMPACT_TOOLS,
+          tool_choice: 'auto',
+        });
+      } else {
+        throw err;
+      }
+    }
 
     const choice = response.choices[0];
     messages.push(choice.message);
