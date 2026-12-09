@@ -223,6 +223,21 @@ $gutter: 56px;
 
 .tg-slot--missed .tg-slot-name { font-weight: 500; }
 
+// Lane hit areas behind the blocks: tapping a slot in a lane creates that lane's item.
+.tg-lanehit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 0;
+  cursor: pointer;
+
+  &:hover { background: rgba(0, 0, 0, 0.022); }
+}
+
+.tg-lanehit--plan { left: 0; }
+.tg-lanehit--actual { left: 50%; }
+
 // Planner blocks added from the UI: solid ink, white text (same rule as goal chips).
 .tg-slot--block {
   background: var(--paper-ink, #2B2B2B);
@@ -255,6 +270,20 @@ $gutter: 56px;
   flex-direction: column;
   gap: 8px;
   cursor: default;
+}
+
+// On phones the editor goes full width; half a phone column is too narrow to type in.
+@media (max-width: 767px) {
+  .did-prompt.did-prompt--add, .did-prompt.did-prompt--edit {
+    left: 4px;
+    width: calc(100% - 8px);
+  }
+}
+
+// The add prompt sits inside the lane that was tapped.
+.did-prompt--actual {
+  left: calc(50% + 5px);
+  width: calc(50% - 9px);
 }
 
 .did-prompt-title {

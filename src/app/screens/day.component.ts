@@ -250,10 +250,13 @@ export class DayComponent implements OnInit, AfterViewInit {
     this.maybeOpenDemoAddPrompt();
   }
 
-  /** Screenshot aid: ?demo=1&addprompt=1 opens the empty-slot add prompt at 10:00. */
+  /** Screenshot aid: ?demo=1&addprompt=plan (or =actual) opens the add prompt at 10:00 in that lane. */
   private maybeOpenDemoAddPrompt(): void {
-    if (!DEMO_MODE || !new URLSearchParams(window.location.search).has('addprompt')) return;
-    if (!this.addPrompt()) this.openAddPrompt('plan', 600);
+    if (!DEMO_MODE) return;
+    const v = new URLSearchParams(window.location.search).get('addprompt');
+    if (!v) return;
+    if (this.addPrompt()) return;
+    this.openAddPrompt(v === 'actual' ? 'actual' : 'plan', 600);
   }
 
   /** Screenshot aid: ?demo=1&didprompt=1 opens the discrepancy prompt on the first missed slot. */
@@ -439,19 +442,18 @@ export class DayComponent implements OnInit, AfterViewInit {
     return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
   }
 
-  /** Tap on the empty grid: left half = Planned lane, right half = Actual lane. */
-  onGridClick(ev: MouseEvent): void {
-    if (this.addPrompt()) { this.closeAddPrompt(); return; }
-    this.closePrompt();
-    const col = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const startMin = Math.max(0, Math.min(1410, Math.round(((ev.clientY - col.top) / this.PX_PER_MIN) / 30) * 30));
-    const lane = ev.clientX - col.left < col.width / 2 ? 'plan' : 'actual';
+  /**
+   * Tap a time slot in a lane. The lane you tapped decides the type, the same
+   * way Google Calendar creates an event in whichever column you tap; there is
+   * no type switch inside the prompt. Tapping the open slot again closes it.
+   */
+  onLaneClick(lane: 'plan' | 'actual', ev: MouseEvent): void {
+    ev.stopPropagation();
+    const box = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const startMin = Math.max(0, Math.min(1410, Math.round(((ev.clientY - box.top) / this.PX_PER_MIN) / 30) * 30));
+    const open = this.addPrompt();
+    if (open && open.lane === lane && open.startMin === startMin) { this.closeAddPrompt(); return; }
     this.openAddPrompt(lane, startMin);
-  }
-
-  setAddLane(lane: 'plan' | 'actual'): void {
-    const p = this.addPrompt();
-    if (p) this.addPrompt.set({ ...p, lane });
   }
 
   async saveAdd(): Promise<void> {
