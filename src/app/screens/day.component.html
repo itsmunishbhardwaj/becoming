@@ -96,8 +96,12 @@
                 <div class="tg-hourlabel">{{ hourLabel(h) }}</div>
               }
             </div>
-            <div class="tg-daycol" [class.tg-daycol--today]="isToday()" (click)="onGridClick($event)">
+            <div class="tg-daycol" [class.tg-daycol--today]="isToday()" (click)="closeAddPrompt()">
               <div class="tg-mid"></div>
+
+              <!-- Lane hit areas: the lane you tap decides the type (Google Calendar style) -->
+              <div class="tg-lanehit tg-lanehit--plan" (click)="onLaneClick('plan', $event)"></div>
+              <div class="tg-lanehit tg-lanehit--actual" (click)="onLaneClick('actual', $event)"></div>
 
               <!-- Planned lane: the plan as made -->
               @for (slot of goalSlots(); track slot.goal.id) {
@@ -161,12 +165,10 @@
 
               <!-- Empty-slot add prompt: tap the grid, Planned on the left half, Actual on the right -->
               @if (addPrompt(); as ap) {
-                <div class="did-prompt" [style.top.px]="ap.top" (click)="$event.stopPropagation()">
-                  <div class="did-prompt-title">Add to your day</div>
-                  <div class="did-prompt-btns">
-                    <button type="button" class="did-btn" [class.did-btn--primary]="ap.lane === 'plan'" (click)="setAddLane('plan')">Planned</button>
-                    <button type="button" class="did-btn" [class.did-btn--primary]="ap.lane === 'actual'" (click)="setAddLane('actual')">Actual</button>
-                  </div>
+                <div class="did-prompt did-prompt--add"
+                     [class.did-prompt--actual]="ap.lane === 'actual'"
+                     [style.top.px]="ap.top" (click)="$event.stopPropagation()">
+                  <div class="did-prompt-title">{{ ap.lane === 'plan' ? 'New planned item' : 'Log what happened' }}</div>
                   <div class="did-prompt-when">
                     <label for="add-what">{{ ap.lane === 'plan' ? 'Plan what?' : 'What happened?' }}</label>
                     <input id="add-what" type="text" [(ngModel)]="addTitle" placeholder="Title">
@@ -198,7 +200,7 @@
 
               <!-- Edit an actual entry: when it happened, or remove it -->
               @if (editingActual(); as ea) {
-                <div class="did-prompt" [style.top.px]="actualTop(ea) + actualHeight(ea) + 4" (click)="$event.stopPropagation()">
+                <div class="did-prompt did-prompt--edit" [style.top.px]="actualTop(ea) + actualHeight(ea) + 4" (click)="$event.stopPropagation()">
                   <div class="did-prompt-title">Edit actual</div>
                   <div class="did-prompt-when">
                     <label for="edit-what">What was it?</label>
