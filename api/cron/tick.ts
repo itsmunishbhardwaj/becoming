@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { serviceSupabase } from '../_lib/supabase';
 import { drainOutbox } from '../_lib/gcalOutbox';
 import { runPushes } from '../_lib/planner/push';
+import { runReminderPushes } from '../_lib/reminders/index';
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -43,5 +44,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     console.error('[tick] pushes failed', err);
   }
 
-  res.status(200).json({ ok: true, users: userIds.length, drained, pushes });
+  let reminders = { checked: 0, sent: 0 };
+  try {
+    reminders = await runReminderPushes(sb);
+  } catch (err) {
+    console.error('[tick] reminders failed', err);
+  }
+
+  res.status(200).json({ ok: true, users: userIds.length, drained, pushes, reminders });
 }

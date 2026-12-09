@@ -9,6 +9,7 @@ import { recallItems } from './memory/recall.js';
 import { classifyItem, validateReady, refineItem, getOpenSession, upsertSession, closeSession } from './memory/refine.js';
 import type { MindItem } from './memory/types.js';
 import { PLAN_TOOLS, PLAN_TOOL_NAMES, PLAN_PROMPT, executePlanTool } from './planner/tools.js';
+import { REMINDER_TOOLS, REMINDER_TOOL_NAMES, executeReminderTool } from './reminders/tools.js';
 
 export function goalSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
@@ -410,6 +411,8 @@ const TOOLS: ChatCompletionTool[] = [
   },
   // ── Planner tools ───────────────────────────────────────────────────────────
   ...PLAN_TOOLS,
+  // ── Reminder tools ──────────────────────────────────────────────────────────
+  ...REMINDER_TOOLS,
 ];
 
 export const TOOL_NAMES = TOOLS.map((t) => (t as { type: 'function'; function: { name: string } }).function.name);
@@ -455,6 +458,7 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   const argError = checkCommonArgs(input);
   if (argError) return argError;
   if (PLAN_TOOL_NAMES.has(name)) return executePlanTool(name, input, userId);
+  if (REMINDER_TOOL_NAMES.has(name)) return executeReminderTool(name, input, userId);
 
   const sb = serviceSupabase();
 

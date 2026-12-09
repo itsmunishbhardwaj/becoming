@@ -75,6 +75,7 @@
                   <a class="plus-item" routerLink="/link">WhatsApp connection</a>
                   <button type="button" class="plus-item" (click)="openSheet('plans')">My plans</button>
                   <button type="button" class="plus-item" (click)="openSheet('contracts')">Contracts</button>
+                  <button type="button" class="plus-item" (click)="openReminders()">Reminders</button>
                 </div>
                 <div class="plus-backdrop" (click)="togglePlus()"></div>
               }
@@ -447,3 +448,7 @@
       </div>
     }
 </div>
+
+@defer (when remindersOpen()) {
+  <app-reminders-sheet [open]="remindersOpen()" (close)="remindersOpen.set(false)" />
+}
