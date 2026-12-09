@@ -1,0 +1,60 @@
+@if (open) {
+  <div class="rem-backdrop" (click)="close.emit()"></div>
+  <div class="rem-sheet" role="dialog" aria-label="Reminders">
+    <div class="rem-handle"></div>
+    <div class="rem-head">
+      <div class="rem-title">Reminders</div>
+      <button type="button" class="rem-close" (click)="close.emit()" aria-label="Close">&#215;</button>
+    </div>
+
+    <form class="rem-form" (ngSubmit)="save()">
+      <input class="rem-input" name="title" type="text" placeholder="Remind me to…" [(ngModel)]="title" aria-label="What to be reminded about">
+      <div class="rem-when">
+        <input class="rem-date" name="date" type="date" [(ngModel)]="date" aria-label="Date">
+        <input class="rem-time" name="time" type="time" [(ngModel)]="time" aria-label="Time">
+        <button type="submit" class="rem-add" [disabled]="saving() || !title.trim()">Add</button>
+      </div>
+    </form>
+
+    @if (error()) {
+      <p class="rem-error">{{ error() }}</p>
+    }
+
+    @if (loading()) {
+      <p class="rem-empty">Loading…</p>
+    } @else if (upcoming().length === 0) {
+      <p class="rem-empty">Nothing coming up. Ask Carter to remind you of something, or add one above.</p>
+    } @else {
+      <ul class="rem-list">
+        @for (r of upcoming(); track r.id) {
+          <li class="rem-row" [class.rem-row--due]="overdue(r)">
+            <div class="rem-row-main">
+              <span class="rem-row-title">{{ r.title }}</span>
+              <span class="rem-row-when">
+                {{ whenLabel(r.remind_at) }}@if (r.source === 'chat') { · set in chat }@if (overdue(r)) { · due }
+              </span>
+              @if (r.notes) { <span class="rem-row-notes">{{ r.notes }}</span> }
+            </div>
+            <div class="rem-row-actions">
+              <button type="button" class="rem-act" (click)="done(r)">Done</button>
+              <button type="button" class="rem-act" (click)="snooze(r, 10)">+10m</button>
+              <button type="button" class="rem-act rem-act--quiet" (click)="remove(r)" aria-label="Delete reminder">&#215;</button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (recent().length > 0) {
+      <div class="rem-recent">
+        <div class="rem-recent-kicker">Recently</div>
+        @for (r of recent().slice(0, 6); track r.id) {
+          <div class="rem-recent-row">
+            <span class="rem-recent-title">{{ r.title }}</span>
+            <span class="rem-recent-when">{{ whenLabel(r.remind_at) }}</span>
+          </div>
+        }
+      </div>
+    }
+  </div>
+}

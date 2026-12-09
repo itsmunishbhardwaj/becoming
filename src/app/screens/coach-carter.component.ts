@@ -6,17 +6,19 @@ import { FormsModule } from '@angular/forms';
 import { UiCardComponent } from '../ui/card.component';
 import { UiButtonComponent } from '../ui/button.component';
 import { PlanComponent } from './plan.component';
+import { RemindersSheetComponent } from '../components/reminders-sheet.component';
 import { ChatService, type ChatMessage } from '../services/chat.service';
 import { StoreService } from '../services/store.service';
 import { AuthService } from '../services/auth.service';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
+import { DEMO_MODE } from '../cal/demo';
 import type { Goal, Contract } from '../core/types';
 
 @Component({
   selector: 'app-coach-carter',
   standalone: true,
-  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent],
+  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent, RemindersSheetComponent],
   templateUrl: './coach-carter.component.html',
   styleUrl: './coach-carter.component.scss',
 })
@@ -43,6 +45,7 @@ export class CoachCarterComponent implements OnInit {
 
   // ── chat + sheets ───────────────────────────────────────────────────────
   readonly sheet         = signal<'none' | 'plans' | 'goal' | 'contracts'>('none');
+  readonly remindersOpen = signal(false);
   readonly plusOpen      = signal(false);
   readonly chatMessages  = signal<ChatMessage[]>([]);
   readonly chatLoading   = signal(true);
@@ -55,6 +58,7 @@ export class CoachCarterComponent implements OnInit {
   })[this.sheet()]);
 
   openSheet(s: 'plans' | 'goal' | 'contracts'): void { this.sheet.set(s); this.plusOpen.set(false); }
+  openReminders(): void { this.remindersOpen.set(true); this.plusOpen.set(false); }
   closeSheet(): void { this.sheet.set('none'); }
   togglePlus(): void { this.plusOpen.update(v => !v); }
 
@@ -142,6 +146,9 @@ export class CoachCarterComponent implements OnInit {
     this.userName.set(meta?.['full_name'] || meta?.['name'] || '');
 
     void this.loadChat();
+
+    // Screenshot aid: ?demo=1&reminders=1 opens the Reminders sheet.
+    if (DEMO_MODE && new URLSearchParams(window.location.search).has('reminders')) this.remindersOpen.set(true);
 
     try {
       const cs = await this.store.listContracts();
