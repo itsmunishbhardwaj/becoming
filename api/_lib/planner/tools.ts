@@ -47,6 +47,21 @@ export const PLAN_TOOLS: ChatCompletionTool[] = [
     item_id: { type: 'string' }, due_on: { type: 'string', description: 'YYYY-MM-DD. Empty string clears.' },
     estimate_min: { type: 'number', description: 'Minutes, 5 to 480.' },
   }, ['item_id']),
+  fn('add_block', 'Add one planned block at a specific time, no proposal flow. Fails if it overlaps.', {
+    title: { type: 'string' }, date: DATE,
+    start: { type: 'string', description: 'HH:MM 24h.' },
+    duration_min: { type: 'number', description: 'Default 60, 5 to 480.' },
+  }, ['title', 'start']),
+  fn('log_actual', 'Log something that already happened, by when it happened.', {
+    label: { type: 'string' }, date: DATE,
+    start: { type: 'string', description: 'HH:MM 24h.' },
+    end: { type: 'string', description: 'HH:MM 24h. Default: start + 30m.' },
+  }, ['label', 'start']),
+  fn('update_actual', 'Edit a logged time entry: label, start or end.', {
+    entry_id: { type: 'string' }, label: { type: 'string' },
+    start: { type: 'string', description: 'HH:MM 24h.' }, end: { type: 'string', description: 'HH:MM 24h.' },
+  }, ['entry_id']),
+  fn('delete_actual', 'Delete a finished time entry.', { entry_id: { type: 'string' } }, ['entry_id']),
 ];
 
 export const PLAN_TOOL_NAMES = new Set(PLAN_TOOLS.map((t) => (t as { function: { name: string } }).function.name));

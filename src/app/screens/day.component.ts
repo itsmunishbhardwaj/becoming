@@ -7,6 +7,7 @@ import { NgStyle } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
+import { PlannerService, type PlanBlock, type TimeEntry } from '../services/planner.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
 import { DayPanelsComponent } from './day-panels.component';
@@ -51,6 +52,7 @@ export class DayComponent implements OnInit, AfterViewInit {
   private route   = inject(ActivatedRoute);
   private router  = inject(Router);
   private store   = inject(StoreService);
+  private planner = inject(PlannerService);
   private destroy = inject(DestroyRef);
   readonly ui     = inject(CalUiService);
 
@@ -124,7 +126,9 @@ export class DayComponent implements OnInit, AfterViewInit {
 
   readonly journalEntries = signal<JournalEntry[]>([]);
 
-  // ── Plan | Actual: did entries (actual lane) ──────────────────────────
+  // ── Plan | Actual: planned blocks (planner API) + did entries (actual lane) ─
+  readonly planBlocks = signal<PlanBlock[]>([]);
+  readonly actuals = signal<TimeEntry[]>([]);
   readonly didEntries = signal<DidEntry[]>([]);
 
   readonly didTimed = computed(() => this.didEntries().filter((d) => d.startMin != null));
@@ -232,7 +236,24 @@ export class DayComponent implements OnInit, AfterViewInit {
     } catch {
       this.didEntries.set([]);
     }
+    try {
+      this.planBlocks.set(await this.planner.blocks(this.date()));
+    } catch {
+      this.planBlocks.set([]);
+    }
+    try {
+      this.actuals.set(await this.planner.actuals(this.date()));
+    } catch {
+      this.actuals.set([]);
+    }
     this.maybeOpenDemoPrompt();
+    this.maybeOpenDemoAddPrompt();
+  }
+
+  /** Screenshot aid: ?demo=1&addprompt=1 opens the empty-slot add prompt at 10:00. */
+  private maybeOpenDemoAddPrompt(): void {
+    if (!DEMO_MODE || !new URLSearchParams(window.location.search).has('addprompt')) return;
+    if (!this.addPrompt()) this.openAddPrompt('plan', 600);
   }
 
   /** Screenshot aid: ?demo=1&didprompt=1 opens the discrepancy prompt on the first missed slot. */
@@ -360,6 +381,142 @@ export class DayComponent implements OnInit, AfterViewInit {
       'border-left': `3px solid ${color}`,
       'box-shadow': 'inset 0 0 0 1px var(--paper-line)',
     };
+  }
+
+  // ── Planned lane: planner blocks ───────────────────────────────────────
+
+  private isoToMin(iso: string): number {
+    const d = new Date(iso);
+    return d.getHours() * 60 + d.getMinutes();
+  }
+
+  blockTop(b: PlanBlock): number { return this.isoToMin(b.start_at) * this.PX_PER_MIN; }
+
+  blockHeight(b: PlanBlock): number {
+    return Math.max(28, (this.isoToMin(b.end_at) - this.isoToMin(b.start_at)) * this.PX_PER_MIN);
+  }
+
+  blockTimeRange(b: PlanBlock): string {
+    return `${this.fmtMin(this.isoToMin(b.start_at))} – ${this.fmtMin(this.isoToMin(b.end_at))}`;
+  }
+
+  // ── Actual lane: planner time entries (added by time) ──────────────────
+
+  actualTop(e: TimeEntry): number { return this.isoToMin(e.started_at) * this.PX_PER_MIN; }
+
+  actualHeight(e: TimeEntry): number {
+    const dur = e.ended_at ? this.isoToMin(e.ended_at) - this.isoToMin(e.started_at) : 30;
+    return Math.max(28, dur * this.PX_PER_MIN);
+  }
+
+  actualTimeRange(e: TimeEntry): string {
+    return e.ended_at ? `${this.fmtMin(this.isoToMin(e.started_at))} – ${this.fmtMin(this.isoToMin(e.ended_at))}` : this.fmtMin(this.isoToMin(e.started_at));
+  }
+
+  // ── Empty-slot add prompt (Google Calendar style: tap a slot) ──────────
+
+  readonly addPrompt = signal<{ lane: 'plan' | 'actual'; top: number; startMin: number } | null>(null);
+  readonly addError = signal<string | null>(null);
+  addTitle = '';
+  addStart = '';
+  addEnd = '';
+  addDur = 60;
+
+  openAddPrompt(lane: 'plan' | 'actual', startMin: number): void {
+    this.closePrompt();
+    this.closeEditActual();
+    this.addPrompt.set({ lane, top: startMin * this.PX_PER_MIN, startMin });
+    this.addError.set(null);
+    this.addTitle = '';
+    this.addStart = this.hhmm(startMin);
+    this.addEnd = this.hhmm(Math.min(1439, startMin + 60));
+    this.addDur = 60;
+  }
+
+  closeAddPrompt(): void { this.addPrompt.set(null); }
+
+  private hhmm(min: number): string {
+    return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  }
+
+  /** Tap on the empty grid: left half = Planned lane, right half = Actual lane. */
+  onGridClick(ev: MouseEvent): void {
+    if (this.addPrompt()) { this.closeAddPrompt(); return; }
+    this.closePrompt();
+    const col = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const startMin = Math.max(0, Math.min(1410, Math.round(((ev.clientY - col.top) / this.PX_PER_MIN) / 30) * 30));
+    const lane = ev.clientX - col.left < col.width / 2 ? 'plan' : 'actual';
+    this.openAddPrompt(lane, startMin);
+  }
+
+  setAddLane(lane: 'plan' | 'actual'): void {
+    const p = this.addPrompt();
+    if (p) this.addPrompt.set({ ...p, lane });
+  }
+
+  async saveAdd(): Promise<void> {
+    const p = this.addPrompt();
+    if (!p) return;
+    const title = this.addTitle.trim();
+    if (!title || !HHMM.test(this.addStart)) return;
+    this.addError.set(null);
+    try {
+      if (p.lane === 'plan') {
+        await this.planner.addBlock({ title, date: this.date(), start: this.addStart, duration_min: this.addDur });
+      } else {
+        if (!HHMM.test(this.addEnd)) return;
+        await this.planner.logActual({ label: title, date: this.date(), start: this.addStart, end: this.addEnd });
+      }
+      this.addPrompt.set(null);
+      await this.refreshLog();
+    } catch (err) {
+      this.addError.set(err instanceof Error ? err.message : 'Could not save.');
+    }
+  }
+
+  // ── Edit an actual entry (when it happened) ─────────────────────────────
+
+  readonly editingActual = signal<TimeEntry | null>(null);
+  readonly actualError = signal<string | null>(null);
+  editLabel = '';
+  editStart = '';
+  editEnd = '';
+
+  onActualTap(e: TimeEntry): void {
+    this.closeAddPrompt();
+    this.closePrompt();
+    this.editingActual.set(e);
+    this.actualError.set(null);
+    this.editLabel = e.label;
+    this.editStart = this.hhmm(this.isoToMin(e.started_at));
+    this.editEnd = e.ended_at ? this.hhmm(this.isoToMin(e.ended_at)) : '';
+  }
+
+  closeEditActual(): void { this.editingActual.set(null); }
+
+  async saveActualEdit(): Promise<void> {
+    const e = this.editingActual();
+    if (!e) return;
+    if (!this.editLabel.trim() || !HHMM.test(this.editStart) || !HHMM.test(this.editEnd)) return;
+    this.actualError.set(null);
+    try {
+      await this.planner.updateActual(e.id, { label: this.editLabel.trim(), start: this.editStart, end: this.editEnd });
+      this.editingActual.set(null);
+      await this.refreshLog();
+    } catch (err) {
+      this.actualError.set(err instanceof Error ? err.message : 'Could not save.');
+    }
+  }
+
+  async deleteActualEntry(): Promise<void> {
+    const e = this.editingActual();
+    if (!e) return;
+    try {
+      await this.planner.deleteActual(e.id);
+    } finally {
+      this.editingActual.set(null);
+      await this.refreshLog();
+    }
   }
 
   // ── Actual lane: did entries ───────────────────────────────────────────

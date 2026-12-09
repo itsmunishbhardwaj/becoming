@@ -342,6 +342,92 @@ export async function moveBlock(userId: string, blockId: string, input: { start:
   return data as BlockRow;
 }
 
+/** Add one planned block straight from the UI (no proposal flow). Undoable via undo_last. */
+export async function addBlock(userId: string, input: { title: string; date?: string; start: string; duration_min?: number }, sb: Sb = serviceSupabase()): Promise<BlockRow> {
+  const prefs = await getPrefs(userId, sb);
+  const tz = prefs.timezone;
+  const date = input.date ? assertDate(input.date) : todayInZone(tz);
+  const title = (input.title ?? '').trim();
+  if (!title) throw new PlannerError('title is required.');
+  if (title.length > 120) throw new PlannerError('title is too long (120 chars).');
+  const startMin = hhmmToMin(assertTime(input.start, 'start'));
+  const dur = input.duration_min ?? 60;
+  if (!Number.isInteger(dur) || dur < 5 || dur > 480) throw new PlannerError('duration_min must be a whole number 5 to 480.');
+  const endMin = startMin + dur;
+  if (endMin > 1440) throw new PlannerError('That would run past midnight.');
+  const { busy } = await busyIntervals(userId, date, prefs, sb);
+  if (overlaps({ start: startMin, end: endMin }, busy)) {
+    throw new PlannerError(`${input.start} overlaps something already on the calendar. Check availability for ${date}.`);
+  }
+  const { data, error } = await sb.from('plan_blocks').insert({
+    user_id: userId, item_id: null, title, date,
+    start_at: zonedToUtcISO(date, startMin, tz), end_at: zonedToUtcISO(date, endMin, tz),
+  }).select('id,item_id,title,date,start_at,end_at,status,gcal_event_id').single();
+  if (error) throw error;
+  const block = data as BlockRow;
+  await logEvent(sb, userId, 'commit', { block_ids: [block.id], items: [] });
+  await enqueueBlockCreate(sb, userId, tz, block);
+  await safeDrain(userId, sb);
+  return block;
+}
+
+// ── Actuals (finished time entries, logged by when they happened) ──────────
+
+export interface ActualRow { id: string; block_id: string | null; item_id: string | null; label: string; started_at: string; ended_at: string | null }
+
+function assertLabel(v: unknown): string {
+  if (typeof v !== 'string' || !v.trim()) throw new PlannerError('label is required.');
+  const label = v.trim();
+  if (label.length > 120) throw new PlannerError('label is too long (120 chars).');
+  return label;
+}
+
+export async function logActual(userId: string, input: { label: string; date?: string; start: string; end?: string }, sb: Sb = serviceSupabase()): Promise<ActualRow> {
+  const prefs = await getPrefs(userId, sb);
+  const tz = prefs.timezone;
+  const date = input.date ? assertDate(input.date) : todayInZone(tz);
+  const label = assertLabel(input.label);
+  const startMin = hhmmToMin(assertTime(input.start, 'start'));
+  const endMin = input.end ? hhmmToMin(assertTime(input.end, 'end')) : startMin + 30;
+  if (endMin <= startMin) throw new PlannerError('end must be after start.');
+  const { data, error } = await sb.from('time_entries').insert({
+    user_id: userId, label,
+    started_at: zonedToUtcISO(date, startMin, tz), ended_at: zonedToUtcISO(date, endMin, tz),
+  }).select('id,block_id,item_id,label,started_at,ended_at').single();
+  if (error) throw error;
+  return data as ActualRow;
+}
+
+export async function updateActual(userId: string, entryId: string, input: { label?: string; start?: string; end?: string }, sb: Sb = serviceSupabase()): Promise<ActualRow> {
+  const prefs = await getPrefs(userId, sb);
+  const tz = prefs.timezone;
+  const { data: cur } = await sb.from('time_entries').select('id,block_id,item_id,label,started_at,ended_at')
+    .eq('user_id', userId).eq('id', entryId).maybeSingle();
+  if (!cur) throw new PlannerError('Entry not found.');
+  const entry = cur as ActualRow;
+  if (!entry.ended_at) throw new PlannerError('That timer is still running; stop it first.');
+  const curStart = minutesInZone(entry.started_at, tz);
+  const startMin = input.start !== undefined ? hhmmToMin(assertTime(input.start, 'start')) : curStart.minutes;
+  const endMin = input.end !== undefined ? hhmmToMin(assertTime(input.end, 'end')) : minutesInZone(entry.ended_at, tz).minutes;
+  if (endMin <= startMin) throw new PlannerError('end must be after start.');
+  const patch: Record<string, unknown> = {
+    started_at: zonedToUtcISO(curStart.date, startMin, tz),
+    ended_at: zonedToUtcISO(curStart.date, endMin, tz),
+  };
+  if (input.label !== undefined) patch['label'] = assertLabel(input.label);
+  const { data, error } = await sb.from('time_entries').update(patch)
+    .eq('user_id', userId).eq('id', entryId).select('id,block_id,item_id,label,started_at,ended_at').single();
+  if (error) throw error;
+  return data as ActualRow;
+}
+
+export async function deleteActual(userId: string, entryId: string, sb: Sb = serviceSupabase()): Promise<{ deleted: boolean }> {
+  const { data, error } = await sb.from('time_entries').delete()
+    .eq('user_id', userId).eq('id', entryId).not('ended_at', 'is', null).select('id');
+  if (error) throw error;
+  return { deleted: (data ?? []).length > 0 };
+}
+
 const PULLS = ['safety', 'comfort', 'approval', 'avoidance', 'certainty', 'familiarity'] as const;
 
 export async function skipBlock(userId: string, blockId: string, sb: Sb = serviceSupabase(), reflection?: { pull: string; note?: string }): Promise<BlockRow> {
@@ -579,6 +665,7 @@ export const PLAN_ACTIONS = [
   'get_prefs', 'update_prefs', 'get_availability', 'propose_plan', 'commit_plan', 'discard_plan',
   'list_blocks', 'move_block', 'skip_block', 'complete_block', 'replan_day',
   'start_timer', 'stop_timer', 'time_summary', 'undo_last', 'schedule_item',
+  'add_block', 'log_actual', 'update_actual', 'delete_actual',
 ] as const;
 export type PlanAction = typeof PLAN_ACTIONS[number];
 
@@ -615,5 +702,9 @@ export async function runPlanAction(action: PlanAction, input: Record<string, un
     case 'time_summary': return timeSummary(userId, Number(input['days'] ?? 7), sb);
     case 'undo_last': return undoLast(userId, sb);
     case 'schedule_item': return scheduleItem(userId, str('item_id'), { due_on: input['due_on'] as string | null | undefined, estimate_min: input['estimate_min'] as number | undefined }, sb);
+    case 'add_block': return addBlock(userId, { title: str('title'), date: input['date'] as string | undefined, start: str('start'), duration_min: input['duration_min'] as number | undefined }, sb);
+    case 'log_actual': return logActual(userId, { label: str('label'), date: input['date'] as string | undefined, start: str('start'), end: input['end'] as string | undefined }, sb);
+    case 'update_actual': return updateActual(userId, str('entry_id'), { label: input['label'] as string | undefined, start: input['start'] as string | undefined, end: input['end'] as string | undefined }, sb);
+    case 'delete_actual': return deleteActual(userId, str('entry_id'), sb);
   }
 }
