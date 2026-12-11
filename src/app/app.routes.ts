@@ -22,7 +22,6 @@ import { SignInComponent }      from './screens/sign-in.component';
 import { ScheduleComponent }    from './cal/schedule.component';
 import { UiKitGalleryComponent } from './ui/ui-kit-gallery.component';
 import { HomeRedirectComponent } from './screens/home-redirect.component';
-import { YearPlanComponent }  from './screens/year-plan.component';
 
 export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
@@ -37,7 +36,8 @@ export const routes: Routes = [
       { path: 'year',           redirectTo: 'calendar' },
       { path: 'calendar',       component: CalendarComponent },
       { path: 'calendar/:year', component: CalendarComponent },
-      { path: 'planning/:year', component: YearPlanComponent },
+      // Lazy: the planning screen is not on any hot path and the initial bundle is tight.
+      { path: 'planning/:year', loadComponent: () => import('./screens/year-plan.component').then((m) => m.YearPlanComponent) },
       { path: 'schedule',       component: ScheduleComponent },
       { path: 'schedule/:date', component: ScheduleComponent },
       { path: 'day/:date',      component: DayComponent },
