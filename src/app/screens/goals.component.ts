@@ -6,6 +6,7 @@ import { getStreaks } from '../core/streaks';
 import { momentum } from '../core/adherence';
 import { generateInsights } from '../core/insights';
 import { todayLocalISO } from '../core/date';
+import { goalPlanYear, isPlanned, nextYearOf } from '../core/planYear';
 import type { GoalLevel, InsightQuestion } from '../core/types';
 import type { Log } from '../core/types';
 import { GoalCardComponent, type EnrichedGoal } from '../components/goal-card.component';
@@ -43,8 +44,9 @@ export class GoalsComponent implements OnInit {
 
   readonly enriched = computed<EnrichedGoal[]>(() => {
     const logs = this.rawLogs();
-    // Ladder goals live in the ladder section, not the flat list.
-    return this.store.goals().filter((g) => !g.level).map((g) => ({
+    // Ladder goals live in the ladder section, and goals written down for a
+    // later date live on their year's plan, not in the running list.
+    return this.store.goals().filter((g) => !g.level && !isPlanned(g, this.todayISO)).map((g) => ({
       ...g,
       momentum: momentum({ goal: g, logs, asOf: this.todayISO }),
       headline: {
@@ -70,13 +72,26 @@ export class GoalsComponent implements OnInit {
       .map((rung) => ({
         ...rung,
         goals: goals
-          .filter((g) => g.level === rung.key)
+          .filter((g) => g.level === rung.key && !isPlanned(g, this.todayISO))
           .map((g) => ({ ...g, parentName: goals.find((p) => p.id === g.parentGoalId)?.name ?? null })),
       }))
       .filter((rung) => rung.goals.length > 0);
   });
 
   readonly hasLadder = computed(() => this.ladder().length > 0);
+
+  /** Next year, whether or not anything is planned for it yet. */
+  readonly nextYear = nextYearOf(this.todayISO);
+
+  /** Goals written down for a year that has not started. */
+  readonly plannedAhead = computed(() => this.store.goals()
+    .filter((g) => isPlanned(g, this.todayISO))
+    .sort((a, b) => goalPlanYear(a) - goalPlanYear(b)));
+
+  readonly plannedYears = computed(() => {
+    const years = new Set(this.plannedAhead().map((g) => goalPlanYear(g)));
+    return [...years].sort();
+  });
 
   readonly insights = computed<InsightQuestion[]>(() =>
     generateInsights({ goals: this.store.goals(), logs: this.rawLogs(), today: this.todayISO }),

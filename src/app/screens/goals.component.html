@@ -56,6 +56,16 @@
       </div>
     }
 
+    @if (plannedAhead().length > 0) {
+      <div class="planned-ahead">
+        @for (y of plannedYears(); track y) {
+          <a class="planned-ahead-link" [routerLink]="['/planning', y]">
+            {{ plannedAhead().length }} goal{{ plannedAhead().length === 1 ? '' : 's' }} written down for {{ y }}, not started →
+          </a>
+        }
+      </div>
+    }
+
     @if (hasLadder()) {
       <div class="section-label">Your ladder</div>
       <app-ui-card class="ladder-card" [pad]="false">
@@ -82,7 +92,10 @@
 
   <!-- Footer — activity grid -->
   <footer class="home-footer">
-    <div class="section-label">This year</div>
+    <div class="section-label section-label--row">
+      <span>This year</span>
+      <a class="section-link" [routerLink]="['/planning', nextYear]">Plan {{ nextYear }} →</a>
+    </div>
     @if (loaded()) {
       <app-ui-card class="year-card">
         <app-mini-year-grid [logs]="rawLogs()" [goals]="store.goals()" />
