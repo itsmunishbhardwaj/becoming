@@ -119,3 +119,84 @@
   height: 4px;
   border-radius: 50%;
 }
+
+// ── The plan for this year, above the grid ────────────────────────────────
+
+.y-planbar {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 32px 0;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.y-plan-kicker {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  font-weight: 500;
+}
+
+.y-plan-text {
+  font-size: 13px;
+  color: var(--paper-dim);
+
+  &--quiet { color: var(--paper-faint); }
+}
+
+.y-plan-link {
+  font-size: 13px;
+  color: var(--paper-dim);
+  text-decoration: none;
+  margin-left: auto;
+
+  &:hover { color: var(--paper-ink); }
+}
+
+.y-month-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+
+.y-month-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  padding: 1px 7px 1px 5px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.y-month-plan-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.y-month-plan-name {
+  font-size: 10.5px;
+  color: var(--paper-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 118px;
+}
+
+.y-month-plan-more {
+  font-size: 10px;
+  color: var(--paper-faint);
+}
+
+@media (max-width: 820px) {
+  .y-planbar { padding: 12px 16px 0; }
+}

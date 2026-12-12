@@ -121,6 +121,38 @@
   color: var(--paper-faint);
   font-weight: 500;
   margin-bottom: var(--sp-2);
+
+  &--row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}
+
+.section-link {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--paper-dim);
+  text-decoration: none;
+
+  &:hover { color: var(--paper-ink); }
+}
+
+.planned-ahead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 var(--sp-3);
+}
+
+.planned-ahead-link {
+  font-size: 13px;
+  color: var(--paper-dim);
+  text-decoration: none;
+
+  &:hover { color: var(--paper-ink); }
 }
 
 .goals-card { max-width: 640px; }

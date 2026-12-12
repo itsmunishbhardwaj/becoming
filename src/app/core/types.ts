@@ -1,4 +1,4 @@
-export type GoalState = 'active' | 'drift' | 'dormant' | 'completed' | 'retired';
+export type GoalState = 'planned' | 'active' | 'drift' | 'dormant' | 'completed' | 'retired';
 export type GoalType = 'tracker' | 'habit';
 export type AdherenceStatus = 'hit' | 'soft' | 'off' | 'none' | 'clean';
 

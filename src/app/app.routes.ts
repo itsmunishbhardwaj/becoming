@@ -36,6 +36,8 @@ export const routes: Routes = [
       { path: 'year',           redirectTo: 'calendar' },
       { path: 'calendar',       component: CalendarComponent },
       { path: 'calendar/:year', component: CalendarComponent },
+      // Lazy: the planning screen is not on any hot path and the initial bundle is tight.
+      { path: 'planning/:year', loadComponent: () => import('./screens/year-plan.component').then((m) => m.YearPlanComponent) },
       { path: 'schedule',       component: ScheduleComponent },
       { path: 'schedule/:date', component: ScheduleComponent },
       { path: 'day/:date',      component: DayComponent },

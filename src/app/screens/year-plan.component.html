@@ -1,0 +1,124 @@
+@if (!store.goalsLoaded()) {
+  <div class="plan-loading"><p>Reading your vault…</p></div>
+} @else {
+  <div class="plan">
+    <header class="plan-head">
+      <div class="plan-kicker">{{ isNextYear() ? 'Next year' : 'Year' }}</div>
+      <h1 class="plan-year">{{ year() }}</h1>
+      <p class="plan-timing">{{ timingLine() }}</p>
+      <a class="plan-cal-link" [routerLink]="['/calendar', year()]">See {{ year() }} on the calendar →</a>
+    </header>
+
+    <p class="plan-note">
+      Written down now, running later. Nothing here asks anything of you until its first day,
+      and it does not count as a miss before then.
+    </p>
+
+    @if (isPast()) {
+      <p class="plan-note plan-note--past">{{ year() }} is behind you. Nothing here is still running.</p>
+    }
+
+    <div class="section-label">The {{ year() }} ladder</div>
+    <app-ui-card class="plan-card" [pad]="false">
+      <div class="plan-list">
+        @for (rung of ladder(); track rung.key) {
+          <div class="plan-rung">
+            <div class="plan-rung-head">
+              <span class="plan-rung-label">{{ rung.label }}</span>
+              <span class="plan-rung-hint">{{ rung.hint }}</span>
+              <button type="button" class="plan-add" (click)="toggleAdd(rung.key)">
+                {{ openRung() === rung.key ? 'Cancel' : '+ Add' }}
+              </button>
+            </div>
+
+            @for (row of rung.goals; track row.goal.id) {
+              <div class="plan-goal">
+                <span class="plan-dot" [style.background]="colorOf(row.goal)"></span>
+                <a class="plan-goal-name" [routerLink]="['/goal', row.goal.id]">{{ row.goal.name }}</a>
+                @if (row.parentName) {
+                  <span class="plan-parent">→ {{ row.parentName }}</span>
+                }
+                @if (row.planned) {
+                  <span class="plan-start">
+                    starts
+                    <select class="plan-month" [value]="monthValue(row.goal)"
+                            (change)="changeMonth(row.goal, $any($event.target).value)"
+                            [attr.aria-label]="'Start month for ' + row.goal.name">
+                      @for (m of months; track $index) {
+                        <option [value]="$index" [selected]="$index === monthValue(row.goal)">{{ m }}</option>
+                      }
+                    </select>
+                  </span>
+                  <button type="button" class="plan-remove" (click)="remove(row.goal)"
+                          [attr.aria-label]="'Remove ' + row.goal.name">✕</button>
+                } @else {
+                  <span class="plan-start plan-start--live">started {{ row.startMonth }}</span>
+                }
+              </div>
+            }
+
+            @if (rung.goals.length === 0 && openRung() !== rung.key) {
+              <div class="plan-empty">Nothing here yet.</div>
+            }
+
+            @if (openRung() === rung.key) {
+              <form class="plan-form" (ngSubmit)="add(rung.key)">
+                <input class="plan-input" type="text" name="name" placeholder="What is it?"
+                       [ngModel]="draftName()" (ngModelChange)="draftName.set($event)" />
+                <div class="plan-form-row">
+                  <select class="plan-select" name="cat"
+                          [ngModel]="draftCat()" (ngModelChange)="draftCat.set($event)"
+                          aria-label="Category">
+                    @for (c of catKeys; track c) {
+                      <option [value]="c">{{ CATS[c].name }}</option>
+                    }
+                  </select>
+                  <select class="plan-select" name="month"
+                          [ngModel]="draftMonth()" (ngModelChange)="draftMonth.set($event)"
+                          aria-label="Start month">
+                    @for (m of months; track $index) {
+                      <option [value]="$index">Starts {{ m }}</option>
+                    }
+                  </select>
+                  @if (parentOptions(rung.key).length > 0) {
+                    <select class="plan-select" name="parent"
+                            [ngModel]="draftParent()" (ngModelChange)="draftParent.set($event)"
+                            aria-label="Sits under">
+                      @for (p of parentOptions(rung.key); track p.id) {
+                        <option [value]="p.id">under {{ p.name }}</option>
+                      }
+                    </select>
+                  }
+                </div>
+                @if (error()) {
+                  <p class="plan-error">{{ error() }}</p>
+                }
+                <div class="plan-form-actions">
+                  <app-ui-button size="sm" [disabled]="saving()">Add to {{ year() }}</app-ui-button>
+                </div>
+              </form>
+            }
+          </div>
+        }
+      </div>
+    </app-ui-card>
+
+    @if (offLadder().length > 0) {
+      <div class="section-label">Also starting in {{ year() }}</div>
+      <app-ui-card class="plan-card">
+        @for (g of offLadder(); track g.id) {
+          <div class="plan-goal plan-goal--flat">
+            <span class="plan-dot" [style.background]="colorOf(g)"></span>
+            <a class="plan-goal-name" [routerLink]="['/goal', g.id]">{{ g.name }}</a>
+            <span class="plan-start">starts {{ months[monthValue(g)] }}</span>
+          </div>
+        }
+      </app-ui-card>
+    }
+
+    <p class="plan-foot">
+      {{ rungGoalCount() }} on the {{ year() }} ladder · {{ plannedCount() }} not started yet.
+      When a start day arrives, its goal joins the year and starts asking for marks.
+    </p>
+  </div>
+}
