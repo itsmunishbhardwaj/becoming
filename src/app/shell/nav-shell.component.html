@@ -1,6 +1,6 @@
 @if (desktop()) {
   <nav class="top-nav">
-    <a routerLink="/year" class="logo">Becoming</a>
+    <a routerLink="/today" class="logo">{{ coach.appName() }}</a>
     <div class="top-tabs">
       @for (tab of tabs(); track tab.path) {
         <a [routerLink]="tab.path" routerLinkActive="top-tab--active" class="top-tab">

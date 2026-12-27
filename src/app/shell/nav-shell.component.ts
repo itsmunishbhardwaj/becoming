@@ -34,7 +34,7 @@ export class NavShellComponent {
   private router = inject(Router);
   readonly auth = inject(AuthService);
 
-  private readonly coach = inject(CoachService);
+  readonly coach = inject(CoachService);
 
   /** The chat tab carries the coach's name: Carter until a human is named. */
   readonly tabs = computed<NavTab[]>(() => [
