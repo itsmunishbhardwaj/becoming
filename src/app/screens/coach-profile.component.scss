@@ -4,6 +4,7 @@
   padding: 8px 16px 24px;
 
   .hero { text-align: center; padding: 10px 0 16px; }
+  .hero app-coach-avatar { display: flex; justify-content: center; }
   .hero h1 { font-size: 28px; margin: 12px 0 4px; }
   .chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-top: 10px; }
 
