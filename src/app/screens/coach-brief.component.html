@@ -43,6 +43,29 @@
 
       @if (live()) {
         <div class="card mt">
+          <div class="lab">Set homework</div>
+          <p class="sm dim">It appears on {{ name() }}'s Homework screen. They answer with text, a file or a voice note.</p>
+          <div class="hw-form">
+            <input class="input" type="text" placeholder="What you are asking for" [value]="hwTitle()"
+                   (input)="onTitle($any($event.target).value)" aria-label="Homework title" />
+            <textarea class="body" rows="3" placeholder="What to do, and what to notice" [value]="hwBrief()"
+                      (input)="onBrief($any($event.target).value)" aria-label="Homework brief"></textarea>
+            <div class="row hw-row">
+              <select class="input" [value]="hwModule()" (change)="onModule($any($event.target).value)" aria-label="Module">
+                <option value="">Any module</option>
+                @for (m of moduleOptions(); track m.id) {
+                  <option [value]="m.id">{{ m.title }}</option>
+                }
+              </select>
+              <input class="input" type="date" [value]="hwDue()" (input)="onDue($any($event.target).value)" aria-label="Due" />
+              <button type="button" class="pill" [disabled]="!hwTitle().trim() || hwBusy()" (click)="setHomework()">
+                {{ hwBusy() ? 'Setting…' : hwSaved() ? 'Set' : 'Set it' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt">
           <div class="row sp">
             <div class="lab">Homework</div>
             @if (waiting()) {

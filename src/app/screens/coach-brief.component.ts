@@ -142,6 +142,60 @@ export class CoachBriefComponent implements OnInit {
   // ── Homework, with the thread on it ──────────────────────────────────────
 
   readonly homework = computed(() => this.page()?.homework ?? []);
+
+  // ── Setting homework ─────────────────────────────────────────────────────
+  readonly hwTitle = signal('');
+  readonly hwBrief = signal('');
+  readonly hwModule = signal('');
+  readonly hwDue = signal('');
+  readonly hwSaved = signal(false);
+  readonly hwBusy = signal(false);
+
+  /** The modules the coach can tie a piece of homework to. */
+  readonly moduleOptions = computed(() => this.data.modules());
+
+  onTitle(value: string): void {
+    this.hwTitle.set(value);
+    this.hwSaved.set(false);
+  }
+
+  onBrief(value: string): void {
+    this.hwBrief.set(value);
+  }
+
+  onModule(value: string): void {
+    this.hwModule.set(value);
+  }
+
+  onDue(value: string): void {
+    this.hwDue.set(value);
+  }
+
+  /** Write a piece of homework: it lands on this client's Homework screen. */
+  async setHomework(): Promise<void> {
+    const title = this.hwTitle().trim();
+    if (!title || this.hwBusy()) return;
+    this.hwBusy.set(true);
+    try {
+      const due = this.hwDue().trim();
+      const ok = await this.flow.setHomework({
+        title,
+        brief: this.hwBrief().trim(),
+        kind: 'any',
+        moduleId: this.hwModule() || null,
+        dueAt: due ? new Date(`${due}T09:00:00`).toISOString() : null,
+      });
+      if (ok) {
+        this.hwSaved.set(true);
+        this.hwTitle.set('');
+        this.hwBrief.set('');
+        this.hwDue.set('');
+        await this.load();
+      }
+    } finally {
+      this.hwBusy.set(false);
+    }
+  }
   readonly waiting = computed(() => this.homework().filter((h) => h.last_role === 'submission').length);
 
   async open(homeworkId: string): Promise<void> {

@@ -110,12 +110,12 @@ export class QuizComponent {
     return 'opt';
   }
 
-  readonly score = computed(() => this.marked()?.score ?? 0);
+  readonly score = computed(() => this.marked()?.percent ?? 0);
   readonly passed = computed(() => Boolean(this.marked()?.passed));
   readonly scoreLine = computed(() => {
     const review = this.marked();
     if (!review) return '';
-    return `${review.score}% · ${review.max_score} questions`;
+    return `${review.percent}% · ${review.max_score} questions`;
   });
 
   get weakLine(): string {

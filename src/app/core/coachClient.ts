@@ -57,11 +57,16 @@ export interface AssessmentRow {
   attempts: number;
 }
 
+/**
+ * What marking a paper returns. `score` is the number of questions answered
+ * right, `max_score` how many the paper had, and `percent` what a screen shows.
+ */
 export interface SubmittedAttempt {
   attempt_id: string;
   score: number;
   right: number;
   max_score: number;
+  percent: number;
   pass_mark: number;
   passed: boolean;
   weak_topics: string[];
@@ -79,8 +84,12 @@ export interface ReviewedQuestion {
 
 export interface AttemptReview {
   attempt_id: string;
+  /** Questions answered right. */
   score: number | null;
+  /** Questions on the paper. */
   max_score: number | null;
+  /** The percentage, which is what a screen shows. */
+  percent: number | null;
   passed: boolean | null;
   submitted_at: string | null;
   questions: ReviewedQuestion[];
@@ -391,8 +400,12 @@ export interface CoachResultRow {
   title: string;
   kind: string;
   attempts: number;
+  /** Percentages. */
   best: number | null;
   last: number | null;
+  /** The most questions answered right, and how many the paper had. */
+  best_right?: number | null;
+  questions?: number | null;
   weak_topics: string[] | null;
   at: string | null;
 }
