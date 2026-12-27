@@ -1,6 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {
   CAL_SOURCES,
+  DEFAULT_COACH_NAME,
   COACH,
   COACHING_DAY,
   COACHING_WEEK,
@@ -33,10 +34,58 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CoachService {
   // ── The coach ────────────────────────────────────────────────────────────
-  readonly coachName = signal(COACH.name);
+  //
+  // Who is coaching is a setting, not a constant: a client with a human coach
+  // names them once, and every screen reads the name from here. With nothing
+  // set, the coach is Carter, the app's own AI coach.
+  private static readonly NAME_KEY = 'becoming.coach.name';
+
+  readonly coachName = signal<string>(CoachService.readStoredName() ?? DEFAULT_COACH_NAME);
+  readonly hasHumanCoach = signal<boolean>(CoachService.readStoredName() !== null);
   readonly programName = signal(COACH.program);
   readonly coachLabel = computed(() => `Coach ${this.coachName()}`);
+  /** "your AI coach" until a human is named, then "your human coach". */
+  readonly coachKind = computed(() => (this.hasHumanCoach() ? 'your human coach' : 'your AI coach'));
   readonly color = signal(COACH.color);
+
+  private static readStoredName(): string | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(CoachService.NAME_KEY);
+      const name = raw?.trim();
+      return name ? name : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Name the coach. An empty name puts the app back on its own AI coach. */
+  setCoachName(name: string): void {
+    const clean = name.trim();
+    if (!clean) {
+      this.clearCoach();
+      return;
+    }
+    this.coachName.set(clean);
+    this.hasHumanCoach.set(true);
+    this.persist(clean);
+  }
+
+  clearCoach(): void {
+    this.coachName.set(DEFAULT_COACH_NAME);
+    this.hasHumanCoach.set(false);
+    this.persist(null);
+  }
+
+  private persist(name: string | null): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      if (name) localStorage.setItem(CoachService.NAME_KEY, name);
+      else localStorage.removeItem(CoachService.NAME_KEY);
+    } catch {
+      /* storage is optional; the setting still holds for this session */
+    }
+  }
   readonly colors = COACH_COLORS;
   readonly tone = signal({ ...COACH.tone });
   readonly phrases = signal<string[]>([...COACH.phrases]);

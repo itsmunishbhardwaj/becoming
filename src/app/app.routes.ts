@@ -36,6 +36,7 @@ import { QuizComponent }              from './screens/quiz.component';
 import { PracticeComponent }          from './screens/practice.component';
 import { WinsComponent }              from './screens/wins.component';
 import { PromiseComponent }           from './screens/promise.component';
+import { CoachSetupComponent }        from './screens/coach-setup.component';
 
 export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
@@ -91,6 +92,7 @@ export const routes: Routes = [
       { path: 'practice',       component: PracticeComponent },
       { path: 'wins',           component: WinsComponent },
       { path: 'promise',        component: PromiseComponent },
+      { path: 'coach-setup',    component: CoachSetupComponent },
       { path: 'onboard',        component: OnboardComponent },
       { path: 'settings',       component: SettingsComponent },
       { path: '**',             redirectTo: 'calendar' },

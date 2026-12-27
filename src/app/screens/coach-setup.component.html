@@ -1,0 +1,58 @@
+<div class="coach-layer setup" [style.--coach-brand]="coach.color()">
+  <h1>Who is coaching you?</h1>
+  <p class="dim lead">This is the name every screen uses when it speaks to you.</p>
+
+  <div class="choices">
+    <button
+      type="button"
+      class="choice"
+      [class.choice--on]="mode() === 'ai'"
+      (click)="choose('ai')"
+      [attr.aria-pressed]="mode() === 'ai'"
+    >
+      <app-coach-avatar [name]="defaultName" [size]="44" />
+      <span class="choice-text">
+        <span class="b">Coach {{ defaultName }}: your AI Coach</span>
+        <span class="sm dim">Built in. No name to set.</span>
+      </span>
+      <span class="radio"><i></i></span>
+    </button>
+
+    <button
+      type="button"
+      class="choice"
+      [class.choice--on]="mode() === 'human'"
+      (click)="choose('human')"
+      [attr.aria-pressed]="mode() === 'human'"
+    >
+      <span class="ini human">H</span>
+      <span class="choice-text">
+        <span class="b">A human coach</span>
+        <span class="sm dim">Your coach's own name, their program, their voice.</span>
+      </span>
+      <span class="radio"><i></i></span>
+    </button>
+  </div>
+
+  @if (mode() === 'human') {
+    <div class="card name-card">
+      <label class="lab" for="coach-name">Your coach's name</label>
+      <input
+        id="coach-name"
+        class="name-input"
+        type="text"
+        autocomplete="off"
+        placeholder="For example: Priya"
+        [value]="name()"
+        (input)="onName($any($event.target).value)"
+      />
+      <p class="sm dim hint">Their name, not "Coach". The app adds the Coach.</p>
+    </div>
+  }
+
+  <button type="button" class="pill w save" [disabled]="mode() === 'human' && !name().trim()" (click)="save()">
+    Save
+  </button>
+
+  <a class="skip" routerLink="/goals">Not now</a>
+</div>

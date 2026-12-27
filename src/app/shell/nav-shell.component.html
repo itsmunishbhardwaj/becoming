@@ -2,7 +2,7 @@
   <nav class="top-nav">
     <a routerLink="/year" class="logo">Becoming</a>
     <div class="top-tabs">
-      @for (tab of tabs; track tab.path) {
+      @for (tab of tabs(); track tab.path) {
         <a [routerLink]="tab.path" routerLinkActive="top-tab--active" class="top-tab">
           {{ tab.label }}
         </a>
@@ -35,7 +35,7 @@
     <router-outlet />
   </main>
   <nav class="bottom-nav">
-    @for (tab of tabs; track tab.path) {
+    @for (tab of tabs(); track tab.path) {
       <a [routerLink]="tab.path" routerLinkActive="bottom-tab--active" class="bottom-tab">
         <svg class="bottom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

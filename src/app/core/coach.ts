@@ -15,6 +15,9 @@ export function catColor(cat: CoachCat): string {
 
 // ── The coach ───────────────────────────────────────────────────────────────
 
+/** The name the app ships with when no human coach has been set. */
+export const DEFAULT_COACH_NAME = 'Carter';
+
 export interface CoachProfile {
   name: string;
   program: string;
@@ -27,7 +30,7 @@ export interface CoachProfile {
 export const COACH_COLORS = ['#06344F', '#0A6FA8', '#2E6B4F', '#8A2F4B', '#5B4A9C'];
 
 export const COACH: CoachProfile = {
-  name: 'Shefali',
+  name: DEFAULT_COACH_NAME,
   program: 'EPICC',
   color: '#06344F',
   tone: { warm: 62, playful: 38 },
@@ -119,7 +122,7 @@ export interface CalSource {
 }
 
 export const CAL_SOURCES: CalSource[] = [
-  { key: 's', label: 'Coaching with Shefali', color: 'var(--coach-brand)', connectable: false, hint: 'Sessions, lessons and commitments', connected: true,  shown: true },
+  { key: 's', label: 'Coaching', color: 'var(--coach-brand)', connectable: false, hint: 'Sessions, lessons and commitments', connected: true,  shown: true },
   { key: 'g', label: 'Google Calendar',       color: '#5B8DEF',           connectable: true,  hint: 'Work and family',                 connected: true,  shown: true },
   { key: 'o', label: 'Outlook',               color: '#3BA7A0',           connectable: true,  hint: 'Office calendar',                 connected: true,  shown: true },
   { key: 'a', label: 'Apple Calendar',        color: '#8B8B8B',           connectable: true,  hint: 'iPhone and Mac',                  connected: true,  shown: true },
@@ -148,7 +151,7 @@ export const COACHING_WEEK: CoachingEvent[] = [
   { id: 'e4',  source: 'o', start: 13,   hours: 1.5,  title: 'Budget review',   detail: '',                cat: 'career',        dow: 1 },
   { id: 'e5',  source: 's', start: 7.5,  hours: 0.7,  title: 'Check-in',        detail: '',                cat: 'relationships', dow: 2 },
   { id: 'e6',  source: 'g', start: 8.75, hours: 0.75, title: 'Team standup',    detail: '',                cat: 'ai',            dow: 2 },
-  { id: 'e7',  source: 'o', start: 10,   hours: 1,    title: 'Leadership meeting', detail: 'Shefali: speak first', cat: 'career',  dow: 2 },
+  { id: 'e7',  source: 'o', start: 10,   hours: 1,    title: 'Leadership meeting', detail: 'Your coach: speak first', cat: 'career',  dow: 2 },
   { id: 'e8',  source: 's', start: 12,   hours: 0.7,  title: 'Lesson',          detail: 'Speaking so people remember', cat: 'ai', dow: 2 },
   { id: 'e9',  source: 'g', start: 14,   hours: 1,    title: 'Sam, 1 on 1',     detail: '',                cat: 'ai',            dow: 2 },
   { id: 'e10', source: 's', start: 16,   hours: 0.7,  title: 'Send summary',    detail: 'Commitment 2 of 3', cat: 'health',      dow: 2 },
@@ -159,7 +162,7 @@ export const COACHING_WEEK: CoachingEvent[] = [
   { id: 'e15', source: 'g', start: 15,   hours: 1,    title: 'Interview',       detail: '',                cat: 'ai',            dow: 3 },
   { id: 'e16', source: 's', start: 7.5,  hours: 0.7,  title: 'Check-in',        detail: '',                cat: 'relationships', dow: 4 },
   { id: 'e17', source: 'g', start: 9,    hours: 1,    title: 'Design sync',     detail: '',                cat: 'ai',            dow: 4 },
-  { id: 'e18', source: 's', start: 14,   hours: 1,    title: 'Session',         detail: 'with Shefali',    cat: 'career',        dow: 4 },
+  { id: 'e18', source: 's', start: 14,   hours: 1,    title: 'Session',         detail: 'with your coach',    cat: 'career',        dow: 4 },
   { id: 'e19', source: 'o', start: 16,   hours: 1,    title: 'Town hall',       detail: '',                cat: 'career',        dow: 4 },
   { id: 'e20', source: 's', start: 7.5,  hours: 0.7,  title: 'Check-in',        detail: '',                cat: 'relationships', dow: 5 },
   { id: 'e21', source: 'g', start: 10,   hours: 1.5,  title: 'Roadmap',         detail: '',                cat: 'ai',            dow: 5 },
@@ -193,7 +196,7 @@ export interface Lesson {
 export const LESSON: Lesson = {
   module: 'Image',
   title: 'Speaking so people remember',
-  meta: '4 minutes with Shefali. You left off at 1:32.',
+  meta: '4 minutes with your coach. You left off at 1:32.',
   progress: 38,
   resumeAt: '1:32',
   items: [
@@ -462,8 +465,8 @@ export const PROMISE = {
     { label: 'Still to do', done: false },
   ],
   signatures: [
-    { name: 'Maya', role: 'Maya' },
-    { name: 'Shefali', role: 'Coach Shefali' },
+    { who: 'client' as const, role: 'You' },
+    { who: 'coach' as const, role: 'Your coach' },
   ],
   note: 'One down, one to go. Pick the February meeting and let\u2019s plan your opening line.',
 };

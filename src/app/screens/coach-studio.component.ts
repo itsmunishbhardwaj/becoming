@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
@@ -9,7 +10,7 @@ import { SELF } from '../core/coach';
   selector: 'app-coach-studio',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CoachAvatarComponent, CoachIconComponent],
+  imports: [CoachAvatarComponent, CoachIconComponent, RouterLink],
   templateUrl: './coach-studio.component.html',
   styleUrl: './coach-studio.component.scss',
 })

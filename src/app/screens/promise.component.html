@@ -21,10 +21,10 @@
     </div>
 
     <div class="row signs">
-      @for (sign of promise.signatures; track sign.name) {
+      @for (sign of promise.signatures; track sign.who) {
         <div class="sign">
-          <span class="sf sign-name">{{ sign.name }}</span>
-          <span class="sm dim">{{ sign.role }}</span>
+          <span class="sf sign-name">{{ sign.who === 'coach' ? coach.coachName() : self.name }}</span>
+          <span class="sm dim">{{ sign.who === 'coach' ? coach.coachLabel() : sign.role }}</span>
         </div>
       }
     </div>

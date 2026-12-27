@@ -8,8 +8,10 @@
         <app-coach-avatar [name]="coach.coachName()" [size]="70" />
         <div>
           <div class="lab">Your coach is called</div>
-          <div class="sf name">Coach {{ coach.coachName() }}</div>
+          <div class="sf name">{{ coach.coachLabel() }}</div>
+          <div class="sm dim kind">{{ coach.coachKind() }}</div>
         </div>
+        <a class="pill pill--light change" routerLink="/coach-setup">Change</a>
       </div>
 
       <div class="row pair">

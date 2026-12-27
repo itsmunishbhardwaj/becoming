@@ -36,7 +36,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   ],
 })
 export class CoachAvatarComponent {
-  readonly name = input('Shefali');
+  readonly name = input('Carter');
   readonly size = input(42);
   readonly color = input<string | null>(null);
 
