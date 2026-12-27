@@ -12,6 +12,7 @@ import { AuthService } from '../services/auth.service';
 import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
+import { DEFAULT_COACH_NAME } from '../core/coach';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
 import type { Goal, Contract } from '../core/types';
