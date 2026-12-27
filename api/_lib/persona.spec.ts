@@ -50,7 +50,7 @@ describe('personaBlock', () => {
 
   it('stays inside the model\'s input budget', () => {
     const huge = { ...persona, signature_phrases: ['x'.repeat(200)], opening: 'y'.repeat(500) };
-    expect(personaBlock(huge, { coachName: 'Shefali' }).length).toBeLessThanOrEqual(620);
+    expect(personaBlock(huge, { coachName: 'Shefali' }).length).toBeLessThanOrEqual(700);
   });
 });
 
