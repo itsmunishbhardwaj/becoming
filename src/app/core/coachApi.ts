@@ -562,3 +562,174 @@ export async function attemptsFor(assessmentId: string): Promise<AttemptRow[]> {
 }
 
 export const ALL_WIDGETS: WidgetKey[] = WIDGETS.map((w) => w.key);
+
+// ── The coach's material, voice and brief (migrations 030–035) ─────────────
+//
+// The AI twin's own data: what the coach uploaded and what came out of it
+// (030–033), the voice (032), the wins wall (034) and the between-session
+// brief (035). Reads and writes that only a coach may make go through the
+// server (/api/agent/…), because the browser holds no service key; the wins
+// wall is written straight to Supabase, where the row-level policies decide.
+
+export interface KnowledgeSource {
+  id: string;
+  title: string;
+  kind: 'document' | 'link' | 'note' | 'lesson' | 'transcript';
+  status: 'queued' | 'extracting' | 'ready' | 'failed';
+  error: string | null;
+  chars: number;
+  chunks: number;
+  bytes: number | null;
+  mime_type: string | null;
+  created_at: string;
+}
+
+export interface PersonaRow {
+  coach_id: string;
+  display_name: string;
+  photo_url: string;
+  short_bio: string;
+  tone_warm: number;
+  tone_playful: number;
+  signature_phrases: string[];
+  avoid_words: string[];
+  opening: string;
+  closing: string;
+  guardrails: string[];
+  handoff_label: string;
+  handoff_url: string;
+  voice_consent: boolean;
+}
+
+export interface WinRow {
+  id: string;
+  client_id: string | null;
+  name: string;
+  kind: 'win' | 'question' | 'prompt';
+  body: string;
+  pinned: boolean;
+  cheers: number;
+  cheered: boolean;
+  created_at: string;
+}
+
+export interface BriefPayload {
+  facts: {
+    client: { id: string; name: string; email: string; status: string; goal: string; days_in_program: number | null };
+    program: { name: string; modules: number };
+    modules: { title: string; lessons: number; done: number; percent: number }[];
+    lessons: { total: number; done: number; in_progress: number; percent: number };
+    activity: { days: string[]; last_active_at: string | null; quiet_days: number | null; at_risk: boolean };
+    attempts: { title: string; score: number | null; max_score: number | null; passed: boolean | null; at: string }[];
+    weak_topics: string[];
+    messages: { from_client: number; from_coach: number; last_at: string | null; last_from_client: string };
+    wins: { count: number; latest: string; latest_at: string | null };
+    notes: { body: string; at: string }[];
+    lines: { label: string; text: string }[];
+    question: string;
+  };
+  summary: string;
+  summary_source: 'model' | 'facts' | 'cache';
+}
+
+async function authHeaders(): Promise<Record<string, string> | null> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } : null;
+}
+
+async function apiJson<T>(path: string, init?: RequestInit): Promise<T | null> {
+  const headers = await authHeaders();
+  if (!headers) return null;
+  try {
+    const res = await fetch(path, { ...init, headers });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function listKnowledge(): Promise<{ sources: KnowledgeSource[]; indexMode: string }> {
+  const body = await apiJson<{ sources: KnowledgeSource[]; index_mode: string }>('/api/agent/knowledge');
+  return { sources: body?.sources ?? [], indexMode: body?.index_mode ?? 'full-text' };
+}
+
+export async function addKnowledge(input: {
+  title: string;
+  kind?: 'document' | 'link' | 'note' | 'lesson' | 'transcript';
+  url?: string;
+  storage_path?: string;
+  mime_type?: string;
+  text?: string;
+}): Promise<{ ok: boolean; source: KnowledgeSource | null; error: string | null }> {
+  const headers = await authHeaders();
+  if (!headers) return { ok: false, source: null, error: 'Sign in first.' };
+  try {
+    const res = await fetch('/api/agent/knowledge', { method: 'POST', headers, body: JSON.stringify(input) });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; source?: KnowledgeSource; error?: string };
+    return { ok: !!body.ok, source: body.source ?? null, error: body.error ?? null };
+  } catch {
+    return { ok: false, source: null, error: 'Could not reach the server.' };
+  }
+}
+
+export async function removeKnowledge(id: string): Promise<boolean> {
+  const headers = await authHeaders();
+  if (!headers) return false;
+  try {
+    const res = await fetch(`/api/agent/knowledge?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadPersona(): Promise<PersonaRow | null> {
+  const body = await apiJson<{ persona: PersonaRow | null }>('/api/agent/persona');
+  return body?.persona ?? null;
+}
+
+export async function savePersona(patch: Partial<PersonaRow>): Promise<PersonaRow | null> {
+  const body = await apiJson<{ persona: PersonaRow | null }>('/api/agent/persona', {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+  return body?.persona ?? null;
+}
+
+export async function winsFeed(coachId: string): Promise<WinRow[]> {
+  const { data, error } = await supabase.rpc('coach_wins_feed', { p_coach: coachId, p_limit: 40 });
+  if (error || !data) return [];
+  return (data as WinRow[]).map((w) => ({ ...w, cheers: Number(w.cheers ?? 0) }));
+}
+
+export async function postWin(input: {
+  coachId: string;
+  body: string;
+  kind?: 'win' | 'question' | 'prompt';
+  clientId?: string | null;
+}): Promise<boolean> {
+  const { error } = await supabase.from('coach_wins').insert({
+    coach_id: input.coachId,
+    client_id: input.kind === 'prompt' ? null : (input.clientId ?? null),
+    kind: input.kind ?? 'win',
+    body: input.body.trim(),
+  });
+  return !error;
+}
+
+export async function cheerWin(winId: string, on: boolean): Promise<boolean> {
+  const me = await currentUserId();
+  if (!me) return false;
+  if (!on) {
+    const { error } = await supabase.from('coach_win_cheers').delete().eq('win_id', winId).eq('client_id', me);
+    return !error;
+  }
+  const { error } = await supabase.from('coach_win_cheers').insert({ win_id: winId, client_id: me });
+  return !error;
+}
+
+export async function loadBrief(clientId: string): Promise<BriefPayload | null> {
+  return apiJson<BriefPayload>(`/api/agent/brief?client_id=${encodeURIComponent(clientId)}`);
+}
