@@ -66,6 +66,10 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./screens/coach-setup-studio.component').then((m) => m.CoachSetupStudioComponent),
       },
+      {
+        path: 'voice',
+        loadComponent: () => import('./screens/coach-voice.component').then((m) => m.CoachVoiceComponent),
+      },
     ],
   },
   {

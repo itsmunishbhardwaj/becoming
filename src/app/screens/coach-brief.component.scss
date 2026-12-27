@@ -67,3 +67,13 @@ h1 { font-size: 34px; }
 @media (max-width: 900px) {
   .cols { grid-template-columns: 1fr; }
 }
+
+.flag {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  font-size: 14px;
+}
+
+.summary p { font-size: 19px; line-height: 1.5; margin: 8px 0 12px; }
