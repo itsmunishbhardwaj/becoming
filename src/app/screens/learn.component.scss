@@ -41,3 +41,15 @@
 
   .exam { text-decoration: none; color: inherit; }
 }
+
+/* A library row you can open: a real file or an outside link. */
+.li--open {
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+}
+.li--open:hover .name { text-decoration: underline; }

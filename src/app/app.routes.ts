@@ -55,7 +55,7 @@ export const routes: Routes = [
       },
       {
         path: 'program',
-        loadComponent: () => import('./screens/coach-program.component').then((m) => m.CoachProgramComponent),
+        loadComponent: () => import('./screens/coach-content.component').then((m) => m.CoachContentComponent),
       },
       {
         path: 'studio',

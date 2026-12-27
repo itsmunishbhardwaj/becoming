@@ -36,9 +36,15 @@ export class CoachDataService {
   readonly membership = signal<api.ClientRow | null>(null);
 
   readonly clients = signal<api.ClientRow[]>([]);
+  readonly program = signal<api.ProgramRow | null>(null);
   readonly modules = signal<api.ModuleRow[]>([]);
   readonly lessons = signal<api.LessonRow[]>([]);
   readonly progress = signal<Record<string, number>>({});
+  /** Where each lesson's playhead stopped, so the player resumes there. */
+  readonly resume = signal<Record<string, number>>({});
+  /** The coach's shared library, and the material they gave the AI. */
+  readonly library = signal<api.LibraryRow[]>([]);
+  readonly knowledge = signal<api.LibraryRow[]>([]);
   readonly threads = signal<api.ThreadRow[]>([]);
   readonly threadId = signal<string | null>(null);
   readonly messages = signal<api.MessageRow[]>([]);
@@ -134,8 +140,11 @@ export class CoachDataService {
 
   private async refreshCoachData(tenant: api.Tenant): Promise<void> {
     const program = await api.loadProgram(tenant.id);
+    this.program.set(program.program);
     this.modules.set(program.modules);
     this.lessons.set(program.lessons);
+    this.library.set(await api.listLibrary(tenant.id, 'library'));
+    this.knowledge.set(await api.listLibrary(tenant.id, 'knowledge'));
     this.clients.set(await api.listClients(tenant.id));
     this.threads.set(await api.listThreads(tenant.id));
     this.exam.set(await api.loadExam(tenant.id));
@@ -143,9 +152,19 @@ export class CoachDataService {
 
   private async refreshClientData(coachId: string, me: string): Promise<void> {
     const program = await api.loadProgram(coachId);
+    this.program.set(program.program);
     this.modules.set(program.modules);
     this.lessons.set(program.lessons);
-    this.progress.set(await api.myProgress(me));
+    const detail = await api.myProgressDetail(me);
+    const percents: Record<string, number> = {};
+    const positions: Record<string, number> = {};
+    for (const [id, row] of Object.entries(detail)) {
+      percents[id] = row.percent;
+      positions[id] = row.position;
+    }
+    this.progress.set(percents);
+    this.resume.set(positions);
+    this.library.set(await api.clientLibrary(coachId));
     const thread = await api.findThread(coachId, me);
     if (thread) {
       this.threadId.set(thread.id);
@@ -300,6 +319,285 @@ export class CoachDataService {
   }
 
   // ── Joining a coach ───────────────────────────────────────────────────────
+
+  // ── The content hub: modules, lessons, files, the library ────────────────
+
+  /** The tenant whose content this device is editing. */
+  private contentTenantId(): string | null {
+    return this.tenant()?.id ?? this.coachTenant()?.id ?? null;
+  }
+
+  /** Read the program, lessons and library again after a change. */
+  async reloadContent(): Promise<void> {
+    const id = this.contentTenantId();
+    if (!id) return;
+    const program = await api.loadProgram(id);
+    this.program.set(program.program);
+    this.modules.set(program.modules);
+    this.lessons.set(program.lessons);
+    this.library.set(await api.listLibrary(id, 'library'));
+    this.knowledge.set(await api.listLibrary(id, 'knowledge'));
+  }
+
+  private needProgram(): api.ProgramRow | null {
+    const program = this.program();
+    if (!program) {
+      this.status.set('Save your setup first, then the program can hold lessons.');
+      return null;
+    }
+    return program;
+  }
+
+  async addModule(title: string): Promise<boolean> {
+    const program = this.needProgram();
+    if (!program) return false;
+    const row = await api.createModule(program.id, title, this.modules().length);
+    if (!row) {
+      this.status.set('That module did not save.');
+      return false;
+    }
+    await this.reloadContent();
+    return true;
+  }
+
+  async renameModule(id: string, title: string): Promise<boolean> {
+    const ok = await api.updateModule(id, { title: title.trim() || 'Module' });
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  async removeModule(id: string): Promise<boolean> {
+    const lessons = this.lessons().filter((l) => l.module_id === id);
+    for (const lesson of lessons) if (lesson.storage_path) await api.deleteContent(lesson.storage_path);
+    const ok = await api.deleteModule(id);
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  async moveModule(id: string, direction: -1 | 1): Promise<boolean> {
+    const rows = this.modules();
+    const index = rows.findIndex((m) => m.id === id);
+    const swap = index + direction;
+    if (index < 0 || swap < 0 || swap >= rows.length) return false;
+    const order = rows.map((m, i) => ({ id: m.id, position: i }));
+    [order[index], order[swap]] = [order[swap], order[index]];
+    const ok = await api.reorderModules(order.map((row, i) => ({ id: row.id, position: i })));
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  async addLesson(moduleId: string, title: string): Promise<api.LessonRow | null> {
+    const count = this.lessons().filter((l) => l.module_id === moduleId).length;
+    const row = await api.createLesson({ module_id: moduleId, title, position: count });
+    if (!row) {
+      this.status.set('That lesson did not save.');
+      return null;
+    }
+    await this.reloadContent();
+    return row;
+  }
+
+  async saveLesson(id: string, patch: api.LessonPatch): Promise<boolean> {
+    const ok = await api.updateLesson(id, patch);
+    if (ok) await this.reloadContent();
+    else this.status.set('That lesson did not save.');
+    return ok;
+  }
+
+  async removeLesson(id: string): Promise<boolean> {
+    const lesson = this.lessons().find((l) => l.id === id);
+    if (lesson?.storage_path) await api.deleteContent(lesson.storage_path);
+    const ok = await api.deleteLesson(id);
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  async moveLesson(id: string, direction: -1 | 1): Promise<boolean> {
+    const lesson = this.lessons().find((l) => l.id === id);
+    if (!lesson) return false;
+    const siblings = this.lessons()
+      .filter((l) => l.module_id === lesson.module_id)
+      .sort((a, b) => a.position - b.position);
+    const index = siblings.findIndex((l) => l.id === id);
+    const swap = index + direction;
+    if (index < 0 || swap < 0 || swap >= siblings.length) return false;
+    const order = siblings.map((l, i) => ({ id: l.id, position: i }));
+    [order[index], order[swap]] = [order[swap], order[index]];
+    const ok = await api.reorderLessons(order.map((row, i) => ({ id: row.id, position: i })));
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  /** Put a lesson's video, audio or worksheet in the bucket and record it. */
+  async attachLessonFile(
+    lessonId: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Promise<boolean> {
+    const coachId = this.tenant()?.id;
+    if (!coachId) {
+      this.status.set('Sign in as a coach to upload files.');
+      return false;
+    }
+    const path = api.lessonContentPath(coachId, lessonId, file.name);
+    const uploaded = await api.uploadContent(path, file, onProgress);
+    if (!uploaded) {
+      this.status.set('That file did not upload.');
+      return false;
+    }
+    const ok = await api.updateLesson(lessonId, {
+      storage_path: uploaded.path,
+      file_name: uploaded.fileName,
+      mime_type: uploaded.mimeType,
+      size_bytes: uploaded.size,
+      video_url: null,
+    });
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  async clearLessonFile(lessonId: string): Promise<boolean> {
+    const lesson = this.lessons().find((l) => l.id === lessonId);
+    if (lesson?.storage_path) await api.deleteContent(lesson.storage_path);
+    const ok = await api.updateLesson(lessonId, {
+      storage_path: null,
+      file_name: '',
+      mime_type: '',
+      size_bytes: 0,
+    });
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  /** A link to a private file, valid for an hour. */
+  async signedUrl(path: string): Promise<string | null> {
+    return api.signedContentUrl(path);
+  }
+
+  // ── The library ──────────────────────────────────────────────────────────
+
+  async addLibraryLink(title: string, url: string): Promise<boolean> {
+    const coachId = this.tenant()?.id;
+    if (!coachId) {
+      this.status.set('Sign in as a coach to add library items.');
+      return false;
+    }
+    const row = await api.addLibraryItem({
+      coach_id: coachId,
+      title,
+      kind: 'link',
+      area: 'library',
+      link_url: url,
+      position: this.library().length,
+    });
+    if (!row) {
+      this.status.set('That link did not save.');
+      return false;
+    }
+    await this.reloadContent();
+    return true;
+  }
+
+  async addLibraryFile(
+    title: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Promise<boolean> {
+    const coachId = this.tenant()?.id;
+    if (!coachId) {
+      this.status.set('Sign in as a coach to upload files.');
+      return false;
+    }
+    const id = api.newId();
+    const path = api.libraryContentPath(coachId, id, file.name);
+    const uploaded = await api.uploadContent(path, file, onProgress);
+    if (!uploaded) {
+      this.status.set('That file did not upload.');
+      return false;
+    }
+    const row = await api.addLibraryItem({
+      coach_id: coachId,
+      title: title.trim() || file.name,
+      kind: api.kindForFile(file),
+      area: 'library',
+      storage_path: uploaded.path,
+      file_name: uploaded.fileName,
+      mime_type: uploaded.mimeType,
+      size_bytes: uploaded.size,
+      position: this.library().length,
+    });
+    if (!row) {
+      this.status.set('The file uploaded but the library row did not save.');
+      return false;
+    }
+    await this.reloadContent();
+    return true;
+  }
+
+  async removeLibraryItem(row: api.LibraryRow): Promise<boolean> {
+    if (row.storage_path) await api.deleteContent(row.storage_path);
+    const ok = await api.deleteLibraryItem(row.id);
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  // ── The material the AI teaches from (coach-only) ────────────────────────
+
+  async addKnowledgeFile(
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Promise<boolean> {
+    const coachId = this.tenant()?.id;
+    if (!coachId) {
+      this.status.set('Sign in as a coach to upload material.');
+      return false;
+    }
+    const path = api.knowledgeContentPath(coachId, file.name);
+    const uploaded = await api.uploadContent(path, file, onProgress);
+    if (!uploaded) {
+      this.status.set('That file did not upload.');
+      return false;
+    }
+    const row = await api.addLibraryItem({
+      coach_id: coachId,
+      title: file.name,
+      kind: api.kindForFile(file),
+      area: 'knowledge',
+      storage_path: uploaded.path,
+      file_name: uploaded.fileName,
+      mime_type: uploaded.mimeType,
+      size_bytes: uploaded.size,
+      position: this.knowledge().length,
+    });
+    if (!row) {
+      this.status.set('The file uploaded but the material row did not save.');
+      return false;
+    }
+    await this.reloadContent();
+    return true;
+  }
+
+  async removeKnowledge(row: api.LibraryRow): Promise<boolean> {
+    if (row.storage_path) await api.deleteContent(row.storage_path);
+    const ok = await api.deleteLibraryItem(row.id);
+    if (ok) await this.reloadContent();
+    return ok;
+  }
+
+  // ── Watching a lesson ────────────────────────────────────────────────────
+
+  /** Save how far a client got, so the player can pick up from there. */
+  async saveLessonProgress(lessonId: string, percent: number, positionSec: number): Promise<boolean> {
+    const me = this.me();
+    if (!me) return false;
+    const clamped = Math.min(100, Math.max(0, Math.round(percent)));
+    const ok = await api.setLessonProgress(lessonId, me, clamped, positionSec);
+    if (ok) {
+      this.progress.update((p) => ({ ...p, [lessonId]: clamped }));
+      this.resume.update((r) => ({ ...r, [lessonId]: Math.max(0, Math.floor(positionSec)) }));
+    }
+    return ok;
+  }
 
   async joinCoach(code: string): Promise<boolean> {
     const tenantId = await api.joinByInvite(code);

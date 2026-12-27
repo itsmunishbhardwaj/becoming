@@ -4,6 +4,8 @@ import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { LIBRARY } from '../core/brand';
+import * as api from '../core/coachApi';
+import { fileSizeLabel } from '../core/coachContent';
 import { LESSON, PROGRAM, SELF, moduleStatus, type Lesson, type ProgramModule } from '../core/coach';
 
 /**
@@ -81,14 +83,54 @@ export class LearnComponent {
 
   readonly currentLessonId = computed(() => this.data.currentModuleLessons()[0]?.id ?? null);
 
+  /** The library as rows: the coach's real items, or the sample list. */
+  readonly libraryItems = computed(() => {
+    const rows = this.data.library();
+    if (!rows.length) return LIBRARY.map((item) => ({ id: '', title: item.title, meta: item.meta, link: '' }));
+    return rows.map((row: api.LibraryRow) => ({
+      id: row.id,
+      title: row.title,
+      meta:
+        row.kind === 'link'
+          ? 'Link'
+          : [row.kind, fileSizeLabel(row.size_bytes)].filter(Boolean).join(' · '),
+      link: row.link_url,
+    }));
+  });
+
+  /** Open a library item: an outside link, or a signed link to the file. */
+  async openItem(item: { id: string; title: string; meta: string; link: string }): Promise<void> {
+    if (item.link) {
+      window.open(item.link, '_blank', 'noopener');
+      return;
+    }
+    const row = this.data.library().find((r) => r.id === item.id);
+    if (!row?.storage_path) return;
+    const url = await this.data.signedUrl(row.storage_path);
+    if (url) window.open(url, '_blank', 'noopener');
+  }
+
+  /** Open a lesson the client is part-way through, or the first one. */
+  lessonLink(): string {
+    const id = this.currentLessonId();
+    return id ? `/lesson/${id}` : '/lesson';
+  }
+
+  async markDone(id?: string): Promise<void> {
+    if (id) {
+      await this.data.saveLessonProgress(id, 100, 0);
+      return;
+    }
+    await this.markCurrentDone();
+  }
+
+  private async markCurrentDone(): Promise<void> {
+    const id = this.currentLessonId();
+    if (id) await this.data.saveLessonProgress(id, 100, 0);
+  }
+
   readonly done = computed(() => this.program().filter((m) => m.percent >= 100).length);
   readonly videos = computed(() =>
     this.program().reduce((n, m) => n + m.courses.reduce((v, c) => v + c.videos, 0), 0),
   );
-
-  async markDone(): Promise<void> {
-    const id = this.currentLessonId();
-    if (!id) return;
-    await this.data.markLessonDone(id);
-  }
 }
