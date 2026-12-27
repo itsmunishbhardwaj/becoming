@@ -67,6 +67,28 @@ export class CoachInviteComponent {
     this.checking.set(true);
     this.preview.set(await this.flow.preview(token));
     this.checking.set(false);
+    // Back from signing in, having clicked "sign in to join": finish the join.
+    if (this.signedIn() && this.pending() === token) {
+      this.clearPending();
+      await this.accept();
+    }
+  }
+
+  /** Set when someone signed out clicked join, so sign-in can come back here. */
+  private pending(): string {
+    try {
+      return sessionStorage.getItem('becoming.joinPending') ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private clearPending(): void {
+    try {
+      sessionStorage.removeItem('becoming.joinPending');
+    } catch {
+      // nothing to clear
+    }
   }
 
   readonly valid = computed(() => Boolean(this.preview()?.valid));
@@ -80,8 +102,14 @@ export class CoachInviteComponent {
   async accept(): Promise<void> {
     if (this.joining()) return;
     if (!this.signedIn()) {
-      // The link stays good for thirty days, so signing in and coming back to it
-      // loses nothing; the page cannot join as nobody.
+      // Sign in, then come back here and finish: the page remembers the token,
+      // and the sign-in screen sends them back to this address.
+      try {
+        sessionStorage.setItem('becoming.joinPending', this.token());
+        sessionStorage.setItem('becoming.returnTo', `/join/${this.token()}`);
+      } catch {
+        // storage blocked: they can open the link again, it stays good for 30 days
+      }
       this.router.navigateByUrl('/signin');
       return;
     }

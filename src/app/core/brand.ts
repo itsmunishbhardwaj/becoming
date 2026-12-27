@@ -59,7 +59,7 @@ export const DEFAULT_BRAND: Brand = {
   font: 'serif',
   domain: '',
   senderName: '',
-  inviteCode: 'EPICC-2027',
+  inviteCode: '',
   widgets: {
     lessons: true,
     library: true,
