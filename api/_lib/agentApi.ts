@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { handleChat } from './chat';
+import { handleBrief, handleKnowledge, handlePersona } from './coachKnowledgeApi';
 import { serviceSupabase, userIdFromAuthHeader } from './supabase';
 import { generateApiKey, userIdFromApiKey } from './apiKeys';
 import { runTool, TOOL_SCHEMAS } from './carter';
@@ -166,5 +167,8 @@ export async function handleAgentApi(req: VercelRequest, res: VercelResponse): P
   if (seg === 'tools') return handleTools(req, res);
   if (seg === 'keys') return handleKeys(req, res);
   if (seg === 'debug') return handleDebug(req, res);
+  if (seg === 'knowledge') return handleKnowledge(req, res);
+  if (seg === 'persona') return handlePersona(req, res);
+  if (seg === 'brief') return handleBrief(req, res);
   res.status(404).json({ error: 'Not found' });
 }
