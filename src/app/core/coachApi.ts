@@ -4,6 +4,8 @@
 // state instead of breaking.
 
 import { supabase } from './supabase';
+import { environment } from '../../environments/environment';
+import { CONTENT_BUCKET, contentPath, libraryKind, type ContentFolder, type LibraryKind } from './coachContent';
 import { DEFAULT_BRAND, EXAM, WIDGETS, type Brand, type WidgetKey } from './brand';
 import { MODULES } from './coach';
 
@@ -62,6 +64,14 @@ export interface LessonRow {
   video_url: string | null;
   duration_min: number | null;
   position: number;
+  /** The lesson's own file in the coach-content bucket (migration 026). */
+  storage_path?: string | null;
+  file_name?: string;
+  mime_type?: string;
+  size_bytes?: number;
+  /** Drip: days after joining, or after another lesson is finished. */
+  unlocks_day?: number | null;
+  unlocks_after_lesson?: string | null;
 }
 
 export interface ThreadRow {
@@ -400,13 +410,45 @@ export async function setLessonProgress(
   lessonId: string,
   clientId: string,
   percent: number,
+  positionSec = 0,
 ): Promise<boolean> {
   const status = percent >= 100 ? 'done' : percent > 0 ? 'in_progress' : 'not_started';
+  const now = new Date().toISOString();
   const { error } = await supabase.from('coach_lesson_progress').upsert(
-    { lesson_id: lessonId, client_id: clientId, percent, status, updated_at: new Date().toISOString() },
+    {
+      lesson_id: lessonId,
+      client_id: clientId,
+      percent,
+      position_sec: Math.max(0, Math.floor(positionSec)),
+      status,
+      updated_at: now,
+      last_viewed_at: now,
+      started_at: now,
+      ...(status === 'done' ? { completed_at: now } : {}),
+    },
     { onConflict: 'lesson_id,client_id' },
   );
   return !error;
+}
+
+/** How far each lesson is watched, and where the playhead stopped. */
+export async function myProgressDetail(
+  clientId: string,
+): Promise<Record<string, { percent: number; position: number }>> {
+  const { data, error } = await supabase
+    .from('coach_lesson_progress')
+    .select('lesson_id, percent, status, position_sec')
+    .eq('client_id', clientId);
+  if (error) return {};
+  const out: Record<string, { percent: number; position: number }> = {};
+  for (const row of data ?? []) {
+    const r = row as { lesson_id: string; percent: number; status: string; position_sec?: number };
+    out[r.lesson_id] = {
+      percent: r.status === 'done' ? 100 : r.percent,
+      position: r.position_sec ?? 0,
+    };
+  }
+  return out;
 }
 
 // ── Messaging ──────────────────────────────────────────────────────────────
@@ -562,3 +604,305 @@ export async function attemptsFor(assessmentId: string): Promise<AttemptRow[]> {
 }
 
 export const ALL_WIDGETS: WidgetKey[] = WIDGETS.map((w) => w.key);
+
+// ── The content hub: files, modules, lessons and the library ───────────────
+// Migrations 024–027. A file lives in the private `coach-content` bucket under
+// the coach's own folder, and is served through a short-lived signed URL.
+
+export interface LibraryRow {
+  id: string;
+  coach_id: string;
+  title: string;
+  kind: LibraryKind;
+  area: 'library' | 'knowledge';
+  description: string;
+  link_url: string;
+  storage_path: string | null;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  position: number;
+  created_at: string;
+}
+
+export interface UploadResult {
+  path: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+}
+
+export function lessonContentPath(coachId: string, lessonId: string, fileName: string): string {
+  return contentPath(coachId, 'lessons', lessonId, fileName);
+}
+
+export function libraryContentPath(coachId: string, itemId: string, fileName: string): string {
+  return contentPath(coachId, 'library', itemId, fileName);
+}
+
+export function knowledgeContentPath(coachId: string, fileName: string): string {
+  return contentPath(coachId, 'knowledge', 'docs', fileName);
+}
+
+export function homeworkContentPath(coachId: string, clientId: string, fileName: string): string {
+  return contentPath(coachId, 'homework', clientId, fileName);
+}
+
+/** A new id for a row we are about to create, so its file has a folder. */
+export function newId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Put a file in the coach's bucket, with progress. Uses the signed-in session,
+ * so the storage policies decide what is allowed; a failed upload resolves to
+ * null and the screen says so instead of pretending it worked.
+ */
+export async function uploadContent(
+  path: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<UploadResult | null> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return null;
+
+  return new Promise<UploadResult | null>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${environment.supabaseUrl}/storage/v1/object/${CONTENT_BUCKET}/${path}`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('x-upsert', 'true');
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve({ path, fileName: file.name, mimeType: file.type || '', size: file.size });
+      } else {
+        resolve(null);
+      }
+    };
+    xhr.onerror = () => resolve(null);
+    xhr.onabort = () => resolve(null);
+    xhr.send(file);
+  });
+}
+
+/** A short-lived link to a private file. Anyone without it sees nothing. */
+export async function signedContentUrl(path: string, seconds = 3600): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(CONTENT_BUCKET).createSignedUrl(path, seconds);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+export async function deleteContent(path: string): Promise<boolean> {
+  const { error } = await supabase.storage.from(CONTENT_BUCKET).remove([path]);
+  return !error;
+}
+
+// ── Modules ────────────────────────────────────────────────────────────────
+
+export async function createModule(programId: string, title: string, position: number): Promise<ModuleRow | null> {
+  const { data, error } = await supabase
+    .from('coach_modules')
+    .insert({ program_id: programId, title: title.trim() || 'New module', position })
+    .select('*')
+    .single();
+  if (error || !data) return null;
+  return data as ModuleRow;
+}
+
+export async function updateModule(
+  id: string,
+  patch: Partial<Pick<ModuleRow, 'title' | 'blurb' | 'position' | 'unlocks_week'>>,
+): Promise<boolean> {
+  const { error } = await supabase.from('coach_modules').update(patch).eq('id', id);
+  return !error;
+}
+
+export async function deleteModule(id: string): Promise<boolean> {
+  const { error } = await supabase.from('coach_modules').delete().eq('id', id);
+  return !error;
+}
+
+/** Save a whole new order in one go: [{ id, position }, …]. */
+export async function reorderModules(rows: { id: string; position: number }[]): Promise<boolean> {
+  for (const row of rows) {
+    const { error } = await supabase.from('coach_modules').update({ position: row.position }).eq('id', row.id);
+    if (error) return false;
+  }
+  return true;
+}
+
+// ── Lessons ────────────────────────────────────────────────────────────────
+
+export interface LessonInput {
+  module_id: string;
+  title: string;
+  kind?: LessonRow['kind'];
+  body?: string;
+  duration_min?: number | null;
+  position?: number;
+}
+
+export async function loadLesson(
+  id: string,
+): Promise<{ lesson: LessonRow; module: ModuleRow; program: ProgramRow } | null> {
+  const { data, error } = await supabase.from('coach_lessons').select('*').eq('id', id).maybeSingle();
+  if (error || !data) return null;
+  const lesson = data as LessonRow;
+  const { data: moduleRow } = await supabase
+    .from('coach_modules')
+    .select('*')
+    .eq('id', lesson.module_id)
+    .maybeSingle();
+  if (!moduleRow) return null;
+  const { data: programRow } = await supabase
+    .from('coach_programs')
+    .select('*')
+    .eq('id', (moduleRow as ModuleRow).program_id)
+    .maybeSingle();
+  if (!programRow) return null;
+  return { lesson, module: moduleRow as ModuleRow, program: programRow as ProgramRow };
+}
+
+export async function createLesson(input: LessonInput): Promise<LessonRow | null> {
+  const { data, error } = await supabase
+    .from('coach_lessons')
+    .insert({
+      module_id: input.module_id,
+      title: input.title.trim() || 'New lesson',
+      kind: input.kind ?? 'reading',
+      body: input.body ?? '',
+      duration_min: input.duration_min ?? null,
+      position: input.position ?? 0,
+    })
+    .select('*')
+    .single();
+  if (error || !data) return null;
+  return data as LessonRow;
+}
+
+export type LessonPatch = Partial<
+  Pick<
+    LessonRow,
+    | 'title'
+    | 'kind'
+    | 'body'
+    | 'duration_min'
+    | 'position'
+    | 'video_url'
+    | 'storage_path'
+    | 'file_name'
+    | 'mime_type'
+    | 'size_bytes'
+    | 'unlocks_day'
+    | 'unlocks_after_lesson'
+  >
+>;
+
+export async function updateLesson(id: string, patch: LessonPatch): Promise<boolean> {
+  const { error } = await supabase
+    .from('coach_lessons')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  return !error;
+}
+
+export async function deleteLesson(id: string): Promise<boolean> {
+  const { error } = await supabase.from('coach_lessons').delete().eq('id', id);
+  return !error;
+}
+
+export async function reorderLessons(rows: { id: string; position: number }[]): Promise<boolean> {
+  for (const row of rows) {
+    const { error } = await supabase.from('coach_lessons').update({ position: row.position }).eq('id', row.id);
+    if (error) return false;
+  }
+  return true;
+}
+
+// ── The library ────────────────────────────────────────────────────────────
+
+export async function listLibrary(coachId: string, area: 'library' | 'knowledge' = 'library'): Promise<LibraryRow[]> {
+  const { data, error } = await supabase
+    .from('coach_library')
+    .select('*')
+    .eq('coach_id', coachId)
+    .eq('area', area)
+    .order('position')
+    .order('created_at');
+  if (error) return [];
+  return (data ?? []) as LibraryRow[];
+}
+
+export interface LibraryInput {
+  coach_id: string;
+  title: string;
+  kind?: LibraryKind;
+  area?: 'library' | 'knowledge';
+  description?: string;
+  link_url?: string;
+  storage_path?: string | null;
+  file_name?: string;
+  mime_type?: string;
+  size_bytes?: number;
+  position?: number;
+}
+
+export async function addLibraryItem(input: LibraryInput): Promise<LibraryRow | null> {
+  const { data, error } = await supabase
+    .from('coach_library')
+    .insert({
+      coach_id: input.coach_id,
+      title: input.title.trim() || 'Untitled',
+      kind: input.kind ?? 'document',
+      area: input.area ?? 'library',
+      description: input.description ?? '',
+      link_url: input.link_url ?? '',
+      storage_path: input.storage_path ?? null,
+      file_name: input.file_name ?? '',
+      mime_type: input.mime_type ?? '',
+      size_bytes: input.size_bytes ?? 0,
+      position: input.position ?? 0,
+    })
+    .select('*')
+    .single();
+  if (error || !data) return null;
+  return data as LibraryRow;
+}
+
+export async function updateLibraryItem(
+  id: string,
+  patch: Partial<Pick<LibraryRow, 'title' | 'kind' | 'description' | 'link_url' | 'position'>>,
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('coach_library')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  return !error;
+}
+
+export async function deleteLibraryItem(id: string): Promise<boolean> {
+  const { error } = await supabase.from('coach_library').delete().eq('id', id);
+  return !error;
+}
+
+/** The library as the client sees it: the coach's shared items only. */
+export async function clientLibrary(coachId: string): Promise<LibraryRow[]> {
+  return listLibrary(coachId, 'library');
+}
+
+/** What kind of library row a picked file becomes. */
+export function kindForFile(file: File): LibraryKind {
+  return libraryKind(file.type, file.name);
+}
+
+/** Used by the setup studio and the lesson editor to place a file. */
+export function folderPath(folder: ContentFolder, coachId: string, key: string, fileName: string): string {
+  return contentPath(coachId, folder, key, fileName);
+}
