@@ -25,6 +25,12 @@
           </div>
         </header>
 
+        @if (coach.hasHumanCoach()) {
+          <div class="chat-coach-strip">
+            <app-human-coach-card [compact]="true" />
+          </div>
+        }
+
         <div class="chat-scroll" #chatLog>
           <div class="chat-thread">
             @if (chatLoading()) {

@@ -1,6 +1,6 @@
 <div class="coach-layer setup" [style.--coach-brand]="coach.color()">
   <h1>Who is coaching you?</h1>
-  <p class="dim lead">This is the name every screen uses when it speaks to you.</p>
+  <p class="dim lead">This is the name and face every screen uses when it speaks to you.</p>
 
   <div class="choices">
     <button
@@ -28,30 +28,132 @@
       <span class="ini human">H</span>
       <span class="choice-text">
         <span class="b">A human coach</span>
-        <span class="sm dim">Your coach's own name, their program, their voice.</span>
+        <span class="sm dim">Their name, their details, their program, their voice.</span>
       </span>
       <span class="radio"><i></i></span>
     </button>
   </div>
 
   @if (mode() === 'human') {
-    <div class="card name-card">
-      <label class="lab" for="coach-name">Your coach's name</label>
-      <input
-        id="coach-name"
-        class="name-input"
-        type="text"
-        autocomplete="off"
-        placeholder="For example: Priya"
-        [value]="name()"
-        (input)="onName($any($event.target).value)"
-      />
-      <p class="sm dim hint">Their name, not "Coach". The app adds the Coach.</p>
-    </div>
+    @if (current() && !editing()) {
+      <div class="existing">
+        <app-human-coach-card />
+        <div class="row manage">
+          <button type="button" class="pill pill--light" (click)="startEditing()">Edit their details</button>
+          <button type="button" class="linkish" (click)="removeCoach()">Remove coach</button>
+        </div>
+        <p class="sm dim hint">
+          {{ current()!.name }} was added on this device. Their own page has their invite link if you want it again.
+        </p>
+      </div>
+    } @else {
+      <div class="ways" role="tablist" aria-label="How to add your coach">
+        <button
+          type="button"
+          role="tab"
+          class="way"
+          [class.way--on]="way() === 'link'"
+          [attr.aria-selected]="way() === 'link'"
+          (click)="useWay('link')"
+        >Their invite link</button>
+        <button
+          type="button"
+          role="tab"
+          class="way"
+          [class.way--on]="way() === 'details'"
+          [attr.aria-selected]="way() === 'details'"
+          (click)="useWay('details')"
+        >Type their details</button>
+      </div>
+
+      @if (way() === 'link') {
+        <div class="card panel">
+          <label class="lab" for="invite">Paste the link your coach sent you</label>
+          <textarea
+            id="invite"
+            class="invite"
+            rows="3"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://…/coach-invite?c=…"
+            [value]="inviteText()"
+            (input)="onInvite($any($event.target).value)"
+          ></textarea>
+          @if (linkError()) {
+            <p class="err" role="alert">{{ linkError() }}</p>
+          }
+          <p class="sm dim hint">
+            The link carries their name, what they coach on, how to reach them and where to book. Nothing is sent anywhere
+            to read it.
+          </p>
+        </div>
+      } @else {
+        <div class="card panel">
+          <div class="field">
+            <label class="lab" for="c-name">Their name</label>
+            <input id="c-name" class="input" type="text" autocomplete="off" placeholder="For example: Shefali"
+                   [value]="form().name" (input)="onField('name', $any($event.target).value)" />
+            <p class="sm dim hint">Their name, not "Coach". The app adds the Coach.</p>
+          </div>
+
+          <div class="field">
+            <label class="lab" for="c-title">What they are</label>
+            <input id="c-title" class="input" type="text" autocomplete="off"
+                   placeholder="Leadership coach, EPICC certified"
+                   [value]="form().title" (input)="onField('title', $any($event.target).value)" />
+          </div>
+
+          <div class="field">
+            <label class="lab" for="c-focus">What they coach on</label>
+            <input id="c-focus" class="input" type="text" autocomplete="off"
+                   placeholder="Presence, public speaking, leading a team"
+                   [value]="form().focus" (input)="onField('focus', $any($event.target).value)" />
+            <p class="sm dim hint">Separate with commas. Each one becomes a chip on their card.</p>
+          </div>
+
+          <div class="field">
+            <label class="lab" for="c-book">Where you book them</label>
+            <input id="c-book" class="input" type="url" autocomplete="off" placeholder="calendly.com/shefali/session"
+                   [value]="form().bookingUrl" (input)="onField('bookingUrl', $any($event.target).value)" />
+          </div>
+
+          <div class="field">
+            <label class="lab" for="c-email">Their email</label>
+            <input id="c-email" class="input" type="email" autocomplete="off" placeholder="shefali@example.com"
+                   [value]="form().email" (input)="onField('email', $any($event.target).value)" />
+          </div>
+
+          <div class="field">
+            <label class="lab" for="c-phone">Their WhatsApp number</label>
+            <input id="c-phone" class="input" type="tel" autocomplete="off" placeholder="+91 98330 12345"
+                   [value]="form().phone" (input)="onField('phone', $any($event.target).value)" />
+          </div>
+
+          <div class="field">
+            <label class="lab" for="c-when">When they are free</label>
+            <input id="c-when" class="input" type="text" autocomplete="off" placeholder="Tue and Thu afternoons, IST"
+                   [value]="form().availability" (input)="onField('availability', $any($event.target).value)" />
+          </div>
+
+          <div class="field">
+            <label class="lab" for="c-note">One line in their voice</label>
+            <input id="c-note" class="input" type="text" autocomplete="off" placeholder="Bring me the story"
+                   [value]="form().note" (input)="onField('note', $any($event.target).value)" />
+          </div>
+        </div>
+
+        @if (draft()) {
+          <div class="preview">
+            <div class="lab">How they will look</div>
+            <app-human-coach-card [preview]="draft()" />
+          </div>
+        }
+      }
+    }
   }
 
-  <button type="button" class="pill w save" [disabled]="mode() === 'human' && !name().trim()" (click)="save()">
-    Save
+  <button type="button" class="pill w save" [disabled]="!canSave()" (click)="save()">
+    {{ saveLabel() }}
   </button>
 
   <a class="skip" routerLink="/goals">Not now</a>

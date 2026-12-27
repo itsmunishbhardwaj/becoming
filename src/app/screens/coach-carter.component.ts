@@ -11,6 +11,7 @@ import { StoreService } from '../services/store.service';
 import { AuthService } from '../services/auth.service';
 import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
+import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
 import type { Goal, Contract } from '../core/types';
@@ -18,7 +19,7 @@ import type { Goal, Contract } from '../core/types';
 @Component({
   selector: 'app-coach-carter',
   standalone: true,
-  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent, CoachAvatarComponent],
+  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent, CoachAvatarComponent, HumanCoachCardComponent],
   templateUrl: './coach-carter.component.html',
   styleUrl: './coach-carter.component.scss',
 })
@@ -89,7 +90,7 @@ export class CoachCarterComponent implements OnInit {
     this.chatBusy.set(true);
     this.scrollChat();
     try {
-      const reply = await this.chat.send(text);
+      const reply = await this.chat.send(text, this.coach.aiCoachContext());
       this.chatMessages.update(m => [...m, { role: 'assistant', content: reply }]);
       // Carter may have changed goals or contracts: refresh what this page shows.
       await this.store.loadGoals();

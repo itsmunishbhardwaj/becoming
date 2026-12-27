@@ -14,6 +14,78 @@
         <a class="pill pill--light change" routerLink="/coach-setup">Change</a>
       </div>
 
+      <div class="card mt">
+        <div class="row sp details-head">
+          <div class="lab">Your details</div>
+          <button type="button" class="pill pill--light" [disabled]="!preview()" (click)="saveDetails()">Save details</button>
+        </div>
+        <p class="sm dim">What a client sees on your card: how to reach you, where to book you, what you coach on.</p>
+
+        <div class="fields">
+          <label class="field">
+            <span class="lab">Your name</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Shefali"
+                   [value]="details().name" (input)="onField('name', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">What you are</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Leadership coach, EPICC certified"
+                   [value]="details().title" (input)="onField('title', $any($event.target).value)" />
+          </label>
+          <label class="field field--wide">
+            <span class="lab">What you coach on</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Presence, public speaking, leading a team"
+                   [value]="details().focus" (input)="onField('focus', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">Booking link</span>
+            <input class="input" type="url" autocomplete="off" placeholder="calendly.com/shefali/session"
+                   [value]="details().bookingUrl" (input)="onField('bookingUrl', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">Email</span>
+            <input class="input" type="email" autocomplete="off" placeholder="shefali@example.com"
+                   [value]="details().email" (input)="onField('email', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">WhatsApp number</span>
+            <input class="input" type="tel" autocomplete="off" placeholder="+91 98330 12345"
+                   [value]="details().phone" (input)="onField('phone', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">When you are free</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Tue and Thu afternoons, IST"
+                   [value]="details().availability" (input)="onField('availability', $any($event.target).value)" />
+          </label>
+          <label class="field field--wide">
+            <span class="lab">One line in your voice</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Bring me the story"
+                   [value]="details().note" (input)="onField('note', $any($event.target).value)" />
+          </label>
+        </div>
+
+        @if (justSaved()) {
+          <p class="sm ok">Saved. Your clients' screens pick this up.</p>
+        }
+      </div>
+
+      <div class="card mt">
+        <div class="lab">Your invite link</div>
+        <p class="sm dim invite-lead">
+          Send this to a client. It carries the details above, so their app sets you up without them typing anything.
+        </p>
+        <div class="row invite-row">
+          <button type="button" class="pill" (click)="copyInvite()">{{ copied() ? 'Copied' : 'Copy invite link' }}</button>
+          @if (!coach.profile()) {
+            <span class="sm dim">Save your details first.</span>
+          }
+        </div>
+        @if (showLink() && inviteLink()) {
+          <input class="input link" type="text" readonly [value]="inviteLink()" (focus)="$any($event.target).select()" />
+          <p class="sm dim">Copy it from here.</p>
+        }
+      </div>
+
       <div class="row pair">
         <div class="card color-card">
           <div class="lab">Your colour</div>
@@ -73,6 +145,12 @@
     </div>
 
     <aside class="preview" aria-label="How the client app looks">
+      @if (preview()) {
+        <div class="client-card">
+          <div class="lab">How your client sees you</div>
+          <app-human-coach-card [preview]="preview()" />
+        </div>
+      }
       <div class="phone">
         <div class="stat"><span>7:30</span><i></i></div>
         <div class="scr">

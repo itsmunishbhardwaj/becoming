@@ -695,3 +695,9 @@
   align-self: center;
   white-space: nowrap;
 }
+
+// The human coach sits under the chat's header: one line, always reachable,
+// and only when a person is actually coaching this client.
+.chat-coach-strip {
+  padding: 6px 14px 8px;
+}

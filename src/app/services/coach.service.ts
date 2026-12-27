@@ -1,5 +1,15 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {
+  bookingHref,
+  coachInviteUrl,
+  coachMetaLine,
+  hasContactWay,
+  mailtoHref,
+  normalizeCoach,
+  whatsappHref,
+  type HumanCoach,
+} from '../core/humanCoach';
+import {
   CAL_SOURCES,
   DEFAULT_COACH_NAME,
   COACH,
@@ -28,52 +38,127 @@ export class CoachService {
   // ── The coach ────────────────────────────────────────────────────────────
   //
   // Who is coaching is a setting, not a constant: a client with a human coach
-  // names them once, and every screen reads the name from here. With nothing
+  // adds them once, and every screen reads the name from here. With nothing
   // set, the coach is Carter, the app's own AI coach.
+  //
+  // The whole person is kept, not just the name: their title, what they coach
+  // on, how to reach them and where to book them (see core/humanCoach.ts). It
+  // lives on this device, and it reaches another device inside the coach's own
+  // invite link, so the feature works without a schema of its own.
   private static readonly NAME_KEY = 'becoming.coach.name';
+  private static readonly PROFILE_KEY = 'becoming.coach.profile';
 
-  readonly coachName = signal<string>(CoachService.readStoredName() ?? DEFAULT_COACH_NAME);
-  readonly hasHumanCoach = signal<boolean>(CoachService.readStoredName() !== null);
+  /** The human coach, or null when the app's own AI coach is coaching. */
+  readonly profile = signal<HumanCoach | null>(CoachService.readStoredProfile());
+
+  readonly coachName = computed(() => this.profile()?.name ?? DEFAULT_COACH_NAME);
+  readonly hasHumanCoach = computed(() => this.profile() !== null);
   readonly programName = signal(COACH.program);
   readonly coachLabel = computed(() => `Coach ${this.coachName()}`);
-  /** "your AI coach" until a human is named, then "your human coach". */
+  /** "your AI coach" until a human is added, then "your human coach". */
   readonly coachKind = computed(() => (this.hasHumanCoach() ? 'your human coach' : 'your AI coach'));
   readonly color = signal(COACH.color);
 
-  private static readStoredName(): string | null {
+  /** The line under their name on their card. */
+  readonly coachMeta = computed(() => coachMetaLine(this.profile()));
+  readonly coachFocus = computed(() => this.profile()?.focus ?? []);
+  readonly coachNote = computed(() => this.profile()?.note ?? '');
+  readonly coachAvailability = computed(() => this.profile()?.availability ?? '');
+  readonly hasContactWay = computed(() => hasContactWay(this.profile()));
+
+  readonly bookingHref = computed(() => bookingHref(this.profile()));
+  readonly emailHref = computed(() => mailtoHref(this.profile(), 'A question before our next session'));
+  readonly whatsappHref = computed(() =>
+    whatsappHref(this.profile(), `Hi ${this.profile()?.name ?? ''}, I have a question before our next session.`),
+  );
+
+  /** The link the coach hands a client so this coach arrives with their details. */
+  readonly inviteLink = computed(() => {
+    const coach = this.profile();
+    if (!coach || typeof window === 'undefined') return '';
+    return coachInviteUrl(window.location.origin, coach);
+  });
+
+  /**
+   * What Carter is told about the human coach on every chat turn. Short on
+   * purpose: the model's input budget is tight, and Carter needs the shape of
+   * the relationship more than it needs the coach's phone number.
+   */
+  readonly aiCoachContext = computed(() => {
+    const coach = this.profile();
+    if (!coach) return null;
+    return {
+      name: coach.name,
+      title: coach.title,
+      focus: coach.focus,
+      bookingUrl: coach.bookingUrl,
+      email: coach.email,
+      program: coach.program ?? this.programName(),
+    };
+  });
+
+  private static readStoredProfile(): HumanCoach | null {
     if (typeof localStorage === 'undefined') return null;
     try {
-      const raw = localStorage.getItem(CoachService.NAME_KEY);
-      const name = raw?.trim();
-      return name ? name : null;
+      const raw = localStorage.getItem(CoachService.PROFILE_KEY);
+      if (raw) {
+        const parsed = normalizeCoach(JSON.parse(raw) as unknown);
+        if (parsed) return parsed;
+      }
+      // A name saved before the profile existed still means a human coach.
+      const legacy = localStorage.getItem(CoachService.NAME_KEY);
+      const name = legacy?.trim();
+      return name ? normalizeCoach({ name }) : null;
     } catch {
       return null;
     }
   }
 
-  /** Name the coach. An empty name puts the app back on its own AI coach. */
+  /** Add a human coach, or replace the one already there. */
+  setHumanCoach(coach: HumanCoach): boolean {
+    const clean = normalizeCoach(coach);
+    if (!clean) return false;
+    const withDate: HumanCoach = clean.addedAt ? clean : { ...clean, addedAt: new Date().toISOString() };
+    this.profile.set(withDate);
+    this.persist(withDate);
+    return true;
+  }
+
+  /** Change one or two fields without losing the rest of the coach. */
+  updateHumanCoach(patch: Partial<HumanCoach>): boolean {
+    const current = this.profile();
+    if (!current) return this.setHumanCoach(patch as HumanCoach);
+    return this.setHumanCoach({ ...current, ...patch });
+  }
+
+  /** Name the coach. Kept for the screens that only ever set a name. */
   setCoachName(name: string): void {
     const clean = name.trim();
     if (!clean) {
       this.clearCoach();
       return;
     }
-    this.coachName.set(clean);
-    this.hasHumanCoach.set(true);
-    this.persist(clean);
+    const current = this.profile();
+    this.setHumanCoach({ ...(current ?? { name: clean }), name: clean });
   }
 
+  /** Back to Carter, the app's own AI coach. */
   clearCoach(): void {
-    this.coachName.set(DEFAULT_COACH_NAME);
-    this.hasHumanCoach.set(false);
+    this.profile.set(null);
     this.persist(null);
   }
 
-  private persist(name: string | null): void {
+  private persist(coach: HumanCoach | null): void {
     if (typeof localStorage === 'undefined') return;
     try {
-      if (name) localStorage.setItem(CoachService.NAME_KEY, name);
-      else localStorage.removeItem(CoachService.NAME_KEY);
+      if (coach) {
+        localStorage.setItem(CoachService.PROFILE_KEY, JSON.stringify(coach));
+        // Kept in step so an older build on this device still knows the name.
+        localStorage.setItem(CoachService.NAME_KEY, coach.name);
+      } else {
+        localStorage.removeItem(CoachService.PROFILE_KEY);
+        localStorage.removeItem(CoachService.NAME_KEY);
+      }
     } catch {
       /* storage is optional; the setting still holds for this session */
     }

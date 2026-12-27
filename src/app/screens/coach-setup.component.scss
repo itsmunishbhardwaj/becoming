@@ -63,13 +63,55 @@ h1 { font-size: 30px; }
   background: var(--coach-brand, #06344F);
 }
 
-.name-card { margin-top: 14px; }
+/* ── Ways to add a human coach ─────────────────────────────────────────── */
 
-.name-input {
-  width: 100%;
-  margin-top: 8px;
+.ways {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--paper-panel);
+}
+
+.way {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 12px;
   font: inherit;
-  font-size: 17px;
+  font-size: 14px;
+  background: transparent;
+  color: var(--paper-dim);
+  cursor: pointer;
+}
+
+.way--on {
+  background: #fff;
+  color: var(--paper-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.panel { margin-top: 12px; padding: 16px; }
+
+.field { margin-top: 14px; }
+.field:first-child { margin-top: 0; }
+
+.lab {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+.input,
+.invite {
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+  font-size: 16px;
   padding: 11px 14px;
   border: 1px solid var(--paper-line);
   border-radius: 12px;
@@ -77,9 +119,47 @@ h1 { font-size: 30px; }
   color: var(--paper-ink);
 }
 
-.name-input:focus { outline: 2px solid var(--coach-brand, #06344F); outline-offset: 1px; }
+.invite {
+  resize: vertical;
+  font-size: 13.5px;
+  line-height: 1.4;
+  word-break: break-all;
+}
 
-.hint { margin-top: 8px; }
+.input:focus,
+.invite:focus {
+  outline: 2px solid var(--coach-brand, #06344F);
+  outline-offset: 1px;
+}
+
+.hint { margin-top: 6px; line-height: 1.4; }
+
+.err {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #8A2F2F;
+}
+
+/* ── The coach already added ───────────────────────────────────────────── */
+
+.existing { margin-top: 16px; }
+
+.manage { gap: 14px; margin-top: 12px; align-items: center; }
+
+.linkish {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--paper-dim);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.preview { margin-top: 16px; }
+
+.preview .lab { margin-bottom: 8px; }
 
 .save { margin-top: 20px; border: 0; cursor: pointer; }
 

@@ -12,6 +12,26 @@
     <a class="pill hero-cta" routerLink="/coach/messages">Message a group</a>
   </section>
 
+  <section class="card invite-bar">
+    @if (coach.profile(); as c) {
+      <div class="row sp invite-inner">
+        <div>
+          <div class="b">Your card is live</div>
+          <div class="sm dim">Clients add you with your invite link. It carries what you filled in on Make it yours.</div>
+        </div>
+        <a class="pill pill--light" routerLink="/coach/studio">Invite a client</a>
+      </div>
+    } @else {
+      <div class="row sp invite-inner">
+        <div>
+          <div class="b">Add your details</div>
+          <div class="sm dim">Your name, what you coach on, how to reach you. Then clients can add you with one link.</div>
+        </div>
+        <a class="pill pill--light" routerLink="/coach/studio">Make it yours</a>
+      </div>
+    }
+  </section>
+
   <section class="stats">
     @for (stat of stats; track stat.label) {
       <div class="stat" [style.background]="stat.tint">
