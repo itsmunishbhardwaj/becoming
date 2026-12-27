@@ -51,8 +51,9 @@ export class NavShellComponent {
 
   readonly userInitial = computed(() => {
     const user = this.auth.session()?.user;
-    if (!user) return '?';
+    if (!user) return 'G';
     const email = user.email ?? '';
-    return email.charAt(0).toUpperCase() || '?';
+    // A guest has no email: the photo shows a G rather than a question mark.
+    return email.charAt(0).toUpperCase() || 'G';
   });
 }
