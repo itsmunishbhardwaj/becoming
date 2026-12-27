@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
@@ -45,16 +45,24 @@ export class CoachInviteComponent {
   readonly joining = signal(false);
   readonly code = signal('');
 
-  constructor() {
-    void this.look();
-  }
-
-  private async look(): Promise<void> {
+  /**
+   * The token arrives as a router-bound input, and a router input is still empty
+   * in the constructor. Reading it there meant the preview was never asked for,
+   * the page then saw a real token with no preview, and it said the invitation
+   * had closed. An effect runs after the binding, and again if the route changes,
+   * so a link opened cold and a link swapped in place both work.
+   */
+  private readonly watcher = effect(() => {
     const token = this.token();
     if (!token) {
       this.checking.set(false);
       return;
     }
+    void this.look(token);
+  });
+
+  private async look(token: string): Promise<void> {
+    this.checking.set(true);
     this.preview.set(await this.flow.preview(token));
     this.checking.set(false);
   }
