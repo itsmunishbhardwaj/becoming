@@ -30,7 +30,13 @@
     }
 
     <button type="button" class="pill w accept" [disabled]="joining()" (click)="accept()">
-      {{ joining() ? 'Joining…' : preview()?.already_member ? 'Open my program' : 'Join ' + programName() }}
+      @if (joining()) {
+        Joining…
+      } @else if (!signedIn()) {
+        Sign in to join {{ programName() }}
+      } @else {
+        {{ preview()?.already_member ? 'Open my program' : 'Join ' + programName() }}
+      }
     </button>
 
     <p class="sm dim">

@@ -4,6 +4,7 @@ import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
 import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
+import { AuthService } from '../services/auth.service';
 import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
 import { decodeCoachInvite, type HumanCoach } from '../core/humanCoach';
 import type { InvitePreview } from '../core/coachClient';
@@ -30,6 +31,7 @@ export class CoachInviteComponent {
   readonly data = inject(CoachDataService);
   readonly flow = inject(CoachFlowService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
 
   /** The token from /join/:token. */
@@ -71,9 +73,18 @@ export class CoachInviteComponent {
   readonly coachName = computed(() => this.preview()?.coach_name ?? 'your coach');
   readonly programName = computed(() => this.preview()?.program_name ?? 'the program');
 
+  /** The page is public: signed out, it still shows who is inviting you. */
+  readonly signedIn = computed(() => this.auth.isAuthenticated());
+
   /** Take the invitation: join, then open the first lesson. */
   async accept(): Promise<void> {
     if (this.joining()) return;
+    if (!this.signedIn()) {
+      // The link stays good for thirty days, so signing in and coming back to it
+      // loses nothing; the page cannot join as nobody.
+      this.router.navigateByUrl('/signin');
+      return;
+    }
     this.joining.set(true);
     try {
       const ok = await this.flow.join(this.token());
