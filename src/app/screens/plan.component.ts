@@ -5,6 +5,7 @@ import { UiButtonComponent } from '../ui/button.component';
 import { PlannerService, type PlanBlock, type PlanProposal, type Availability, type ReadyItem, type TimeEntry, type TimeSummary } from '../services/planner.service';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import { clock, elapsedMinutes, formatMinutes } from '../core/planFormat';
+import { CoachService } from '../services/coach.service';
 
 @Component({
   selector: 'app-plan',
@@ -15,6 +16,7 @@ import { clock, elapsedMinutes, formatMinutes } from '../core/planFormat';
 })
 export class PlanComponent implements OnInit, OnDestroy {
   private readonly planner = inject(PlannerService);
+  readonly coach = inject(CoachService);
   /** True when shown inside the Coach Carter page (no page padding or full-height background). */
   @Input() embedded = false;
 

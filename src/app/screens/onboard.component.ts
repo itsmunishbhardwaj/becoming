@@ -10,6 +10,7 @@ import {
   type OnboardState, type TurnId,
 } from '../core/onboard/turns';
 import { runTurn, scriptedTurn } from '../core/onboard/prompting';
+import { CoachService } from '../services/coach.service';
 
 const DRAFT_KEY = 'becoming.onboard.draft';
 
@@ -71,6 +72,7 @@ export class OnboardComponent implements OnInit {
   private readonly route  = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly store  = inject(StoreService);
+  readonly coach = inject(CoachService);
   private readonly llm    = inject(LlmService);
 
   @ViewChild('chatScroll') chatScroll!: ElementRef;
