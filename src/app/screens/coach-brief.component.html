@@ -1,47 +1,56 @@
 <div class="brief">
-  @if (person(); as who) {
-    <header class="row sp head">
-      <div class="row who-row">
-        <span class="ini big">{{ initials() }}</span>
-        <div>
-          <h1>{{ who.name }}</h1>
-          <p class="dim">
-            {{ who.status === 'invited' ? 'Invited, not joined yet' : 'In your program' }}
-            @if (who.goal) { · {{ who.goal }} }
-            @if (personPulse(); as p) { · {{ quietLine(p.quiet_days) }} }
-          </p>
-        </div>
-      </div>
-      <div class="row actions">
-        <a class="pill" routerLink="/coach/messages">Send a note</a>
-      </div>
-    </header>
-
-    <section class="stats">
-      <div class="stat">
-        <div class="sf">{{ percent() }}%</div>
-        <div class="sm">of the program done</div>
-      </div>
-      <div class="stat">
-        <div class="sf">{{ waiting() }}</div>
-        <div class="sm">homework to mark</div>
-      </div>
-      <div class="stat">
-        <div class="sf">{{ personPulse()?.best_score ?? '—' }}{{ personPulse()?.best_score !== null ? '%' : '' }}</div>
-        <div class="sm">best score</div>
-      </div>
-      <div class="stat">
-        <div class="sf">{{ page()?.messages ?? 0 }}</div>
-        <div class="sm">messages between you</div>
-      </div>
-    </section>
-
-    <div class="cols">
+  <header class="row sp head">
+    <div class="row who">
+      <span class="ini big" [style.background]="color()">{{ initials() }}</span>
       <div>
-        <section class="card">
-          <div class="lab">Homework</div>
+        <h1>{{ name() }}, {{ when() }}</h1>
+        <p class="dim">{{ week() }}, {{ role() }}</p>
+      </div>
+    </div>
+    <a class="pill" routerLink="/coach/messages">Send a note</a>
+  </header>
+
+  @if (live() && atRisk()) {
+    <p class="flag">Gone quiet: {{ quietLine() }} Worth a message before the session.</p>
+  }
+
+  <div class="cols">
+    <div>
+      @if (live() && summary()) {
+        <div class="card start summary">
+          <div class="lab">What changed</div>
+          <p class="sf">{{ summary() }}</p>
+          <button type="button" class="chip" [disabled]="loading()" (click)="regenerate()">
+            {{ loading() ? 'Reading…' : 'Write it again' }}
+          </button>
+        </div>
+      }
+
+      <div class="card rows">
+        <div class="lab rows-lab">Since you last met</div>
+        @for (row of rows(); track row.label) {
+          <div class="row row--top data-row">
+            <span class="b label">{{ row.label }}</span>
+            <span class="text">{{ row.text }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="card start">
+        <div class="lab">A place to start</div>
+        <p class="sf question">{{ question() }}</p>
+      </div>
+
+      @if (live()) {
+        <div class="card mt">
+          <div class="row sp">
+            <div class="lab">Homework</div>
+            @if (waiting()) {
+              <span class="tag tag--warn">{{ waiting() }} to mark</span>
+            }
+          </div>
           @if (!homework().length) {
-            <p class="sm dim">Nothing set for this client yet. Set it from the program, or from the studio.</p>
+            <p class="sm dim">Nothing set for this client yet.</p>
           }
           @for (h of homework(); track h.id) {
             <div class="hw">
@@ -56,8 +65,8 @@
                   @for (entry of thread(); track entry.id) {
                     <div class="turn" [class.turn--coach]="isMine(entry)">
                       <div class="row sp sm">
-                        <span class="b">{{ isMine(entry) ? 'You' : who.name }}</span>
-                        <span class="dim">{{ when(entry.created_at) }}</span>
+                        <span class="b">{{ isMine(entry) ? 'You' : name() }}</span>
+                        <span class="dim">{{ whenText(entry.created_at) }}</span>
                       </div>
                       @if (entry.body) { <p class="sm">{{ entry.body }}</p> }
                       @if (entry.file_path) { <p class="sm dim">Attached: {{ entry.file_name || 'file' }}</p> }
@@ -80,53 +89,34 @@
               }
             </div>
           }
-        </section>
+        </div>
+      }
+    </div>
 
-        <section class="card mt">
-          <div class="lab">Scores</div>
-          @if (!results().length) {
-            <p class="sm dim">No quiz or exam sat yet.</p>
-          }
-          @for (r of results(); track r.assessment_id) {
-            <div class="row sp result">
-              <span class="b">{{ r.title }}</span>
-              <span class="sm dim">
-                {{ r.attempts }} {{ r.attempts === 1 ? 'attempt' : 'attempts' }} · best {{ r.best ?? '—' }}% · last {{ r.last ?? '—' }}%
-              </span>
-            </div>
-            @if (r.weak_topics?.length) {
-              <p class="sm dim weak">Weak areas: {{ r.weak_topics?.join(', ') }}</p>
-            }
-          }
-        </section>
-      </div>
-
-      <section class="card side">
-        <div class="lab">Where they are</div>
-        @for (m of modules(); track m.id) {
-          <div class="prog">
-            <div class="row sp sm">
-              <span>{{ m.title }}</span>
-              <span class="b">{{ m.percent }}%</span>
-            </div>
-            <div class="pg"><b [style.width.%]="m.percent"></b></div>
-            <div class="sm dim">{{ m.done }} of {{ m.lessons }} lessons done</div>
+    <div class="card side">
+      <div class="lab">Two weeks of check-ins</div>
+      <div class="checks">
+        @for (day of checkins(); track $index) {
+          <div [class.done]="day === 1">
+            <span class="chk box">
+              <app-coach-icon name="check" [size]="19" />
+            </span>
           </div>
         }
-        @if (!modules().length) {
-          <p class="sm dim">No program yet.</p>
-        }
+      </div>
 
-        <p class="sm dim privacy">
-          You see what they have done and what they have sent you. Their journal stays theirs.
-        </p>
-      </section>
+      <div class="lab program-lab">Program</div>
+      @for (m of programModules(); track m.name; let i = $index) {
+        <div class="prog">
+          <div class="row sp sm">
+            <span>{{ m.name }}</span>
+            <span class="b">{{ m.percent }}%</span>
+          </div>
+          <div class="pg bar"><b [style.width.%]="m.percent" [style.background]="moduleColor(i)"></b></div>
+        </div>
+      }
+
+      <p class="sm dim privacy">{{ privacy() }}</p>
     </div>
-  } @else {
-    <section class="card">
-      <h2>That client is not on your program</h2>
-      <p class="sm dim">Check the link, or invite them from your home screen.</p>
-      <a class="pill pill--light mt" routerLink="/coach">Back to your home</a>
-    </section>
-  }
+  </div>
 </div>

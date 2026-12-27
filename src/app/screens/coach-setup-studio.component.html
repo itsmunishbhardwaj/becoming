@@ -161,17 +161,46 @@
           <section class="card">
             <div class="lab">Your material</div>
             <p class="sm dim">Frameworks, worksheets, decks and transcripts. The AI teaches only what is in here.</p>
-            @for (k of knowledge(); track k.label) {
-              <div class="row sp src">
-                <span class="row"><app-coach-icon name="doc" [size]="17" /><span>{{ k.label }}</span></span>
-                <button type="button" class="sm dim x" (click)="removeSource(k.label)" [attr.aria-label]="'Remove ' + k.label">Remove</button>
-              </div>
+
+            @if (data.isCoach()) {
+              @for (row of data.knowledge(); track row.id) {
+                <div class="row sp src">
+                  <span class="row">
+                    <app-coach-icon name="doc" [size]="17" />
+                    <span>
+                      <span class="b">{{ row.title }}</span>
+                      <span class="sm dim"> · {{ materialMeta(row) }}</span>
+                    </span>
+                  </span>
+                  <button type="button" class="sm dim x" (click)="removeMaterial(row)" [attr.aria-label]="'Remove ' + row.title">Remove</button>
+                </div>
+              } @empty {
+                <p class="sm dim mt">Nothing uploaded yet.</p>
+              }
+            } @else {
+              @for (k of knowledge(); track k.label) {
+                <div class="row sp src">
+                  <span class="row"><app-coach-icon name="doc" [size]="17" /><span>{{ k.label }}</span></span>
+                  <button type="button" class="sm dim x" (click)="removeSource(k.label)" [attr.aria-label]="'Remove ' + k.label">Remove</button>
+                </div>
+              }
             }
-            <div class="row add">
-              <input class="input" type="text" placeholder="Name a document or paste a link" #src />
-              <button type="button" class="pill pill--light" (click)="addSource(src.value); src.value = ''">Add</button>
-            </div>
-            <p class="sm dim mt">Upload and indexing arrive with the tenant schema. This list is what the coach has told the app about.</p>
+
+            <label class="drop mt">
+              <app-coach-icon name="doc" [size]="20" />
+              <span>
+                <b>Upload a document</b>
+                <span class="sm dim">PDF, deck, worksheet, transcript or audio. Stored in your own folder, private to you.</span>
+              </span>
+              <input type="file" class="hidden" (change)="onMaterialFile($event)" />
+            </label>
+
+            @if (uploadPct() !== null) {
+              <div class="pg mt"><b [style.width.%]="uploadPct()"></b></div>
+              <p class="sm dim">Uploading, {{ uploadPct() }}%</p>
+            }
+
+            <p class="sm dim mt">Files are kept against your coach account, so they are still here after a reload.</p>
           </section>
         }
 

@@ -58,3 +58,57 @@ p { margin-top: 3px; }
 .name { flex: 1; }
 
 a.li { text-decoration: none; color: inherit; }
+
+/* ── the real player ────────────────────────────────────────────────────── */
+.player {
+  width: 100%;
+  border-radius: 18px;
+  margin-top: 12px;
+  background: #10100F;
+  display: block;
+  max-height: 60vh;
+}
+
+.audio {
+  margin-top: 12px;
+  background: var(--brand-soft);
+  border: 1px solid var(--paper-line);
+  border-radius: 18px;
+  padding: 14px 16px 16px;
+}
+.audio audio { width: 100%; margin-top: 8px; }
+
+.doc {
+  width: 100%;
+  margin-top: 12px;
+  border: 1px solid var(--paper-line);
+  border-radius: 18px;
+  background: #fff;
+  display: block;
+  min-height: 320px;
+  max-height: 70vh;
+}
+
+.filecard { margin-top: 12px; }
+.filecard .pill { display: inline-block; text-decoration: none; }
+
+.progrow { gap: 10px; margin-top: 12px; }
+
+.track--inline { position: static; }
+
+.progrow .track {
+  position: static;
+  flex: 1;
+  background: #E8E5DE;
+}
+.progrow .track b { background: var(--brand); }
+
+.reading {
+  margin-top: 14px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--paper-ink);
+}
+
+.actions { gap: 10px; margin-top: 16px; flex-wrap: wrap; }

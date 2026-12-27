@@ -130,3 +130,23 @@ h1 { font-size: 34px; margin-top: 2px; }
 
 /* Saving the studio to the coach's own tenant. */
 .save { margin-top: 18px; }
+
+/* ── the material step's real upload ────────────────────────────────────── */
+.drop {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border: 1px dashed #C9C5BC;
+  border-radius: 12px;
+  cursor: pointer;
+  background: #fff;
+}
+.drop:hover { border-color: var(--brand); }
+.drop span { display: flex; flex-direction: column; gap: 2px; }
+.drop b { font-size: 14px; }
+
+.hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.pg { height: 6px; border-radius: 999px; background: #E8E5DE; overflow: hidden; }
+.pg b { display: block; height: 100%; background: var(--brand); border-radius: 999px; transition: width 0.2s; }
