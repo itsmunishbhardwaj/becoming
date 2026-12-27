@@ -32,7 +32,7 @@
       <div class="lab">Now · {{ lesson().module }}</div>
       <span class="sm dim">{{ lesson().progress }}% watched</span>
     </div>
-    <a class="lesson" routerLink="/lesson">
+    <a class="lesson" [routerLink]="lessonLink()">
       <span class="play"><app-coach-icon name="play" [size]="22" [filled]="true" /></span>
       <span class="lbody">
         <span class="b">{{ lesson().title }}</span>
@@ -43,19 +43,31 @@
       <button type="button" class="pill pill--light mt" (click)="markDone()">Mark this lesson done</button>
     }
     <div class="list">
-      @for (item of lesson().items; track item.title) {
-        @if (item.kind === 'quiz') {
-          <a class="li" routerLink="/quiz">
-            <span class="chk"><app-coach-icon name="check" [size]="14" /></span>
-            <span class="name">{{ item.title }}</span>
-            <span class="sm dim">{{ item.meta }}</span>
+      @if (live()) {
+        @for (l of data.currentModuleLessons(); track l.id) {
+          <a class="li" [routerLink]="['/lesson', l.id]">
+            <span class="chk" [class.chk--on]="(data.progress()[l.id] ?? 0) >= 100">
+              @if ((data.progress()[l.id] ?? 0) >= 100) { <app-coach-icon name="check" [size]="14" /> }
+            </span>
+            <span class="name">{{ l.title }}</span>
+            <span class="sm dim">{{ (data.progress()[l.id] ?? 0) > 0 ? (data.progress()[l.id] ?? 0) + '%' : l.kind }}</span>
           </a>
-        } @else {
-          <div class="li" [class.li--done]="item.watched">
-            <span class="chk" [class.chk--on]="item.watched">@if (item.watched) { <app-coach-icon name="check" [size]="14" /> }</span>
-            <span class="name">{{ item.title }}</span>
-            <span class="sm dim">{{ item.meta }}</span>
-          </div>
+        }
+      } @else {
+        @for (item of lesson().items; track item.title) {
+          @if (item.kind === 'quiz') {
+            <a class="li" routerLink="/quiz">
+              <span class="chk"><app-coach-icon name="check" [size]="14" /></span>
+              <span class="name">{{ item.title }}</span>
+              <span class="sm dim">{{ item.meta }}</span>
+            </a>
+          } @else {
+            <div class="li" [class.li--done]="item.watched">
+              <span class="chk" [class.chk--on]="item.watched">@if (item.watched) { <app-coach-icon name="check" [size]="14" /> }</span>
+              <span class="name">{{ item.title }}</span>
+              <span class="sm dim">{{ item.meta }}</span>
+            </div>
+          }
         }
       }
     </div>
@@ -63,13 +75,13 @@
 
   @if (coach.widgetOn('library')) {
     <section class="card mt">
-      <div class="row sp"><div class="lab">Library</div><span class="sm dim">{{ library.length }} items</span></div>
-      @for (item of library; track item.title) {
-        <div class="li">
+      <div class="row sp"><div class="lab">Library</div><span class="sm dim">{{ libraryItems().length }} items</span></div>
+      @for (item of libraryItems(); track item.title) {
+        <button type="button" class="li li--open" (click)="openItem(item)">
           <span class="kind"><app-coach-icon name="doc" [size]="17" /></span>
           <span class="name">{{ item.title }}</span>
           <span class="sm dim">{{ item.meta }}</span>
-        </div>
+        </button>
       }
     </section>
   }

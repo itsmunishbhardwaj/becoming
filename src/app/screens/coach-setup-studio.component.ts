@@ -6,6 +6,8 @@ import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRAND_COLORS, MORNING, WIDGETS, widgetCount } from '../core/brand';
 import { PROGRAM, SELF } from '../core/coach';
+import * as api from '../core/coachApi';
+import { fileSizeLabel } from '../core/coachContent';
 import { normalizeCoach, type HumanCoach } from '../core/humanCoach';
 
 interface Step {
@@ -89,6 +91,8 @@ export class CoachSetupStudioComponent {
   readonly knowledge = signal<Knowledge[]>(
     this.coach.learned().map((l) => ({ label: l.label, meta: l.meta })),
   );
+  /** 0–100 while a file is going up, null when nothing is uploading. */
+  readonly uploadPct = signal<number | null>(null);
 
   readonly preview = computed<HumanCoach | null>(() => {
     const d = this.details();
@@ -177,6 +181,36 @@ export class CoachSetupStudioComponent {
   }
 
   // ── Knowledge ────────────────────────────────────────────────────────────
+
+  /**
+   * The material step, for real: the file goes into the coach's own storage
+   * folder and a row in coach_library keeps it, so it survives a reload and the
+   * AI can be pointed at it. A coach who has not saved their tenant yet gets
+   * one created first, because the file needs a folder to live in.
+   */
+  async onMaterialFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!this.data.isCoach()) {
+      const saved = await this.data.saveTenant();
+      if (!saved) return;
+    }
+    this.uploadPct.set(0);
+    const ok = await this.data.addKnowledgeFile(file, (pct) => this.uploadPct.set(pct));
+    this.uploadPct.set(null);
+    if (ok) this.saved.set(true);
+  }
+
+  async removeMaterial(row: api.LibraryRow): Promise<void> {
+    await this.data.removeKnowledge(row);
+  }
+
+  materialMeta(row: api.LibraryRow): string {
+    return [row.kind, fileSizeLabel(row.size_bytes)].filter(Boolean).join(' · ');
+  }
+
   addSource(name: string): void {
     const clean = name.trim();
     if (!clean) return;
