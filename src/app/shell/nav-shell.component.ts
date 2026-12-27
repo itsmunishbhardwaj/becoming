@@ -14,6 +14,7 @@ interface NavTab {
 }
 
 const TABS: NavTab[] = [
+  { label: 'Today',        short: 'Today',   path: '/today',        exact: true },
   { label: 'Calendar',     short: 'Cal',     path: '/calendar',     exact: false },
   { label: 'Goals',        short: 'Goals',   path: '/goals',        exact: false },
   { label: 'Journal',      short: 'Journal', path: '/journal',      exact: false },

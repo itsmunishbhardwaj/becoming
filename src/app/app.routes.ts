@@ -61,6 +61,11 @@ export const routes: Routes = [
         path: 'studio',
         loadComponent: () => import('./screens/coach-studio.component').then((m) => m.CoachStudioComponent),
       },
+      {
+        path: 'setup',
+        loadComponent: () =>
+          import('./screens/coach-setup-studio.component').then((m) => m.CoachSetupStudioComponent),
+      },
     ],
   },
   {
@@ -90,6 +95,33 @@ export const routes: Routes = [
       { path: 'insights',       component: InsightsComponent },
       { path: 'review',         component: ReviewComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },
+      // The client's own screens from the Becoming for Coaches PRD: Today is the
+      // home, Learn is the content hub, Messages is the coach's inbox on the
+      // client's side, and the rest hang off them.
+      {
+        path: 'today',
+        loadComponent: () => import('./screens/today.component').then((m) => m.TodayComponent),
+      },
+      {
+        path: 'learn',
+        loadComponent: () => import('./screens/learn.component').then((m) => m.LearnComponent),
+      },
+      {
+        path: 'messages',
+        loadComponent: () => import('./screens/inbox.component').then((m) => m.InboxComponent),
+      },
+      {
+        path: 'profile',
+        loadComponent: () => import('./screens/profile.component').then((m) => m.ProfileComponent),
+      },
+      {
+        path: 'coach-profile',
+        loadComponent: () => import('./screens/coach-profile.component').then((m) => m.CoachProfileComponent),
+      },
+      {
+        path: 'exam',
+        loadComponent: () => import('./screens/mock-exam.component').then((m) => m.MockExamComponent),
+      },
       // Coaching layer screens the client reaches from inside the app.
       {
         path: 'connect',

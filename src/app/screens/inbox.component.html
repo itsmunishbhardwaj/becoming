@@ -1,0 +1,45 @@
+<div class="coach-layer inbox" [style.--coach-brand]="coach.brandColor()">
+  <header class="top">
+    <div class="lab">With {{ coach.coachName() }}</div>
+    <h1>Messages</h1>
+    <p class="dim">Your coach writes here between sessions. The AI answers in their voice.</p>
+  </header>
+
+  @for (note of notes(); track note.id) {
+    <article class="card note">
+      <div class="row head">
+        <app-coach-avatar [name]="coach.coachName()" [size]="30" />
+        <span class="b">Coach {{ coach.coachName() }}</span>
+        <span class="sm dim">{{ note.when }}</span>
+      </div>
+      <p>{{ note.text }}</p>
+    </article>
+  }
+
+  @if (sent(); as text) {
+    <article class="card note note--me">
+      <div class="row head">
+        <span class="me">{{ self.initial }}</span>
+        <span class="b">You</span>
+        <span class="sm dim">now</span>
+      </div>
+      <p>{{ text }}</p>
+    </article>
+    <p class="sm dim after">Sent. {{ coach.coachName() }} reads it before your next session.</p>
+  }
+
+  <section class="card composer">
+    <label class="lab" for="reply">Reply to {{ coach.coachName() }}</label>
+    <textarea
+      id="reply"
+      rows="3"
+      placeholder="Say it in a sentence. It goes to your coach, not the group."
+      [value]="draft()"
+      (input)="onDraft($any($event.target).value)"
+    ></textarea>
+    <div class="row sp">
+      <a class="sm dim link" routerLink="/coach-profile">Ask {{ coach.coachName() }} directly instead</a>
+      <button type="button" class="pill" [disabled]="!draft().trim()" (click)="send()">Send</button>
+    </div>
+  </section>
+</div>

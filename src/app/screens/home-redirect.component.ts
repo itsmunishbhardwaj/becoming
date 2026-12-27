@@ -1,11 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { todayLocalISO } from '../core/date';
 
 /**
- * Landing route: phones start on Day (the daily log/check loop), larger
- * screens keep the Year overview. Redirects with replaceUrl so Back never
- * lands here again.
+ * Landing route: the coaching layer opens on Today, the client's home — the
+ * coach's morning message, the next session, today's lesson and the levers.
+ * Redirects with replaceUrl so Back never lands here again.
  */
 @Component({
   selector: 'app-home-redirect',
@@ -16,8 +15,6 @@ export class HomeRedirectComponent {
   private router = inject(Router);
 
   ngOnInit(): void {
-    const phone = typeof window !== 'undefined' && window.innerWidth < 768;
-    const target = phone ? ['/day', todayLocalISO()] : ['/calendar'];
-    this.router.navigate(target, { replaceUrl: true });
+    this.router.navigate(['/today'], { replaceUrl: true });
   }
 }

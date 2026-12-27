@@ -1,0 +1,66 @@
+<div class="coach-layer meet" [style.--coach-brand]="coach.brandColor()">
+  <header class="hero">
+    <app-coach-avatar [name]="coach.coachName()" [size]="84" />
+    <h1>Coach {{ coach.coachName() }}</h1>
+    <p class="dim">{{ coach.coachMeta() || 'Your AI coach, built in.' }}</p>
+    @if (coach.hasHumanCoach()) {
+      <div class="chips">
+        @for (c of credentials; track c) { <span class="chip">{{ c }}</span> }
+      </div>
+    }
+  </header>
+
+  @if (coach.coachNote()) {
+    <section class="card quote">
+      <p class="sf">"{{ coach.coachNote() }}"</p>
+    </section>
+  }
+
+  @if (coach.coachFocus().length) {
+    <section class="card mt">
+      <div class="lab">What {{ coach.coachName() }} coaches on</div>
+      <div class="chips">
+        @for (f of coach.coachFocus(); track f) { <span class="chip">{{ f }}</span> }
+      </div>
+    </section>
+  }
+
+  <section class="card mt">
+    <div class="lab">Ask {{ coach.coachName() }} directly</div>
+    <p class="sm dim">
+      The AI coach answers between sessions and stays inside {{ coach.coachName() }}'s method. Anything medical, legal or
+      about a promotion goes to {{ coach.coachName() }} in person.
+    </p>
+    <div class="row actions">
+      <a class="pill" routerLink="/messages">Message {{ coach.coachName() }}</a>
+      @if (coach.bookingHref()) {
+        <a class="pill pill--light" [href]="coach.bookingHref()" target="_blank" rel="noopener">Book a session</a>
+      }
+    </div>
+    @if (coach.coachAvailability()) {
+      <p class="sm dim mt">{{ coach.coachAvailability() }}</p>
+    }
+    <div class="row ways">
+      @if (coach.emailHref()) {
+        <a class="way" [href]="coach.emailHref()"><app-coach-icon name="doc" [size]="16" /> Email</a>
+      }
+      @if (coach.whatsappHref()) {
+        <a class="way" [href]="coach.whatsappHref()" target="_blank" rel="noopener"><app-coach-icon name="chat" [size]="16" /> WhatsApp</a>
+      }
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="lab">What clients say</div>
+    @for (t of testimonials; track t.text) {
+      <blockquote class="testimonial">
+        <p class="sm">{{ t.text }}</p>
+        <cite class="sm dim">{{ t.who }}</cite>
+      </blockquote>
+    }
+  </section>
+
+  <p class="sm dim foot">
+    {{ coach.coachName() }} chooses what the AI may answer. Your journal stays private unless you share it.
+  </p>
+</div>

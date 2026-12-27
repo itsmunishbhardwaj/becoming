@@ -1,0 +1,20 @@
+.meet {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 0 24px;
+
+  .hero { text-align: center; padding: 10px 0 16px; }
+  .hero h1 { font-size: 28px; margin: 12px 0 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-top: 10px; }
+
+  .quote { background: var(--brand-soft); border-color: transparent; text-align: center; }
+  .quote .sf { font-size: 19px; }
+
+  .actions { gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .ways { gap: 16px; margin-top: 12px; }
+  .way { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--brand); text-decoration: none; }
+
+  .testimonial { margin: 12px 0 0; padding-left: 12px; border-left: 2px solid var(--brand-soft); }
+  .testimonial cite { font-style: normal; display: block; margin-top: 4px; }
+  .foot { margin-top: 16px; }
+}

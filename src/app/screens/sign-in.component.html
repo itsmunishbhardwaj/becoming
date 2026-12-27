@@ -3,8 +3,9 @@
   <div class="vellum-mist" aria-hidden="true"></div>
 
   <div class="wordmark-section">
-    <div class="wordmark">Becoming</div>
-    <div class="tagline">Your life, in motion</div>
+    <div class="brand-mark" [style.background]="coach.brandColor()">{{ coach.monogram() }}</div>
+    <div class="wordmark">{{ coach.appName() }}</div>
+    <div class="tagline">{{ coach.hasHumanCoach() ? 'with Coach ' + coach.coachName() : 'Your life, in motion' }}</div>
   </div>
 
   <div class="form-box">
@@ -73,6 +74,26 @@
     <button class="guest-btn" type="button" (click)="onGuest()" [disabled]="loading()">
       Continue as guest
     </button>
+
+    <div class="join">
+      @if (!joinOpen()) {
+        <button class="join-toggle" type="button" (click)="joinOpen.set(true)">Joining a coach's program?</button>
+      } @else {
+        <div class="join-form">
+          <input
+            class="email-input"
+            type="text"
+            placeholder="Program code"
+            autocomplete="off"
+            aria-label="Program code"
+            [value]="code()"
+            (input)="code.set($any($event.target).value); codeErr.set('')"
+          />
+          <button class="primary-btn" type="button" (click)="onJoin()" [disabled]="loading()">Join</button>
+          @if (codeErr()) { <p class="error-msg" role="alert">{{ codeErr() }}</p> }
+        </div>
+      }
+    </div>
 
     @if (err()) {
       <p class="error-msg" role="alert">{{ err() }}</p>
