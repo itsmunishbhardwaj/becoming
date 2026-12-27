@@ -74,8 +74,8 @@ describe('programUnlock and the map', () => {
 
   it('answers for every lesson', () => {
     const states = programUnlock(lessons, modules, base);
-    expect(states.l1.unlocked).toBe(true);
-    expect(states.l2.unlocked).toBe(false);
+    expect(states['l1'].unlocked).toBe(true);
+    expect(states['l2'].unlocked).toBe(false);
   });
 
   it('calls a module open when any of its lessons is', () => {
@@ -92,7 +92,7 @@ describe('programUnlock and the map', () => {
 
   it('says when a locked module opens, in words', () => {
     const states = programUnlock(lessons, modules, base);
-    const state = states.l2;
+    const state = states['l2'];
     const line = opensLabel({ at: state.unlocksAt, afterLessonId: state.afterLessonId, days: state.daysToWait });
     expect(line).toBe('Opens in 7 days');
   });

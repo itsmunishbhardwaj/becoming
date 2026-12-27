@@ -153,6 +153,11 @@ export class CoachFlowService {
     return flow.homeworkThread(homeworkId, clientId);
   }
 
+  /** The client's own thread on one piece of homework. */
+  async myHomeworkThread(homeworkId: string): Promise<flow.HomeworkEntry[]> {
+    return flow.myHomeworkThread(homeworkId);
+  }
+
   /** A client sends their work back, with a file or a voice note if they like. */
   async submit(
     homeworkId: string,

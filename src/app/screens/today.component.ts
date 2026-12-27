@@ -6,7 +6,7 @@ import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { COACH_NOTES, MORNING, NEXT_SESSION, WIDGETS } from '../core/brand';
-import { LESSON, MODULES, SELF } from '../core/coach';
+import { LESSON, MODULES, SELF, moduleStatus } from '../core/coach';
 
 /**
  * Today — the client's home (PRD 5: "Today (new home)").
@@ -93,7 +93,15 @@ export class TodayComponent {
   /** The program strip: real modules with their lock state. */
   readonly modules = computed(() => {
     const view = this.data.moduleView();
-    if (!view.length) return MODULES;
+    if (!view.length) {
+      return MODULES.map((m) => ({
+        key: m.key,
+        name: m.name,
+        percent: m.percent,
+        status: moduleStatus(m),
+        open: true,
+      }));
+    }
     return view.map((m) => {
       const lock = this.flow.moduleState(m.key);
       return {
