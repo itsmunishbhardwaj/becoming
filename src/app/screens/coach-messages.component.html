@@ -4,11 +4,11 @@
   <div class="cols">
     <div>
       <div class="lab">Who is this for?</div>
-      @for (g of coach.groups(); track g.id) {
+      @for (g of groups(); track g.id) {
         <button
           type="button"
           class="card group"
-          [class.group--on]="g.id === coach.activeGroupId()"
+          [class.group--on]="g.id === activeId()"
           (click)="select(g.id)"
         >
           <div class="row sp">
@@ -57,7 +57,7 @@
           <span class="dim sm">Everyone's own time zone</span>
         </span>
         <button type="button" class="pill" (click)="schedule()">
-          {{ coach.scheduled() ? 'Scheduled' : 'Schedule' }}
+          {{ scheduled() ? 'Scheduled' : 'Schedule' }}
         </button>
       </div>
     </div>

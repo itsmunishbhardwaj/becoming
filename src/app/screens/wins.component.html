@@ -10,14 +10,14 @@
     <p class="sf question">{{ question }}</p>
   </section>
 
-  @for (win of coach.wins(); track win.id) {
+  @for (win of wins(); track win.id) {
     <article class="card mt win">
       <div class="row head">
         <span class="ini" [style.background]="colorFor(win.catIndex)">{{ initial(win.name) }}</span>
         <span class="b">{{ win.name }}</span>
       </div>
       <p class="body">{{ win.text }}</p>
-      <button type="button" class="chip cheer" [class.chip--on]="coach.isCheered(win.id)" (click)="cheer(win.id)">
+      <button type="button" class="chip cheer" [class.chip--on]="isCheered(win.id)" (click)="cheer(win.id)">
         {{ win.cheers }} people cheered
       </button>
     </article>

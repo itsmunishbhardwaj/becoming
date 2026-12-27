@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
+
+import { QUIZ } from '../core/coach';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -18,17 +20,17 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 export class QuizComponent {
   readonly coach = inject(CoachService);
   readonly letters = LETTERS;
-
-  get q() {
-    return this.coach.quizQuestion;
-  }
+  readonly q = QUIZ;
+  readonly answer = signal<number | null>(null);
+  readonly number = 3;
+  readonly total = 5;
 
   pick(index: number): void {
-    this.coach.answerQuiz(index);
+    this.answer.set(index);
   }
 
   optionClass(index: number): string {
-    const answer = this.coach.quizAnswer();
+    const answer = this.answer();
     if (answer === null) return 'opt';
     if (index === this.q.correct) return 'opt opt--ok';
     if (index === answer) return 'opt opt--no';
@@ -36,10 +38,10 @@ export class QuizComponent {
   }
 
   get progressPercent(): number {
-    return (this.coach.quizNumber() / this.coach.quizTotal()) * 100;
+    return (this.number / this.total) * 100;
   }
 
   get feedbackTitle(): string {
-    return this.coach.quizAnswer() === this.q.correct ? this.q.right : this.q.close;
+    return this.answer() === this.q.correct ? this.q.right : this.q.close;
   }
 }

@@ -4,6 +4,7 @@ import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { PRACTICE } from '../core/coach';
+import { signal } from '@angular/core';
 
 /** Practice — the client rehearses a hard conversation with the coach. */
 @Component({
@@ -17,4 +18,10 @@ import { PRACTICE } from '../core/coach';
 export class PracticeComponent {
   readonly coach = inject(CoachService);
   readonly practice = PRACTICE;
+  /** Bumping this replays the rehearsal. */
+  readonly run = signal(0);
+
+  runAgain(): void {
+    this.run.update((n) => n + 1);
+  }
 }

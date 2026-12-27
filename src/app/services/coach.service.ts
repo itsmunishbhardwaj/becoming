@@ -7,20 +7,12 @@ import {
   COACHING_WEEK,
   COMMITMENTS,
   COACH_COLORS,
-  MESSAGE_GROUPS,
   MODULES,
-  PROGRAM,
-  PROGRAM_SWITCHES,
-  QUIZ,
-  WINS,
   type CalSource,
   type CalSourceKey,
   type CoachingEvent,
   type Commitment,
-  type MessageGroup,
   type Module,
-  type ProgramModule,
-  type Win,
 } from '../core/coach';
 
 /**
@@ -144,24 +136,6 @@ export class CoachService {
     return COACHING_WEEK.filter((e) => on.has(e.source));
   });
 
-  // ── Program ──────────────────────────────────────────────────────────────
-  readonly modules = signal<Module[]>(MODULES.map((m) => ({ ...m })));
-  readonly program = signal<ProgramModule[]>(PROGRAM.map((m) => ({ ...m })));
-  readonly switches = signal(PROGRAM_SWITCHES.map((s) => ({ ...s })));
-
-  readonly programVideoCount = computed(() =>
-    this.program().reduce((sum, m) => sum + m.courses.reduce((n, c) => n + c.videos, 0), 0),
-  );
-  readonly programCourseCount = computed(() =>
-    this.program().reduce((sum, m) => sum + m.courses.length, 0),
-  );
-
-  toggleSwitch(key: string): void {
-    this.switches.update((list) =>
-      list.map((s) => (s.key === key ? { ...s, on: !s.on } : s)),
-    );
-  }
-
   // ── Commitments ──────────────────────────────────────────────────────────
   readonly commitments = signal<Commitment[]>(COMMITMENTS.map((c) => ({ ...c })));
 
@@ -173,57 +147,10 @@ export class CoachService {
 
   readonly commitmentsDone = computed(() => this.commitments().filter((c) => c.done).length);
 
-  // ── Quiz ─────────────────────────────────────────────────────────────────
-  readonly quizQuestion = QUIZ;
-  readonly quizAnswer = signal<number | null>(null);
-  readonly quizNumber = signal(3);
-  readonly quizTotal = signal(5);
-
-  answerQuiz(index: number): void {
-    this.quizAnswer.set(index);
-  }
-
-  resetQuiz(): void {
-    this.quizAnswer.set(null);
-  }
-
   // ── Journal sharing ──────────────────────────────────────────────────────
   readonly sharedWithCoach = signal(false);
 
   toggleShare(): void {
     this.sharedWithCoach.update((v) => !v);
-  }
-
-  // ── Messages ─────────────────────────────────────────────────────────────
-  readonly groups = signal<MessageGroup[]>(MESSAGE_GROUPS.map((g) => ({ ...g })));
-  readonly activeGroupId = signal(MESSAGE_GROUPS[1].id);
-  readonly activeGroup = computed(
-    () => this.groups().find((g) => g.id === this.activeGroupId()) ?? this.groups()[0],
-  );
-  readonly scheduled = signal(false);
-
-  selectGroup(id: string): void {
-    this.activeGroupId.set(id);
-    this.scheduled.set(false);
-  }
-
-  scheduleMessage(): void {
-    this.scheduled.set(true);
-  }
-
-  // ── Wins ─────────────────────────────────────────────────────────────────
-  readonly wins = signal<Win[]>(WINS.map((w) => ({ ...w })));
-  readonly cheered = signal<string[]>([]);
-
-  cheer(id: string): void {
-    if (this.cheered().includes(id)) return;
-    this.cheered.update((ids) => [...ids, id]);
-    this.wins.update((list) =>
-      list.map((w) => (w.id === id ? { ...w, cheers: w.cheers + 1 } : w)),
-    );
-  }
-
-  isCheered(id: string): boolean {
-    return this.cheered().includes(id);
   }
 }
