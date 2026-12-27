@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
-import { CoachIconComponent } from '../coach/coach-icon.component';
 import { COACH_NOTES, type CoachNote } from '../core/brand';
 import { SELF } from '../core/coach';
 
@@ -16,7 +15,7 @@ import { SELF } from '../core/coach';
   selector: 'app-inbox',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CoachAvatarComponent, CoachIconComponent],
+  imports: [RouterLink, CoachAvatarComponent],
   templateUrl: './inbox.component.html',
   styleUrl: './inbox.component.scss',
 })

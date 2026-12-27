@@ -3,8 +3,8 @@ import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
-import { BRAND_COLORS, WIDGETS, widgetCount } from '../core/brand';
-import { MORNING, PROGRAM, SELF } from '../core/coach';
+import { BRAND_COLORS, MORNING, WIDGETS, widgetCount } from '../core/brand';
+import { PROGRAM, SELF } from '../core/coach';
 import { normalizeCoach, type HumanCoach } from '../core/humanCoach';
 
 interface Step {
