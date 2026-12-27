@@ -56,6 +56,18 @@ export interface UnlockContext {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/**
+ * The day a module's week opens, counted from the day the client joined.
+ *
+ * Week 1 is the day someone joins, so the first module is open from the start;
+ * week 3 is day 14, not day 21. The database works the same number out in
+ * `week_open_day()` (migration 044), and `drip.spec.ts` pins both to the same
+ * table so the two cannot drift apart.
+ */
+export function weekOpenDay(week: number | null | undefined): number {
+  return Math.max((week ?? 1) - 1, 0) * 7;
+}
+
 function state(partial: Partial<UnlockState> & { unlocked: boolean; reason: UnlockReason }): UnlockState {
   return {
     unlocksAt: null,
@@ -76,6 +88,11 @@ function daysUntil(at: Date, now: Date): number {
  *
  * The order is the database's: the coach always sees everything; a lesson-level
  * day or milestone beats the module's week; the module's week beats nothing.
+ *
+ * The rule, in one place: the first module is open from the day someone joins;
+ * a later module opens at the start of its week, so week 3 means day 14; a
+ * lesson's own day N means day N; a milestone opens once the lesson before it
+ * is done; nothing set means open.
  */
 export function lessonUnlock(
   lesson: DripLesson,
@@ -83,7 +100,7 @@ export function lessonUnlock(
   ctx: UnlockContext,
 ): UnlockState {
   const now = ctx.now ?? new Date();
-  if (!lesson || !module) return state({ unlocked: false, reason: 'missing' });
+  if (!lesson) return state({ unlocked: false, reason: 'missing' });
   if (ctx.isCoach) return state({ unlocked: true, reason: 'coach' });
 
   const milestone = lesson.unlocks_after_lesson ?? null;
@@ -109,10 +126,13 @@ export function lessonUnlock(
     });
   }
 
-  const week = module.unlocks_week;
-  if (week !== null && week !== undefined && week > 1) {
+  // A module with no row, or no week set, has no week rule to apply: the lesson
+  // is open. A lock is never invented from a row that is not there.
+  const week = module?.unlocks_week ?? null;
+  const weekDay = weekOpenDay(week);
+  if (weekDay > 0) {
     const joined = ctx.joinedAt ?? now;
-    const opensAt = new Date(joined.getTime() + (week - 1) * 7 * DAY);
+    const opensAt = new Date(joined.getTime() + weekDay * DAY);
     const open = now.getTime() >= opensAt.getTime();
     return state({
       unlocked: open,

@@ -151,6 +151,10 @@ export class CoachDataService {
     this.clients.set(await api.listClients(tenant.id));
     this.threads.set(await api.listThreads(tenant.id));
     this.exam.set(await api.loadExam(tenant.id));
+    // A program seeded before there were per-module quizzes still has none, so
+    // the client's Learn screen has no quiz to link. This writes the paper the
+    // seed would have written, once: a module that has a quiz is left alone.
+    await api.ensureModuleQuizzes(tenant.id);
   }
 
   private async refreshClientData(coachId: string, me: string): Promise<void> {

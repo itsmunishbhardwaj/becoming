@@ -49,6 +49,18 @@ export class LearnComponent {
     return this.locks()[key] ?? { open: true, line: '', days: null };
   }
 
+  /**
+   * The word on a module: Done, Now, Open now, or Locked.
+   *
+   * This used to be the sample helper, which called every unfinished module
+   * "Opens later" — including the first module, which is open from the day a
+   * client joins. A client's first look at Learn read as if nothing was open.
+   */
+  statusFor(m: ProgramModule): string {
+    if (!this.live()) return moduleStatus(m);
+    return this.flow.moduleLabel(m.key, m.percent);
+  }
+
   /** The quiz the coach put on the end of this module, if there is one. */
   quizFor(key: string): string | null {
     return this.flow.quizForModule(key)?.id ?? null;

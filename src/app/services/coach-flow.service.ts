@@ -128,7 +128,14 @@ export class CoachFlowService {
     return opensLabel(opens, after);
   }
 
-  /** A module's state for the map: open, locked, and when it opens. */
+  /**
+   * A module's state for the map: open, locked, and when it opens.
+   *
+   * With no answer for any of its lessons — the state has not arrived, or the
+   * read failed — the module draws open. A screen must not invent a lock: the
+   * database refuses progress on a lesson that is really shut, and a client who
+   * has just joined has to be able to start.
+   */
   moduleState(moduleId: string): { open: boolean; line: string; days: number | null } {
     if (this.isCoach()) return { open: true, line: '', days: null };
     const states = this.unlock();
@@ -138,6 +145,9 @@ export class CoachFlowService {
       unlocks_day: (l as { unlocks_day?: number | null }).unlocks_day ?? null,
       unlocks_after_lesson: (l as { unlocks_after_lesson?: string | null }).unlocks_after_lesson ?? null,
     }));
+    const own = lessons.filter((l) => l.module_id === moduleId);
+    const answered = own.some((l) => Boolean(states[l.id]));
+    if (!own.length || !answered) return { open: true, line: '', days: null };
     const open = moduleUnlocked(moduleId, states, lessons);
     if (open) return { open, line: '', days: null };
     const opens = moduleOpensAt(moduleId, states, lessons);
@@ -145,6 +155,14 @@ export class CoachFlowService {
       ? this.data.lessons().find((l) => l.id === opens.afterLessonId)?.title ?? null
       : null;
     return { open, line: opensLabel(opens, after), days: opens.days };
+  }
+
+  /** The word on a module in the map: Done, Now, Open now, or Locked. */
+  moduleLabel(moduleId: string, percent: number): string {
+    if (percent >= 100) return 'Done';
+    const st = this.moduleState(moduleId);
+    if (!st.open) return 'Locked';
+    return percent > 0 ? 'Now' : 'Open now';
   }
 
   // ── Homework ─────────────────────────────────────────────────────────────

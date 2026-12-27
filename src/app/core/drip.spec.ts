@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lessonUnlock, programUnlock, nextOpenLesson, moduleUnlocked, opensLabel } from './drip';
+import { lessonUnlock, programUnlock, nextOpenLesson, moduleUnlocked, opensLabel, weekOpenDay } from './drip';
 
 const joined = new Date('2026-12-01T09:00:00Z');
 const now = new Date('2026-12-08T09:00:00Z'); // seven days later
@@ -60,8 +60,69 @@ describe('lessonUnlock', () => {
     expect(state.reason).toBe('coach');
   });
 
-  it('treats a missing module as missing, not open', () => {
-    expect(lessonUnlock(open, null, base).unlocked).toBe(false);
+  it('opens a lesson whose module row is missing: there is no week rule to apply', () => {
+    expect(lessonUnlock(open, null, base).unlocked).toBe(true);
+    expect(lessonUnlock(open, null, base).reason).toBe('open');
+  });
+
+  it('opens a module with no week set, and one set to week 1', () => {
+    expect(lessonUnlock(open, { id: 'm0', unlocks_week: null }, base).unlocked).toBe(true);
+    expect(lessonUnlock(open, { id: 'm0', unlocks_week: 1 }, base).unlocked).toBe(true);
+  });
+});
+
+describe('the week rule, as the database works it out', () => {
+  // week -> the day it opens, counted from the day the client joined.
+  // Migration 044's week_open_day() must return the same numbers.
+  const table: [number, number][] = [
+    [1, 0],
+    [2, 7],
+    [3, 14],
+    [5, 28],
+    [7, 42],
+    [9, 56],
+  ];
+
+  for (const [week, day] of table) {
+    it(`opens week ${week} on day ${day}`, () => {
+      expect(weekOpenDay(week)).toBe(day);
+      const at = new Date(joined.getTime() + day * 86_400_000);
+      const justBefore = { ...base, now: new Date(at.getTime() - 1000) };
+      const justAfter = { ...base, now: at };
+      const m = { id: 'mw', unlocks_week: week };
+      if (day === 0) {
+        expect(lessonUnlock(open, m, base).unlocked).toBe(true);
+      } else {
+        expect(lessonUnlock(open, m, justBefore).unlocked).toBe(false);
+        expect(lessonUnlock(open, m, justAfter).unlocked).toBe(true);
+      }
+    });
+  }
+
+  it('says what a fresh client sees on day one, day eight and day fifteen', () => {
+    const modules = [
+      { id: 'w1', unlocks_week: 1 },
+      { id: 'w3', unlocks_week: 3 },
+      { id: 'w5', unlocks_week: 5 },
+    ];
+    const lessons = [
+      { id: 'a', module_id: 'w1' },
+      { id: 'b', module_id: 'w3' },
+      { id: 'c', module_id: 'w5' },
+    ];
+    const day = (n: number) => ({ ...base, now: new Date(joined.getTime() + n * 86_400_000) });
+
+    const one = programUnlock(lessons, modules, day(0));
+    expect([one['a'].unlocked, one['b'].unlocked, one['c'].unlocked]).toEqual([true, false, false]);
+    expect(one['b'].daysToWait).toBe(14);
+
+    const eight = programUnlock(lessons, modules, day(8));
+    expect([eight['a'].unlocked, eight['b'].unlocked, eight['c'].unlocked]).toEqual([true, false, false]);
+    expect(eight['b'].daysToWait).toBe(6);
+
+    const fifteen = programUnlock(lessons, modules, day(15));
+    expect([fifteen['a'].unlocked, fifteen['b'].unlocked, fifteen['c'].unlocked]).toEqual([true, true, false]);
+    expect(fifteen['c'].daysToWait).toBe(13);
   });
 });
 

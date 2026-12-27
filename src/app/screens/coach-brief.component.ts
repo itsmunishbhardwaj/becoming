@@ -36,6 +36,8 @@ export class CoachBriefComponent implements OnInit {
   readonly modules = MODULES;
   readonly brief = signal<api.BriefPayload | null>(null);
   readonly loading = signal(false);
+  /** True once the read for this client has finished, whatever it returned. */
+  readonly tried = signal(false);
 
   /** The homework side of the page, from coach_client_page and its threads. */
   readonly page = signal<ClientPage | null>(null);
@@ -44,50 +46,83 @@ export class CoachBriefComponent implements OnInit {
   readonly reply = signal('');
   readonly saving = signal(false);
 
-  constructor() {
-    void this.flow.ensureLoaded().then(() => this.load());
-  }
-
   async ngOnInit(): Promise<void> {
+    // The id arrives with the route, so the read happens here and once: the
+    // constructor used to fire a second copy of the same ten-second request.
+    await this.flow.ensureLoaded();
     await this.load();
   }
 
   /** A real client is one the signed-in coach actually has. */
   readonly client = computed(() => this.data.clients().find((c) => c.client_id === this.id()) ?? null);
+
+  /**
+   * The sample brief belongs to the preview only.
+   *
+   * With a client id on the route the page shows that client or it shows
+   * nothing: it never draws Maya's name over a real client's id. The read takes
+   * a few seconds, so before it lands the page says it is reading, and if it
+   * fails it says so instead of falling back to the sample.
+   */
+  readonly preview = computed(() => !this.id());
   readonly live = computed(() => this.data.isCoach() && !!this.client() && !!this.brief());
+  readonly failed = computed(() => !!this.id() && this.tried() && !this.brief());
 
   async load(): Promise<void> {
-    if (!this.data.isCoach()) return;
-    const client = this.data.clients().find((c) => c.client_id === this.id());
-    if (!client?.client_id) return;
+    const id = this.id();
+    if (!id) return;
+    if (!this.data.isCoach()) {
+      this.tried.set(true);
+      return;
+    }
+    const client = this.data.clients().find((c) => c.client_id === id);
+    if (!client?.client_id) {
+      this.tried.set(true);
+      return;
+    }
     this.loading.set(true);
     try {
-      this.brief.set(await api.loadBrief(client.client_id));
-      this.page.set(await this.flow.clientPage(client.client_id));
+      this.brief.set(await api.loadBrief(id));
+      this.page.set(await this.flow.clientPage(id));
     } finally {
       this.loading.set(false);
+      this.tried.set(true);
     }
+  }
+
+  /** Try the read again after it failed. */
+  async retry(): Promise<void> {
+    this.tried.set(false);
+    await this.load();
   }
 
   readonly person = computed(() => PEOPLE.find((p) => p.id === this.id()) ?? PEOPLE[2]);
 
-  readonly name = computed(() => this.brief()?.facts.client.name || this.person().name);
+  readonly name = computed(
+    () =>
+      this.brief()?.facts.client.name ||
+      this.client()?.name ||
+      this.client()?.email ||
+      (this.preview() ? this.person().name : 'This client'),
+  );
   readonly initials = computed(() => this.name().charAt(0).toUpperCase());
   readonly color = computed(() => catColor(COACH_CATS[this.person().catIndex % COACH_CATS.length]));
 
-  readonly when = computed(() => this.brief()?.facts.client.goal || this.sample.when);
+  readonly when = computed(() => this.brief()?.facts.client.goal || (this.preview() ? this.sample.when : ''));
   readonly week = computed(() => {
     const facts = this.brief()?.facts;
-    if (!facts) return this.sample.week;
+    if (!facts) return this.preview() ? this.sample.week : '';
     const days = facts.client.days_in_program;
-    return days === null ? this.sample.week : `Day ${days} of the program`;
+    return days === null ? '' : `Day ${days} of the program`;
   });
-  readonly role = computed(() => this.brief()?.facts.client.status || this.sample.role);
+  readonly role = computed(() => this.brief()?.facts.client.status || (this.preview() ? this.sample.role : ''));
+  /** The line under the name: the week they are in, and their status. */
+  readonly subtitle = computed(() => [this.week(), this.role()].filter((s) => !!s).join(', '));
 
-  /** The facts as the page's rows: the real lines, or the sample ones. */
-  readonly rows = computed(() => (this.brief() ? this.brief()!.facts.lines : this.sample.rows));
+  /** The facts as the page's rows: the real lines, the sample ones, or none. */
+  readonly rows = computed(() => (this.brief() ? this.brief()!.facts.lines : this.preview() ? this.sample.rows : []));
 
-  readonly question = computed(() => this.brief()?.facts.question || this.sample.question);
+  readonly question = computed(() => this.brief()?.facts.question || (this.preview() ? this.sample.question : ''));
   readonly summary = computed(() => this.brief()?.summary ?? '');
   readonly atRisk = computed(() => this.brief()?.facts.activity.at_risk ?? false);
 
@@ -102,7 +137,7 @@ export class CoachBriefComponent implements OnInit {
   /** Two weeks of activity, oldest first: 1 = a day they showed up. */
   readonly checkins = computed(() => {
     const facts = this.brief()?.facts;
-    if (!facts) return this.sample.checkins;
+    if (!facts) return this.preview() ? this.sample.checkins : [];
     const days = new Set(facts.activity.days);
     const out: number[] = [];
     for (let i = 13; i >= 0; i--) {
@@ -115,14 +150,15 @@ export class CoachBriefComponent implements OnInit {
   readonly programModules = computed(() =>
     this.brief()
       ? this.brief()!.facts.modules.map((m) => ({ name: m.title, percent: m.percent }))
-      : this.modules.map((m) => ({ name: m.name, percent: m.percent })),
+      : this.preview()
+        ? this.modules.map((m) => ({ name: m.name, percent: m.percent }))
+        : [],
   );
 
-  readonly privacy = computed(() =>
-    this.brief()
-      ? `${this.name()} chooses what you see. Their journal stays private unless they share it.`
-      : this.sample.privacy,
-  );
+  readonly privacy = computed(() => {
+    if (this.brief()) return `${this.name()} chooses what you see. Their journal stays private unless they share it.`;
+    return this.preview() ? this.sample.privacy : '';
+  });
 
   readonly moduleColor = (index: number) => catColor(COACH_CATS[index % COACH_CATS.length]);
 

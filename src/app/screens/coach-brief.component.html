@@ -3,12 +3,31 @@
     <div class="row who">
       <span class="ini big" [style.background]="color()">{{ initials() }}</span>
       <div>
-        <h1>{{ name() }}, {{ when() }}</h1>
-        <p class="dim">{{ week() }}, {{ role() }}</p>
+        <h1>{{ when() ? name() + ', ' + when() : name() }}</h1>
+        <p class="dim">{{ subtitle() }}</p>
       </div>
     </div>
     <a class="pill" routerLink="/coach/messages">Send a note</a>
   </header>
+
+  @if (id() && !brief() && !failed()) {
+    <div class="card">
+      <div class="lab">Reading</div>
+      <p class="sm dim">Reading {{ name() }}'s page. The facts and the written paragraph come from their last two weeks.</p>
+    </div>
+  }
+
+  @if (failed()) {
+    <div class="card">
+      <div class="lab">Not loaded</div>
+      <p class="sm dim">
+        This client's page did not load, so nothing is shown here. It is not a sample and it is not another client's details.
+      </p>
+      <button type="button" class="pill" [disabled]="loading()" (click)="retry()">
+        {{ loading() ? 'Reading…' : 'Try again' }}
+      </button>
+    </div>
+  }
 
   @if (live() && atRisk()) {
     <p class="flag">Gone quiet: {{ quietLine() }} Worth a message before the session.</p>
@@ -26,20 +45,24 @@
         </div>
       }
 
-      <div class="card rows">
-        <div class="lab rows-lab">Since you last met</div>
-        @for (row of rows(); track row.label) {
-          <div class="row row--top data-row">
-            <span class="b label">{{ row.label }}</span>
-            <span class="text">{{ row.text }}</span>
-          </div>
-        }
-      </div>
+      @if (rows().length) {
+        <div class="card rows">
+          <div class="lab rows-lab">Since you last met</div>
+          @for (row of rows(); track row.label) {
+            <div class="row row--top data-row">
+              <span class="b label">{{ row.label }}</span>
+              <span class="text">{{ row.text }}</span>
+            </div>
+          }
+        </div>
+      }
 
-      <div class="card start">
-        <div class="lab">A place to start</div>
-        <p class="sf question">{{ question() }}</p>
-      </div>
+      @if (question()) {
+        <div class="card start">
+          <div class="lab">A place to start</div>
+          <p class="sf question">{{ question() }}</p>
+        </div>
+      }
 
       @if (live()) {
         <div class="card mt">
@@ -116,6 +139,7 @@
       }
     </div>
 
+    @if (checkins().length || programModules().length) {
     <div class="card side">
       <div class="lab">Two weeks of check-ins</div>
       <div class="checks">
@@ -139,7 +163,8 @@
         </div>
       }
 
-      <p class="sm dim privacy">{{ privacy() }}</p>
+      @if (privacy()) { <p class="sm dim privacy">{{ privacy() }}</p> }
     </div>
+    }
   </div>
 </div>
