@@ -102,7 +102,7 @@ export class MockExamComponent {
   /** The score: the database's once it has marked the paper, else the local count. */
   readonly score = computed(() => {
     const marked = this.marked();
-    if (marked?.score !== null && marked?.score !== undefined) return marked.score;
+    if (marked?.percent !== null && marked?.percent !== undefined) return marked.percent;
     const questions = this.exam().questions;
     const right = this.answers().filter((a, i) => a !== null && a === questions[i]?.correct).length;
     return questions.length ? Math.round((right / questions.length) * 100) : 0;
@@ -166,7 +166,7 @@ export class MockExamComponent {
       const attempt = await this.flow.submitPaper(examId, this.answers());
       if (attempt) {
         this.marked.set(await this.flow.review(attempt.attempt_id));
-        this.best.set(Math.max(this.best() ?? 0, attempt.score));
+        this.best.set(Math.max(this.best() ?? 0, attempt.percent));
         this.saved.set('saved');
         return;
       }

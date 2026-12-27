@@ -8,6 +8,7 @@ import { environment } from '../../environments/environment';
 import { CONTENT_BUCKET, contentPath, libraryKind, type ContentFolder, type LibraryKind } from './coachContent';
 import { DEFAULT_BRAND, EXAM, WIDGETS, type Brand, type WidgetKey } from './brand';
 import { MODULES } from './coach';
+import { moduleQuizPaper, moduleQuizQuestions } from './seedQuiz';
 
 export interface Tenant {
   id: string;
@@ -214,7 +215,11 @@ export async function saveTenant(input: TenantInput): Promise<Tenant | null> {
       .select('*')
       .single();
     if (error || !data) return null;
-    return { ...(data as Tenant), brand: brandFrom((data as Tenant).brand) };
+    const tenant = { ...(data as Tenant), brand: brandFrom((data as Tenant).brand) };
+    // A program seeded before the module quizzes existed gets them here, once,
+    // without touching a module that already has a paper.
+    await ensureModuleQuizzes(tenant.id);
+    return tenant;
   }
 
   const { data, error } = await supabase
@@ -340,7 +345,69 @@ export async function seedProgram(tenant: Tenant): Promise<boolean> {
       })),
     );
   }
+
+  await ensureModuleQuizzes(tenant.id);
   return true;
+}
+
+/**
+ * One quiz per module, from that module's own questions.
+ *
+ * The program map links a quiz on every module, so a module without a paper was
+ * a link that opened "a quiz from your coach appears here once they set one".
+ * This writes the paper the seed leaves behind, and it is safe to call on a
+ * program that already has some: a module with a quiz of its own is left alone,
+ * so a coach's edits are never overwritten and nothing is duplicated.
+ */
+export async function ensureModuleQuizzes(coachId: string): Promise<number> {
+  const { program, modules } = await loadProgram(coachId);
+  if (!program || !modules.length) return 0;
+
+  const { data: existing } = await supabase
+    .from('coach_assessments')
+    .select('id,module_id,kind')
+    .eq('coach_id', coachId)
+    .eq('kind', 'quiz');
+  const has = new Set(((existing ?? []) as { module_id: string | null }[]).map((a) => a.module_id));
+
+  const bank = MODULES.map((m) => ({ name: m.name, blurb: m.blurb }));
+  let made = 0;
+
+  for (let i = 0; i < modules.length; i++) {
+    const module = modules[i];
+    if (has.has(module.id)) continue;
+    const paper = moduleQuizPaper({ name: module.title, blurb: module.blurb });
+    const { data: quiz, error } = await supabase
+      .from('coach_assessments')
+      .insert({
+        coach_id: coachId,
+        program_id: program.id,
+        module_id: module.id,
+        kind: 'quiz',
+        title: paper.title,
+        minutes: paper.minutes,
+        pass_mark: paper.passMark,
+      })
+      .select('*')
+      .single();
+    if (error || !quiz) continue;
+
+    const questions = moduleQuizQuestions(bank, i % Math.max(bank.length, 1));
+    if (!questions.length) continue;
+    const { error: qError } = await supabase.from('coach_questions').insert(
+      questions.map((q, position) => ({
+        assessment_id: (quiz as AssessmentRow).id,
+        position,
+        prompt: q.prompt,
+        options: q.options,
+        correct_index: q.correct,
+        topic: q.topic,
+        explanation: q.explanation,
+      })),
+    );
+    if (!qError) made += 1;
+  }
+  return made;
 }
 
 // ── Clients ────────────────────────────────────────────────────────────────
@@ -584,14 +651,14 @@ export async function bestScore(assessmentId: string): Promise<number | null> {
   if (!me) return null;
   const { data, error } = await supabase
     .from('coach_attempts')
-    .select('score')
+    .select('percent')
     .eq('assessment_id', assessmentId)
     .eq('client_id', me)
-    .order('score', { ascending: false })
+    .order('percent', { ascending: false })
     .limit(1);
   if (error || !data?.length) return null;
-  const score = (data[0] as { score: number | null }).score;
-  return score ?? null;
+  const percent = (data[0] as { percent: number | null }).percent;
+  return percent ?? null;
 }
 
 export async function attemptsFor(assessmentId: string): Promise<AttemptRow[]> {
