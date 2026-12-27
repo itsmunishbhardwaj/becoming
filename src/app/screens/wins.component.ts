@@ -31,7 +31,7 @@ export class WinsComponent implements OnInit {
   readonly draft = signal('');
   readonly busy = signal(false);
   readonly note = signal<string | null>(null);
-  private readonly cheered = signal<string[]>([]);
+  readonly cheered = signal<string[]>([]);
 
   constructor() {
     void this.data.ensureLoaded();
@@ -43,7 +43,7 @@ export class WinsComponent implements OnInit {
 
   /** The coach whose wall this is: the tenant in coach mode, the coach in client mode. */
   readonly coachId = computed(() => this.data.activeTenant()?.id ?? null);
-  readonly live = computed(() => !!this.coachId() && this.wins().length > 0);
+  readonly live = computed(() => !!this.coachId());
   readonly isCoach = computed(() => this.data.isCoach());
 
   /** The coach's own weekly prompt, when they have posted one. */

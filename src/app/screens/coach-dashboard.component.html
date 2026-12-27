@@ -48,13 +48,14 @@
         <a class="sm dim link" routerLink="/coach/messages">Message them</a>
       </div>
       @for (c of clients(); track c.id) {
-        <div class="li">
+        <a class="li" [routerLink]="c.client_id ? ['/coach/clients', c.client_id] : []">
           <span class="ini">{{ initial(c.name || c.email || 'C') }}</span>
           <span class="who">
             <span class="b">{{ c.name || c.email }}</span>
             <span class="sm dim">{{ c.status === 'active' ? 'In your program' : c.status }}</span>
           </span>
-        </div>
+          <span class="tag">Brief</span>
+        </a>
       }
     </section>
   }
