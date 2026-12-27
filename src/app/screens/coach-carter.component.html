@@ -5,10 +5,17 @@
     @if (view() === 'main') {
       <div class="chat-page">
         <header class="chat-top">
-          <div class="row chat-title coach-title">
+          <button
+            type="button"
+            class="row chat-title coach-title coach-title--btn"
+            (click)="openSheet('coach')"
+            aria-label="Who is coaching you"
+            title="Who is coaching you"
+          >
             <app-coach-avatar [name]="coach.coachName()" [size]="30" />
             <span>{{ coach.coachLabel() }}</span>
-          </div>
+            <svg width="9" height="6" viewBox="0 0 9 6" fill="none" aria-hidden="true"><path d="M1 1l3.5 3.5L8 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
           <div class="chat-tools">
             <button type="button" class="tool-btn" (click)="openSheet('plans')" aria-label="Plans" title="Plans">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
@@ -28,6 +35,7 @@
         @if (coach.hasHumanCoach()) {
           <div class="chat-coach-strip">
             <app-human-coach-card [compact]="true" />
+            <button type="button" class="strip-manage" (click)="openSheet('coach')">Manage</button>
           </div>
         }
 
@@ -103,6 +111,7 @@
                   <a class="plus-item" routerLink="/link">WhatsApp connection</a>
                   <button type="button" class="plus-item" (click)="openSheet('plans')">My plans</button>
                   <button type="button" class="plus-item" (click)="openSheet('contracts')">Contracts</button>
+                  <button type="button" class="plus-item" (click)="openSheet('coach')">Who is coaching you</button>
                 </div>
                 <div class="plus-backdrop" (click)="togglePlus()"></div>
               }
@@ -196,6 +205,80 @@
             <app-ui-button (click)="openCompose(selectedGoal()!)">Sign a contract</app-ui-button>
           </app-ui-card>
         }
+              }
+            }
+            @if (sheet() === 'coach') {
+              <p class="coach-sheet-lead">
+                This page is your coach. It is Coach {{ defaultCoachName }}, the app's own AI coach, until you put a real person in their place.
+              </p>
+
+              <button
+                type="button"
+                class="coach-choice"
+                [class.coach-choice--on]="!coach.hasHumanCoach()"
+                (click)="useAiCoach()"
+                [attr.aria-pressed]="!coach.hasHumanCoach()"
+              >
+                <app-coach-avatar [name]="defaultCoachName" [size]="38" />
+                <span class="coach-choice-text">
+                  <span class="b">Coach {{ defaultCoachName }}</span>
+                  <span class="sm dim">Your AI coach, built in</span>
+                </span>
+                <span class="coach-radio"><i></i></span>
+              </button>
+
+              <button
+                type="button"
+                class="coach-choice"
+                [class.coach-choice--on]="coach.hasHumanCoach()"
+                (click)="humanMode.set(true)"
+                [attr.aria-pressed]="coach.hasHumanCoach()"
+              >
+                <span class="coach-choice-ini">H</span>
+                <span class="coach-choice-text">
+                  <span class="b">A human coach</span>
+                  <span class="sm dim">A real person, with their own name, link and hours</span>
+                </span>
+                <span class="coach-radio"><i></i></span>
+              </button>
+
+              @if (humanMode() && !coach.hasHumanCoach()) {
+                <div class="coach-name-box">
+                  <label class="section-kicker" for="coach-name">Their name</label>
+                  <input
+                    id="coach-name"
+                    class="coach-name-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="For example: Shefali"
+                    [value]="coachNameDraft()"
+                    (input)="coachNameDraft.set($any($event.target).value)"
+                  />
+                  <p class="sm dim coach-name-hint">
+                    The app adds the Coach. Their details, link and hours come next, and are optional.
+                  </p>
+                  <app-ui-button (click)="useHumanCoach()" [disabled]="!coachNameDraft().trim()">
+                    Make them my coach
+                  </app-ui-button>
+                </div>
+              }
+
+              @if (coach.hasHumanCoach()) {
+                <div class="coach-sheet-card">
+                  <app-human-coach-card />
+                </div>
+                <div class="coach-sheet-links">
+                  <a class="coach-sheet-link" routerLink="/coach-setup">Edit their details</a>
+                  <button type="button" class="coach-sheet-link" (click)="copyInvite()">
+                    {{ inviteCopied() ? 'Link copied' : 'Copy my invite link' }}
+                  </button>
+                  <button type="button" class="coach-sheet-link coach-sheet-link--quiet" (click)="useAiCoach()">
+                    Switch back to {{ defaultCoachName }}
+                  </button>
+                </div>
+                <p class="sm dim coach-sheet-note">
+                  Your coach sees only what you share. Their own side of the app is at /coach.
+                </p>
               }
             }
             @if (sheet() === 'contracts') {

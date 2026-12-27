@@ -701,3 +701,118 @@
 .chat-coach-strip {
   padding: 6px 14px 8px;
 }
+
+// ── The coach setting, on the coach page ────────────────────────────────────
+.coach-title--btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  gap: 8px;
+}
+
+.chat-coach-strip { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+
+.strip-manage {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--coach-brand, #06344F);
+  background: #fff;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.coach-sheet-lead { font-size: 14px; color: var(--paper-dim); margin-bottom: 12px; }
+
+.coach-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--paper-card);
+  border: 1px solid var(--paper-line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.coach-choice--on {
+  border: 2px solid var(--coach-brand, #06344F);
+  background: var(--coach-brand-soft, #F3F5F7);
+}
+
+.coach-choice-text { flex: 1; display: flex; flex-direction: column; line-height: 1.3; }
+
+.coach-choice-ini {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--paper-panel);
+  color: var(--paper-dim);
+  font-weight: 600;
+  flex: none;
+}
+
+.coach-radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #C4C4C4;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.coach-choice--on .coach-radio { border-color: var(--coach-brand, #06344F); }
+
+.coach-choice--on .coach-radio i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--coach-brand, #06344F);
+}
+
+.coach-name-box { margin: 4px 0 12px; }
+
+.coach-name-input {
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--paper-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--paper-ink);
+}
+
+.coach-name-hint { margin: 6px 0 10px; }
+
+.coach-sheet-card { margin: 6px 0 12px; }
+
+.coach-sheet-links { display: flex; flex-direction: column; gap: 8px; }
+
+.coach-sheet-link {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--coach-brand, #06344F);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.coach-sheet-link--quiet { color: var(--paper-dim); font-weight: 500; }
+
+.coach-sheet-note { margin-top: 12px; }

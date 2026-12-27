@@ -46,7 +46,7 @@ export class CoachCarterComponent implements OnInit {
   readonly readingContract   = signal<Contract | null>(null);
 
   // ── chat + sheets ───────────────────────────────────────────────────────
-  readonly sheet         = signal<'none' | 'plans' | 'goal' | 'contracts'>('none');
+  readonly sheet         = signal<'none' | 'plans' | 'goal' | 'contracts' | 'coach'>('none');
   readonly plusOpen      = signal(false);
   readonly chatMessages  = signal<ChatMessage[]>([]);
   readonly chatLoading   = signal(true);
@@ -56,9 +56,44 @@ export class CoachCarterComponent implements OnInit {
 
   readonly sheetTitle = computed(() => ({
     none: '', plans: 'My plans', goal: 'Coach a goal', contracts: 'Contracts',
+    coach: 'Who is coaching you',
   })[this.sheet()]);
 
-  openSheet(s: 'plans' | 'goal' | 'contracts'): void { this.sheet.set(s); this.plusOpen.set(false); }
+  // ── The coach setting, on this page ─────────────────────────────────────
+  // The switch between the app's own AI coach and a real person lives here,
+  // on the coach page, because this is the page whose name and behaviour it
+  // changes. It needs no other screen to exist.
+  readonly defaultCoachName = DEFAULT_COACH_NAME;
+  readonly humanMode      = signal(false);
+  readonly coachNameDraft = signal('');
+  readonly inviteCopied   = signal(false);
+
+  /** Flip to a human coach. A name is the one thing required; the rest is optional. */
+  useHumanCoach(): void {
+    const name = this.coachNameDraft().trim();
+    if (!name) return;
+    this.coach.setCoachName(name);
+    this.humanMode.set(false);
+  }
+
+  /** Flip back to Carter, the app's own AI coach. */
+  useAiCoach(): void {
+    this.coach.clearCoach();
+    this.coachNameDraft.set('');
+  }
+
+  async copyInvite(): Promise<void> {
+    const link = this.coach.inviteLink();
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.inviteCopied.set(true);
+    } catch {
+      this.inviteCopied.set(false);
+    }
+  }
+
+  openSheet(s: 'plans' | 'goal' | 'contracts' | 'coach'): void { this.sheet.set(s); this.plusOpen.set(false); }
   closeSheet(): void { this.sheet.set('none'); }
   togglePlus(): void { this.plusOpen.update(v => !v); }
 
