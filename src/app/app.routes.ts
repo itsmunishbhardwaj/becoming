@@ -23,38 +23,44 @@ import { ScheduleComponent }    from './cal/schedule.component';
 import { UiKitGalleryComponent } from './ui/ui-kit-gallery.component';
 import { HomeRedirectComponent } from './screens/home-redirect.component';
 // Coaching layer (v2)
-import { CoachShellComponent }        from './shell/coach-shell.component';
-import { CoachDashboardComponent }    from './screens/coach-dashboard.component';
-import { CoachBriefComponent }        from './screens/coach-brief.component';
-import { CoachMessagesComponent }     from './screens/coach-messages.component';
-import { CoachProgramComponent }      from './screens/coach-program.component';
-import { CoachStudioComponent }       from './screens/coach-studio.component';
-import { WelcomeComponent }           from './screens/welcome.component';
-import { ConnectCalendarsComponent }  from './screens/connect-calendars.component';
-import { LessonComponent }            from './screens/lesson.component';
-import { QuizComponent }              from './screens/quiz.component';
-import { PracticeComponent }          from './screens/practice.component';
-import { WinsComponent }              from './screens/wins.component';
-import { PromiseComponent }           from './screens/promise.component';
-import { CoachSetupComponent }        from './screens/coach-setup.component';
 
 export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
   { path: 'ui-kit',  component: UiKitGalleryComponent },
   { path: 'link',    component: WaLinkComponent },
   // Client onboarding from the coach: a welcome, then connecting calendars.
-  { path: 'start',   component: WelcomeComponent, canActivate: [authGuard] },
+  {
+    path: 'start',
+    canActivate: [authGuard],
+    loadComponent: () => import('./screens/welcome.component').then((m) => m.WelcomeComponent),
+  },
   // The coach's own web app: home, clients, messages, program, make it yours.
   {
     path: 'coach',
-    component: CoachShellComponent,
     canActivate: [authGuard],
+    loadComponent: () => import('./shell/coach-shell.component').then((m) => m.CoachShellComponent),
     children: [
-      { path: '',               component: CoachDashboardComponent, pathMatch: 'full' },
-      { path: 'clients/:id',    component: CoachBriefComponent },
-      { path: 'messages',       component: CoachMessagesComponent },
-      { path: 'program',        component: CoachProgramComponent },
-      { path: 'studio',         component: CoachStudioComponent },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./screens/coach-dashboard.component').then((m) => m.CoachDashboardComponent),
+      },
+      {
+        path: 'clients/:id',
+        loadComponent: () => import('./screens/coach-brief.component').then((m) => m.CoachBriefComponent),
+      },
+      {
+        path: 'messages',
+        loadComponent: () => import('./screens/coach-messages.component').then((m) => m.CoachMessagesComponent),
+      },
+      {
+        path: 'program',
+        loadComponent: () => import('./screens/coach-program.component').then((m) => m.CoachProgramComponent),
+      },
+      {
+        path: 'studio',
+        loadComponent: () => import('./screens/coach-studio.component').then((m) => m.CoachStudioComponent),
+      },
     ],
   },
   {
@@ -85,14 +91,38 @@ export const routes: Routes = [
       { path: 'review',         component: ReviewComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },
       // Coaching layer screens the client reaches from inside the app.
-      { path: 'connect',        component: ConnectCalendarsComponent },
-      { path: 'lesson',         component: LessonComponent },
-      { path: 'lesson/:id',     component: LessonComponent },
-      { path: 'quiz',           component: QuizComponent },
-      { path: 'practice',       component: PracticeComponent },
-      { path: 'wins',           component: WinsComponent },
-      { path: 'promise',        component: PromiseComponent },
-      { path: 'coach-setup',    component: CoachSetupComponent },
+      {
+        path: 'connect',
+        loadComponent: () => import('./screens/connect-calendars.component').then((m) => m.ConnectCalendarsComponent),
+      },
+      {
+        path: 'lesson',
+        loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),
+      },
+      {
+        path: 'lesson/:id',
+        loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),
+      },
+      {
+        path: 'quiz',
+        loadComponent: () => import('./screens/quiz.component').then((m) => m.QuizComponent),
+      },
+      {
+        path: 'practice',
+        loadComponent: () => import('./screens/practice.component').then((m) => m.PracticeComponent),
+      },
+      {
+        path: 'wins',
+        loadComponent: () => import('./screens/wins.component').then((m) => m.WinsComponent),
+      },
+      {
+        path: 'promise',
+        loadComponent: () => import('./screens/promise.component').then((m) => m.PromiseComponent),
+      },
+      {
+        path: 'coach-setup',
+        loadComponent: () => import('./screens/coach-setup.component').then((m) => m.CoachSetupComponent),
+      },
       { path: 'onboard',        component: OnboardComponent },
       { path: 'settings',       component: SettingsComponent },
       { path: '**',             redirectTo: 'calendar' },
