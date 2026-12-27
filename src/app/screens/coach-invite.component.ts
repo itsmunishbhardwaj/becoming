@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
 import { decodeCoachInvite, type HumanCoach } from '../core/humanCoach';
 
@@ -22,6 +23,7 @@ import { decodeCoachInvite, type HumanCoach } from '../core/humanCoach';
 })
 export class CoachInviteComponent {
   readonly coach = inject(CoachService);
+  readonly data = inject(CoachDataService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -35,6 +37,26 @@ export class CoachInviteComponent {
     const next = this.invited();
     return Boolean(current && next && current.name !== next.name);
   });
+
+  readonly code = signal('');
+  readonly joining = signal(false);
+
+  onCode(value: string): void {
+    this.code.set(value);
+  }
+
+  /** Join a coach's program with the code they gave you: the real tenant. */
+  async join(): Promise<void> {
+    const code = this.code().trim();
+    if (!code || this.joining()) return;
+    this.joining.set(true);
+    try {
+      const ok = await this.data.joinCoach(code);
+      if (ok) this.router.navigateByUrl('/today');
+    } finally {
+      this.joining.set(false);
+    }
+  }
 
   accept(): void {
     const invited = this.invited();

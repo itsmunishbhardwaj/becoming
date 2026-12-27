@@ -33,13 +33,31 @@
   </section>
 
   <section class="stats">
-    @for (stat of stats; track stat.label) {
+    @for (stat of stats(); track stat.label) {
       <div class="stat" [style.background]="stat.tint">
         <div class="sf stat-value">{{ stat.value }}</div>
         <div class="sm">{{ stat.label }}</div>
       </div>
     }
   </section>
+
+  @if (live()) {
+    <section class="card mt">
+      <div class="row sp">
+        <h2>Your clients</h2>
+        <a class="sm dim link" routerLink="/coach/messages">Message them</a>
+      </div>
+      @for (c of clients(); track c.id) {
+        <div class="li">
+          <span class="ini">{{ initial(c.name || c.email || 'C') }}</span>
+          <span class="who">
+            <span class="b">{{ c.name || c.email }}</span>
+            <span class="sm dim">{{ c.status === 'active' ? 'In your program' : c.status }}</span>
+          </span>
+        </div>
+      }
+    </section>
+  }
 
   <section class="row-3">
     <div class="card">

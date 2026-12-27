@@ -228,6 +228,19 @@
         <button type="button" class="pill pill--light" [disabled]="index() === 0" (click)="back()">Back</button>
         <button type="button" class="pill" [disabled]="index() === steps.length - 1" (click)="next()">Next</button>
       </div>
+
+      <div class="save">
+        <button type="button" class="pill w" [disabled]="data.busy()" (click)="saveToAccount()">
+          {{ data.busy() ? 'Saving…' : data.isCoach() ? 'Save changes to your account' : 'Save this as your program' }}
+        </button>
+        @if (data.status(); as line) {
+          <p class="sm dim mt">{{ line }}</p>
+        } @else if (data.isCoach()) {
+          <p class="sm dim mt">Live: your brand, program and exam are saved in your account, and your clients join with the code.</p>
+        } @else {
+          <p class="sm dim mt">This is a preview on this device. Saving puts it in your account so your clients see it.</p>
+        }
+      </div>
     </div>
 
     <aside class="preview" aria-label="Your client app">
