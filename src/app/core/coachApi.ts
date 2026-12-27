@@ -733,3 +733,11 @@ export async function cheerWin(winId: string, on: boolean): Promise<boolean> {
 export async function loadBrief(clientId: string): Promise<BriefPayload | null> {
   return apiJson<BriefPayload>(`/api/agent/brief?client_id=${encodeURIComponent(clientId)}`);
 }
+
+/** Ask for a fresh paragraph: the model writes it again and the cache is replaced. */
+export async function regenerateBrief(clientId: string): Promise<BriefPayload | null> {
+  return apiJson<BriefPayload>('/api/agent/brief', {
+    method: 'POST',
+    body: JSON.stringify({ client_id: clientId, regenerate: true }),
+  });
+}
