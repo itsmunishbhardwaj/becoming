@@ -175,3 +175,55 @@ begin
      where s.coach_id = c
      group by t.client_id, t.assessment_id, s.title, s.kind), '[]'::jsonb);
 end $$;
+
+-- ── The question bank is the coach's, and the key stays with it ────────────
+-- 023 let anyone who could read an assessment read its questions, which meant a
+-- signed-in client could select correct_index and explanation straight from the
+-- database and undo the server-side marking above. The policy is replaced, not
+-- the data: the rows stay exactly as they are, and the coach's own read is kept
+-- through owns_assessment.
+--
+-- Before: "coach reads own questions" — for select using reads_assessment(assessment_id)
+--         (the coach, and every client of that coach, could read every column)
+-- After:  "only the coach reads the question bank" — for select using owns_assessment(assessment_id)
+--
+-- A client's questions now come from my_assessments() (above), which returns
+-- prompt, options and topic but never the key, and from my_questions() below for
+-- one paper. The marked paper comes from coach_attempt_review(), which returns
+-- the key only for the attempt's own client, after they have sat it.
+
+drop policy if exists "coach reads own questions" on public.coach_questions;
+
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'coach_questions' and policyname = 'only the coach reads the question bank') then
+    create policy "only the coach reads the question bank" on public.coach_questions
+      for select using (public.owns_assessment(assessment_id));
+  end if;
+end $$;
+
+-- One paper's questions, for the client sitting it: no correct_index, no
+-- explanation. Same shape as my_assessments() gives, for a screen that reloads
+-- a single quiz.
+create or replace function public.my_questions(a uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if not public.reads_assessment(a) then
+    return '[]'::jsonb;
+  end if;
+  if not (public.is_client_of((select s.coach_id from public.coach_assessments s where s.id = a))
+          or public.owns_assessment(a)) then
+    return '[]'::jsonb;
+  end if;
+
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', q.id,
+             'position', q.position,
+             'prompt', q.prompt,
+             'options', q.options,
+             'topic', q.topic) order by q.position)
+      from public.coach_questions q
+     where q.assessment_id = a), '[]'::jsonb);
+end $$;
