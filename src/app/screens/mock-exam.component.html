@@ -52,8 +52,8 @@
       <section class="card mt">
         <div class="lab">By question</div>
         @for (q of exam().questions; track q.question; let i = $index) {
-          <div class="row res" [class.res--bad]="answers()[i] !== q.correct">
-            <span class="mark">@if (answers()[i] === q.correct) { <app-coach-icon name="check" [size]="14" /> } @else { <app-coach-icon name="left" [size]="14" /> }</span>
+          <div class="row res" [class.res--bad]="!isRight(i)">
+            <span class="mark">@if (isRight(i)) { <app-coach-icon name="check" [size]="14" /> } @else { <app-coach-icon name="left" [size]="14" /> }</span>
             <div>
               <div class="sm b">{{ q.topic }}</div>
               <div class="sm dim">{{ q.question }}</div>
