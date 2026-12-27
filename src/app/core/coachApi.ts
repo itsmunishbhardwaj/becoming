@@ -782,6 +782,8 @@ export async function regenerateBrief(clientId: string): Promise<BriefPayload | 
     method: 'POST',
     body: JSON.stringify({ client_id: clientId, regenerate: true }),
   });
+}
+
 // ── The content hub: files, modules, lessons and the library ───────────────
 // Migrations 024–027. A file lives in the private `coach-content` bucket under
 // the coach's own folder, and is served through a short-lived signed URL.
