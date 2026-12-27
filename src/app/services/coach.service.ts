@@ -136,6 +136,9 @@ export class CoachService {
     return COACHING_WEEK.filter((e) => on.has(e.source));
   });
 
+  // ── The coach's framework ────────────────────────────────────────────────
+  readonly modules = signal<Module[]>(MODULES.map((m) => ({ ...m })));
+
   // ── Commitments ──────────────────────────────────────────────────────────
   readonly commitments = signal<Commitment[]>(COMMITMENTS.map((c) => ({ ...c })));
 
