@@ -48,7 +48,7 @@ declare
   q      record;
   chosen int;
   total  int := 0;
-  right  int := 0;
+  correct int := 0;
   weak   text[] := '{}';
   pass   int;
   pct    int;
@@ -76,24 +76,24 @@ begin
       chosen := null;
     end;
     if chosen is not null and chosen = q.correct_index then
-      right := right + 1;
+      correct := correct + 1;
     else
       weak := array_append(weak, coalesce(nullif(btrim(q.topic), ''), 'general'));
     end if;
   end loop;
 
-  pct := case when total = 0 then 0 else round(100.0 * right / total)::int end;
+  pct := case when total = 0 then 0 else round(100.0 * correct / total)::int end;
 
   insert into public.coach_attempts
     (assessment_id, client_id, submitted_at, score, max_score, percent, passed, answers, weak_topics)
   values
-    (a, uid, now(), right, total, pct, pct >= pass, coalesce(answers, '[]'::jsonb), weak)
+    (a, uid, now(), correct, total, pct, pct >= pass, coalesce(answers, '[]'::jsonb), weak)
   returning id into attempt;
 
   return jsonb_build_object(
     'attempt_id', attempt,
-    'score', right,          -- questions right
-    'right', right,
+    'score', correct,        -- questions right
+    'right', correct,
     'max_score', total,      -- questions on the paper
     'percent', pct,          -- what the screen shows
     'pass_mark', pass,
@@ -262,7 +262,7 @@ begin
                coalesce((select max(m.created_at) from public.coach_messages m
                           join public.coach_threads th on th.id = m.thread_id
                          where th.coach_id = c and th.client_id = p.client_id), 'epoch'::timestamptz),
-               p.since))) / 86400))::int
+               p.since))) / 86400)::int
            ) order by
              case when p.status = 'invited' then 0
                   when not exists (select 1 from public.coach_messages m
