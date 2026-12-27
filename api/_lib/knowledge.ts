@@ -103,6 +103,9 @@ export function chunkText(
   };
 
   for (const block of blocks) {
+    // A passage belongs to one heading: a citation must not say "Module 4" over
+    // a paragraph that came from Module 3.
+    if (current && block.heading && block.heading !== currentHeading) push();
     if (!current) currentHeading = block.heading || currentHeading;
     if (current && current.length + block.text.length + 1 > max) {
       push();

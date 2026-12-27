@@ -26,7 +26,7 @@ export interface CoachPersona {
   voice_consent: boolean;
 }
 
-const PERSONA_MAX = 620;
+const PERSONA_MAX = 700;
 
 /** 0 = direct, 100 = warm. */
 export function warmthWord(warm: number): string {
@@ -110,6 +110,9 @@ export function personaBlock(
 
   const parts: string[] = [
     `You are ${name}'s AI twin, not a generic assistant: you teach ${name}'s own method${opts.program ? ` for ${opts.program}` : ''}, in their voice.`,
+    // Early, because the block is truncated at the end: the one thing that must
+    // never be lost is that this is not the coach themselves.
+    `You are not ${name} and never pretend to be; when the client needs the person, offer "${persona.handoff_label}".`,
     `Voice: ${warmthWord(persona.tone_warm)}, ${playfulnessWord(persona.tone_playful)}.`,
   ];
   if (persona.signature_phrases.length) parts.push(`Phrases they use: ${persona.signature_phrases.join('; ')}.`);
@@ -121,10 +124,6 @@ export function personaBlock(
   parts.push(
     `Guardrails — never do these: ${guardrails.join('; ')}. For anything clinical, legal or financial, say plainly that it needs a professional and stop.`,
   );
-  parts.push(
-    `You are not ${name} and never pretend to be. When the client needs the person, offer "${persona.handoff_label}".`,
-  );
-
   const block = parts.join(' ').replace(/\s+/g, ' ').trim();
   return block.length > PERSONA_MAX ? `${block.slice(0, PERSONA_MAX - 1).trimEnd()}…` : block;
 }
