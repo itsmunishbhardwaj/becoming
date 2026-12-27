@@ -21,8 +21,10 @@
             @if (!lockFor(m.key).open) {
               <p class="sm dim open">{{ lockFor(m.key).line }}</p>
             }
-            @if (lockFor(m.key).open && quizFor(m.key); as quizId) {
-              <a class="sm b quiz-link" [routerLink]="['/quiz', quizId]">Module quiz</a>
+            @if (quizFor(m.key); as quizId) {
+              @if (lockFor(m.key).open) {
+                <a class="sm b quiz-link" [routerLink]="['/quiz', quizId]">Module quiz</a>
+              }
             }
           </div>
         </li>

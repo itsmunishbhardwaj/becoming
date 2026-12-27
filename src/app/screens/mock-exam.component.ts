@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
+import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { EXAM } from '../core/brand';
@@ -31,6 +32,7 @@ export class MockExamComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
+  readonly flow = inject(CoachFlowService);
   readonly letters = LETTERS;
 
   /** The coach's exam from the database, or the sample paper. */
@@ -50,7 +52,7 @@ export class MockExamComponent {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
-    void this.data.ensureLoaded().then(() => {
+    void this.flow.ensureLoaded().then(() => {
       const best = this.data.best();
       if (best !== null) this.best.set(best);
       const questions = this.exam().questions;
@@ -101,10 +103,23 @@ export class MockExamComponent {
     void this.keepScore();
   }
 
-  /** The score is kept when there is a coach's exam and a signed-in client. */
+  /**
+   * The score is kept when there is a coach's exam and a signed-in client.
+   *
+   * The database marks the paper (`coach_submit_attempt`, migration 038) and
+   * the score it returns is the one that is kept, so the number on the screen
+   * and the number the coach sees are the same number.
+   */
   private async keepScore(): Promise<void> {
     if (!this.exam().id) return;
     this.saved.set('saving');
+    const attempt = await this.flow.submitPaper(this.exam().id, this.answers());
+    if (attempt) {
+      this.best.set(Math.max(this.best() ?? 0, attempt.score));
+      this.saved.set('saved');
+      return;
+    }
+    // No coach's exam behind it (the sample paper): keep it on this device.
     const ok = await this.data.recordAttempt(
       this.score(),
       this.exam().questions.length,
