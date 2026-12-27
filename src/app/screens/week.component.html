@@ -3,12 +3,6 @@
 } @else {
   <app-gc-frame view="week" [anchorISO]="anchorISO()" [goals]="activeGoals()">
     <div class="w">
-     <!-- Phone 3-day toggle -->
-     <div class="w-3dbar">
-       <button type="button" class="w-3dbtn" (click)="toggleThreeDay()">
-         {{ threeDay() ? 'Full week' : '3 days' }}
-       </button>
-     </div>
      <div class="w-coachbar">
        <span class="row w-coachbar-who">
          <app-coach-icon name="chat" [size]="16" />

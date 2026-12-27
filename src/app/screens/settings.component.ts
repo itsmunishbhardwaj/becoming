@@ -1,13 +1,17 @@
 import { Component, inject, OnInit, signal, computed } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UiCardComponent } from '../ui/card.component';
 import { UiButtonComponent } from '../ui/button.component';
+import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
 import { GoogleSyncService } from '../services/google-sync.service';
 import { PlannerService, type PlanPrefs } from '../services/planner.service';
 import { ApiKeysService, type ApiKeyRow, type CreatedApiKey } from '../services/api-keys.service';
 import { CoachService } from '../services/coach.service';
+import { AuthService } from '../services/auth.service';
+import { UiPrefsService } from '../services/ui-prefs.service';
+import type { CalSource, CalSourceKey } from '../core/coach';
 
 const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: string }> = {
   connected: { tone: 'success', text: 'Google Calendar connected. A "Becoming" calendar is now in your Google account.' },
@@ -18,17 +22,34 @@ const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: strin
   error: { tone: 'error', text: 'Something went wrong while connecting. Please try again.' },
 };
 
+/**
+ * Settings — the one page for everything that changes how Becoming behaves.
+ *
+ * It is reached from the profile photo, on desktop and on phone. A control
+ * lives here once; screens keep the controls that belong to the work in front
+ * of you (the calendar's view, a day's filters), not copies of these.
+ */
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FormsModule, DatePipe, UiCardComponent, UiButtonComponent, RouterLink],
+  imports: [
+    FormsModule,
+    DatePipe,
+    UiCardComponent,
+    UiButtonComponent,
+    HumanCoachCardComponent,
+    RouterLink,
+  ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
 export class SettingsComponent implements OnInit {
   readonly sync = inject(GoogleSyncService);
   readonly coach = inject(CoachService);
+  readonly auth = inject(AuthService);
+  readonly uiPrefs = inject(UiPrefsService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly planner = inject(PlannerService);
   private readonly apiKeys = inject(ApiKeysService);
 
@@ -55,6 +76,15 @@ export class SettingsComponent implements OnInit {
     return `Connected ${new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
   });
 
+  // ── Account ─────────────────────────────────────────────────────────────
+  readonly accountName = computed(() => this.auth.session()?.user?.email ?? 'Guest');
+  readonly isGuest = computed(() => this.auth.session()?.user?.is_anonymous ?? false);
+
+  // ── Other calendars (the coaching layer's sources, minus Google) ─────────
+  readonly otherCalendars = computed<CalSource[]>(() =>
+    this.coach.sources().filter((s) => s.connectable && s.key !== 'g'),
+  );
+
   ngOnInit(): void {
     const code = this.route.snapshot.queryParamMap.get('google');
     if (code) this.callbackCode.set(code);
@@ -63,6 +93,52 @@ export class SettingsComponent implements OnInit {
     void this.loadKeys();
   }
 
+  async signOut(): Promise<void> {
+    await this.auth.signOut();
+    await this.router.navigate(['/signin']);
+  }
+
+  isConnected(key: CalSourceKey): boolean {
+    return this.coach.isConnected(key);
+  }
+
+  toggleCalendar(key: CalSourceKey): void {
+    this.coach.toggleConnection(key);
+  }
+
+  // ── Planning, notifications, sharing ────────────────────────────────────
+  async loadPrefs(): Promise<void> {
+    try {
+      const p = await this.planner.getPrefs();
+      this.prefs.set(p);
+      this.form = { ...p };
+    } catch (e) {
+      this.prefsMsg.set({ tone: 'error', text: e instanceof Error ? e.message : 'Could not load planning preferences.' });
+    }
+  }
+
+  async savePrefs(): Promise<void> {
+    this.prefsSaving.set(true);
+    this.prefsMsg.set(null);
+    try {
+      const f = this.form;
+      const p = await this.planner.updatePrefs({
+        timezone: f.timezone, day_start: f.day_start, day_end: f.day_end,
+        daily_capacity: Number(f.daily_capacity), buffer_min: Number(f.buffer_min),
+        brief_at: f.brief_at, close_at: f.close_at, brief_on: !!f.brief_on, close_on: !!f.close_on, pings_on: !!f.pings_on,
+        quiet_until: f.quiet_until || null,
+      });
+      this.prefs.set(p);
+      this.form = { ...p };
+      this.prefsMsg.set({ tone: 'success', text: 'Saved.' });
+    } catch (e) {
+      this.prefsMsg.set({ tone: 'error', text: e instanceof Error ? e.message : 'Could not save.' });
+    } finally {
+      this.prefsSaving.set(false);
+    }
+  }
+
+  // ── API keys ────────────────────────────────────────────────────────────
   async loadKeys(): Promise<void> {
     try {
       this.keys.set(await this.apiKeys.list());
@@ -118,37 +194,6 @@ export class SettingsComponent implements OnInit {
 
   activeKeys(): ApiKeyRow[] {
     return (this.keys() ?? []).filter((k) => !k.revoked_at);
-  }
-
-  async loadPrefs(): Promise<void> {
-    try {
-      const p = await this.planner.getPrefs();
-      this.prefs.set(p);
-      this.form = { ...p };
-    } catch (e) {
-      this.prefsMsg.set({ tone: 'error', text: e instanceof Error ? e.message : 'Could not load planning preferences.' });
-    }
-  }
-
-  async savePrefs(): Promise<void> {
-    this.prefsSaving.set(true);
-    this.prefsMsg.set(null);
-    try {
-      const f = this.form;
-      const p = await this.planner.updatePrefs({
-        timezone: f.timezone, day_start: f.day_start, day_end: f.day_end,
-        daily_capacity: Number(f.daily_capacity), buffer_min: Number(f.buffer_min),
-        brief_at: f.brief_at, close_at: f.close_at, brief_on: !!f.brief_on, close_on: !!f.close_on, pings_on: !!f.pings_on,
-        quiet_until: f.quiet_until || null,
-      });
-      this.prefs.set(p);
-      this.form = { ...p };
-      this.prefsMsg.set({ tone: 'success', text: 'Saved.' });
-    } catch (e) {
-      this.prefsMsg.set({ tone: 'error', text: e instanceof Error ? e.message : 'Could not save.' });
-    } finally {
-      this.prefsSaving.set(false);
-    }
   }
 
   dismissCallback(): void {

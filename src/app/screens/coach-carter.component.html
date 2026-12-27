@@ -26,9 +26,6 @@
             <button type="button" class="tool-btn" (click)="openSheet('contracts')" aria-label="Contracts" title="Contracts">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5M9 12.5h6M9 16h6"/></svg>
             </button>
-            <a class="tool-btn" routerLink="/settings" aria-label="Settings" title="Settings">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.82-.33 1.6 1.6 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1-1.51 1.6 1.6 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .33-1.82 1.6 1.6 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.6 1.6 0 0 0 1.51-1 1.6 1.6 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.82.33h.09a1.6 1.6 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 1 1.51h.09a1.6 1.6 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.33 1.82v.09a1.6 1.6 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.51 1z"/></svg>
-            </a>
           </div>
         </header>
 
@@ -218,74 +215,29 @@
                 }
               </p>
 
-              <button
-                type="button"
-                class="coach-choice"
-                [class.coach-choice--on]="!coach.hasHumanCoach()"
-                (click)="useAiCoach()"
-                [attr.aria-pressed]="!coach.hasHumanCoach()"
-              >
-                <app-coach-avatar [name]="defaultCoachName" [size]="38" />
-                <span class="coach-choice-text">
-                  <span class="b">Coach {{ defaultCoachName }}</span>
-                  <span class="sm dim">Your AI coach, built in</span>
-                </span>
-                <span class="coach-radio"><i></i></span>
-              </button>
-
-              <button
-                type="button"
-                class="coach-choice"
-                [class.coach-choice--on]="coach.hasHumanCoach()"
-                (click)="humanMode.set(true)"
-                [attr.aria-pressed]="coach.hasHumanCoach()"
-              >
-                <span class="coach-choice-ini">H</span>
-                <span class="coach-choice-text">
-                  <span class="b">A human coach</span>
-                  <span class="sm dim">A real person, with their own name, link and hours</span>
-                </span>
-                <span class="coach-radio"><i></i></span>
-              </button>
-
-              @if (humanMode() && !coach.hasHumanCoach()) {
-                <div class="coach-name-box">
-                  <label class="section-kicker" for="coach-name">Their name</label>
-                  <input
-                    id="coach-name"
-                    class="coach-name-input"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="For example: Shefali"
-                    [value]="coachNameDraft()"
-                    (input)="coachNameDraft.set($any($event.target).value)"
-                  />
-                  <p class="sm dim coach-name-hint">
-                    The app adds the Coach. Their details, link and hours come next, and are optional.
-                  </p>
-                  <app-ui-button (click)="useHumanCoach()" [disabled]="!coachNameDraft().trim()">
-                    Make them my coach
-                  </app-ui-button>
-                </div>
-              }
-
               @if (coach.hasHumanCoach()) {
                 <div class="coach-sheet-card">
                   <app-human-coach-card />
                 </div>
-                <div class="coach-sheet-links">
-                  <a class="coach-sheet-link" routerLink="/coach-setup">Edit their details</a>
+              }
+
+              <!-- Who is coaching you is a setting, so it is set once, in Settings. -->
+              <div class="coach-sheet-links">
+                <a class="coach-sheet-link" routerLink="/settings">Who is coaching you, in Settings</a>
+                @if (coach.hasHumanCoach()) {
                   <button type="button" class="coach-sheet-link" (click)="copyInvite()">
                     {{ inviteCopied() ? 'Link copied' : 'Copy my invite link' }}
                   </button>
-                  <button type="button" class="coach-sheet-link coach-sheet-link--quiet" (click)="useAiCoach()">
-                    Switch back to {{ defaultCoachName }}
-                  </button>
-                </div>
-                <p class="sm dim coach-sheet-note">
+                }
+              </div>
+
+              <p class="sm dim coach-sheet-note">
+                @if (coach.hasHumanCoach()) {
                   Your coach sees only what you share. Their own side of the app is at /coach.
-                </p>
-              }
+                } @else {
+                  Nothing to set up: {{ defaultCoachName }} is built in. Add a human coach in Settings whenever you want one.
+                }
+              </p>
             }
             @if (sheet() === 'contracts') {
               @if (selectedGoal()) {

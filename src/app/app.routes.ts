@@ -91,10 +91,8 @@ export const routes: Routes = [
       { path: 'review',         component: ReviewComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },
       // Coaching layer screens the client reaches from inside the app.
-      {
-        path: 'connect',
-        loadComponent: () => import('./screens/connect-calendars.component').then((m) => m.ConnectCalendarsComponent),
-      },
+      // Calendars are connected in Settings now; the old screen is a signpost.
+      { path: 'connect', redirectTo: 'settings', pathMatch: 'full' },
       {
         path: 'lesson',
         loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),

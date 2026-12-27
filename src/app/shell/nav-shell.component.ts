@@ -1,5 +1,5 @@
-import { Component, inject, signal, computed } from '@angular/core';
-import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { Component, inject, computed } from '@angular/core';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
@@ -30,7 +30,6 @@ const TABS: NavTab[] = [
 })
 export class NavShellComponent {
   private bp = inject(BreakpointObserver);
-  private router = inject(Router);
   readonly auth = inject(AuthService);
 
   private readonly coach = inject(CoachService);
@@ -45,8 +44,6 @@ export class NavShellComponent {
       exact: false,
     },
   ]);
-  readonly profileOpen = signal(false);
-
   readonly desktop = toSignal(
     this.bp.observe('(min-width: 768px)').pipe(map((s) => s.matches)),
     { initialValue: typeof window !== 'undefined' && window.innerWidth >= 768 },
@@ -58,14 +55,4 @@ export class NavShellComponent {
     const email = user.email ?? '';
     return email.charAt(0).toUpperCase() || '?';
   });
-
-  readonly isGuest = computed(() => {
-    return this.auth.session()?.user?.is_anonymous ?? false;
-  });
-
-  async signOut() {
-    await this.auth.signOut();
-    this.profileOpen.set(false);
-    this.router.navigate(['/signin']);
-  }
 }

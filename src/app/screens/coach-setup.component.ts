@@ -50,6 +50,9 @@ export class CoachSetupComponent {
   private readonly route = inject(ActivatedRoute);
 
   readonly defaultName = DEFAULT_COACH_NAME;
+  /** Opened from Settings, so leaving the screen goes back there. */
+  readonly fromSettings = this.route.snapshot.queryParamMap.get('from') === 'settings';
+  readonly backLabel = this.fromSettings ? 'Back to settings' : 'Not now';
   readonly mode = signal<'ai' | 'human'>(this.coach.hasHumanCoach() ? 'human' : 'ai');
   readonly way = signal<'link' | 'details'>('link');
   readonly editing = signal(false);
@@ -112,13 +115,13 @@ export class CoachSetupComponent {
   save(): void {
     if (this.mode() === 'ai') {
       this.coach.clearCoach();
-      this.router.navigateByUrl('/goals');
+      this.leave();
       return;
     }
 
     const current = this.current();
     if (current && !this.editing()) {
-      this.router.navigateByUrl('/goals');
+      this.leave();
       return;
     }
 
@@ -126,14 +129,19 @@ export class CoachSetupComponent {
       const found = this.readInvite();
       if (!found) return;
       this.coach.setHumanCoach(found);
-      this.router.navigateByUrl('/goals');
+      this.leave();
       return;
     }
 
     const draft = this.draft();
     if (!draft) return;
     this.coach.setHumanCoach(current ? { ...current, ...draft, addedAt: current.addedAt } : draft);
-    this.router.navigateByUrl('/goals');
+    this.leave();
+  }
+
+  /** Where the screen hands you back: Settings when it was opened from there. */
+  private leave(): void {
+    this.router.navigateByUrl(this.fromSettings ? '/settings' : '/goals');
   }
 
   /** The label on the one button at the bottom of the screen. */

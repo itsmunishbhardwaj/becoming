@@ -218,3 +218,11 @@
   top: auto;
   bottom: calc(100% + 12px);
 }
+
+.profile-btn--link {
+  text-decoration: none;
+}
+
+.profile-btn--on {
+  border-color: var(--paper-ink);
+}

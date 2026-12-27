@@ -9,6 +9,13 @@
       <h1>You're linked.</h1>
       <p>Go back to WhatsApp. Carter is ready.</p>
     }
+    @case ('no-token') {
+      <div class="wa-link__icon">💬</div>
+      <h1>Linking starts on WhatsApp</h1>
+      <p>Message your coach on WhatsApp and it replies with a link. Open that link and this account is linked.</p>
+      <p class="wa-link__sub">Nothing to set up here.</p>
+      <a class="wa-link__back" routerLink="/settings">Back to settings</a>
+    }
     @case ('expired') {
       <div class="wa-link__icon">✕</div>
       <h1>Link expired.</h1>
