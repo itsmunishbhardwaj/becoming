@@ -2,17 +2,21 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
+import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRIEF, MODULES, PEOPLE, catColor, COACH_CATS } from '../core/coach';
 import * as api from '../core/coachApi';
+import type { ClientPage, HomeworkEntry } from '../core/coachClient';
 
 /**
  * Client brief — one page before each session (PRD §3D, §3E admin screen 2).
  *
- * On a coach's program this is their client's real page: lessons finished per
- * module, the days they were active in the last two weeks, their messages,
- * scores and weak topics, and one written paragraph on what changed. Without a
- * tenant it draws the sample brief, as every screen in this layer does.
+ * On a coach's program this is their client's real page: the facts and the one
+ * written paragraph from the brief endpoint, the days they were active in the
+ * last two weeks, lessons finished per module, their scores and weak topics —
+ * and their homework, with the thread on it, so a submission can be read and
+ * answered without leaving the page. Without a tenant it draws the sample
+ * brief, as every screen in this layer does.
  */
 @Component({
   selector: 'app-coach-brief',
@@ -25,15 +29,23 @@ import * as api from '../core/coachApi';
 export class CoachBriefComponent implements OnInit {
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
-  readonly id = input<string>('maya');
+  readonly flow = inject(CoachFlowService);
+  readonly id = input<string>('');
 
   readonly sample = BRIEF;
   readonly modules = MODULES;
   readonly brief = signal<api.BriefPayload | null>(null);
   readonly loading = signal(false);
 
+  /** The homework side of the page, from coach_client_page and its threads. */
+  readonly page = signal<ClientPage | null>(null);
+  readonly openHomework = signal<string | null>(null);
+  readonly thread = signal<HomeworkEntry[]>([]);
+  readonly reply = signal('');
+  readonly saving = signal(false);
+
   constructor() {
-    void this.data.ensureLoaded();
+    void this.flow.ensureLoaded().then(() => this.load());
   }
 
   async ngOnInit(): Promise<void> {
@@ -51,6 +63,7 @@ export class CoachBriefComponent implements OnInit {
     this.loading.set(true);
     try {
       this.brief.set(await api.loadBrief(client.client_id));
+      this.page.set(await this.flow.clientPage(client.client_id));
     } finally {
       this.loading.set(false);
     }
@@ -124,5 +137,54 @@ export class CoachBriefComponent implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  // ── Homework, with the thread on it ──────────────────────────────────────
+
+  readonly homework = computed(() => this.page()?.homework ?? []);
+  readonly waiting = computed(() => this.homework().filter((h) => h.last_role === 'submission').length);
+
+  async open(homeworkId: string): Promise<void> {
+    const clientId = this.id();
+    if (!clientId) return;
+    if (this.openHomework() === homeworkId) {
+      this.openHomework.set(null);
+      this.thread.set([]);
+      return;
+    }
+    this.openHomework.set(homeworkId);
+    this.reply.set('');
+    this.thread.set(await this.flow.loadHomeworkThread(homeworkId, clientId));
+  }
+
+  onReply(value: string): void {
+    this.reply.set(value);
+  }
+
+  async send(): Promise<void> {
+    const homeworkId = this.openHomework();
+    const clientId = this.id();
+    const body = this.reply().trim();
+    if (!homeworkId || !clientId || !body || this.saving()) return;
+    this.saving.set(true);
+    try {
+      const ok = await this.flow.feedback(homeworkId, clientId, body);
+      if (ok) {
+        this.reply.set('');
+        this.thread.set(await this.flow.loadHomeworkThread(homeworkId, clientId));
+        this.page.set(await this.flow.clientPage(clientId));
+      }
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  isMine(entry: HomeworkEntry): boolean {
+    return entry.role === 'feedback';
+  }
+
+  /** A timestamp for a homework turn. */
+  whenText(iso: string | null): string {
+    return this.flow.when(iso);
   }
 }

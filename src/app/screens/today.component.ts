@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
+import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { COACH_NOTES, MORNING, NEXT_SESSION, WIDGETS } from '../core/brand';
@@ -11,8 +13,13 @@ import { LESSON, MODULES, SELF, moduleStatus } from '../core/coach';
  *
  * The coach opens the day with one question and two or three tap-to-reply
  * answers, then the screen carries the day: the next session, today's lesson,
- * the daily levers, where the program is, and a card for every widget the
- * coach switched on.
+ * the daily levers, where the program is, and a card for every widget the coach
+ * switched on.
+ *
+ * With a coach's program behind it, the lesson is the first one that is open
+ * and not finished — so an invitation lands on real work rather than a sample —
+ * and the program strip shows which modules are open and which are still to
+ * come. Without one, the sample program draws.
  */
 @Component({
   selector: 'app-today',
@@ -24,18 +31,109 @@ import { LESSON, MODULES, SELF, moduleStatus } from '../core/coach';
 })
 export class TodayComponent {
   readonly coach = inject(CoachService);
+  readonly data = inject(CoachDataService);
+  readonly flow = inject(CoachFlowService);
   readonly self = SELF;
   readonly morning = MORNING;
   readonly session = NEXT_SESSION;
-  readonly lesson = LESSON;
 
   readonly reply = signal<string | null>(null);
-  readonly modules = MODULES;
-  readonly moduleStatus = moduleStatus;
-  readonly unread = computed(() => COACH_NOTES.filter((n) => !n.read).length);
   readonly widgetsOn = computed(() => WIDGETS.filter((w) => this.coach.widgetOn(w.key)));
 
-  readonly today = new Date().toLocaleDateString('en-GB', {
+  constructor() {
+    void this.flow.ensureLoaded();
+  }
+
+  readonly live = computed(() => this.data.modules().length > 0);
+
+  /** Today's lesson: the first one open and not finished, else the first open one. */
+  readonly today = computed(() => {
+    const lessons = this.data.lessons();
+    const progress = this.data.progress();
+    const open = lessons.filter((l) => this.flow.lessonOpen(l.id));
+    const next = open.find((l) => (progress[l.id] ?? 0) < 100) ?? open[0] ?? null;
+    if (!next) return null;
+    const module = this.data.modules().find((m) => m.id === next.module_id);
+    return {
+      id: next.id,
+      title: next.title,
+      module: module?.title ?? '',
+      percent: progress[next.id] ?? 0,
+      kind: next.kind,
+      minutes: next.duration_min ?? 5,
+    };
+  });
+
+  readonly lessonView = computed(() => {
+    const mine = this.today();
+    if (!mine) return LESSON;
+    return {
+      module: mine.module,
+      title: mine.title,
+      meta: `${mine.minutes} minutes with ${this.coach.coachName()}.`,
+      progress: mine.percent,
+      resumeAt: mine.percent > 0 ? `${mine.percent}% in` : 'the start',
+      items: this.data
+        .lessons()
+        .filter((l) => l.module_id === this.data.modules().find((m) => m.title === mine.module)?.id)
+        .map((l) => ({
+          title: l.title,
+          meta: l.kind,
+          watched: (this.data.progress()[l.id] ?? 0) >= 100,
+          kind: 'video' as const,
+        })),
+    };
+  });
+
+  readonly lessonHref = computed(() => {
+    const mine = this.today();
+    return mine ? `/lesson/${mine.id}` : '/lesson';
+  });
+
+  /** The program strip: real modules with their lock state. */
+  readonly modules = computed(() => {
+    const view = this.data.moduleView();
+    if (!view.length) {
+      return MODULES.map((m) => ({
+        key: m.key,
+        name: m.name,
+        percent: m.percent,
+        status: moduleStatus(m),
+        open: true,
+      }));
+    }
+    return view.map((m) => {
+      const lock = this.flow.moduleState(m.key);
+      return {
+        key: m.key,
+        name: m.name,
+        percent: m.percent,
+        status: lock.open ? (m.percent >= 100 ? 'Done' : m.percent > 0 ? 'In progress' : 'Open') : lock.line || 'Opens later',
+        open: lock.open,
+      };
+    });
+  });
+
+  readonly homework = computed(() => this.flow.myHomework());
+  readonly homeworkToSend = computed(() => this.homework().filter((h) => h.turns === 0).length);
+  readonly homeworkWaiting = computed(() => this.homework().filter((h) => h.turns > 0 && !h.replied_at).length);
+
+  readonly unread = computed(() => {
+    if (this.data.isClient()) {
+      const me = this.data.me();
+      return this.data.messages().filter((m) => !m.read_at && m.sender_id !== me).length;
+    }
+    return COACH_NOTES.filter((n) => !n.read).length;
+  });
+
+  readonly week = computed(() => {
+    const joined = this.flow.joinedAt();
+    if (!joined) return this.self.week;
+    const days = Math.floor((Date.now() - joined.getTime()) / 86_400_000);
+    return Math.max(1, Math.floor(days / 7) + 1);
+  });
+
+  readonly date = new Date().toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -45,5 +143,10 @@ export class TodayComponent {
 
   pick(chip: string): void {
     this.reply.set(chip);
+  }
+
+  /** The coach's own name, or Carter when there is no human coach yet. */
+  get coachName(): string {
+    return this.coach.coachName();
   }
 }

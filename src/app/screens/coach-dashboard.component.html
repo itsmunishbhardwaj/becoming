@@ -6,139 +6,127 @@
       <app-coach-avatar [name]="coach.coachName()" [size]="66" color="#FFFFFF" />
       <div>
         <h1>Good morning, {{ coach.coachName() }}</h1>
-        <p class="sub">Two people could use a word from you. Your first session is at 11:00.</p>
+        @if (live() && total()) {
+          <p class="sub">
+            {{ waiting() }} {{ waiting() === 1 ? 'person has' : 'people have' }} written to you, {{ unmarked() }} homework
+            {{ unmarked() === 1 ? 'is' : 'are' }} waiting on a reply.
+          </p>
+        } @else {
+          <p class="sub">Your program is ready. Invite your first client and this page fills up with them.</p>
+        }
       </div>
     </div>
-    <a class="pill hero-cta" routerLink="/coach/messages">Message a group</a>
-  </section>
-
-  <section class="card invite-bar">
-    @if (coach.profile(); as c) {
-      <div class="row sp invite-inner">
-        <div>
-          <div class="b">Your card is live</div>
-          <div class="sm dim">Clients add you with your invite link. It carries what you filled in on Make it yours.</div>
-        </div>
-        <a class="pill pill--light" routerLink="/coach/studio">Invite a client</a>
-      </div>
-    } @else {
-      <div class="row sp invite-inner">
-        <div>
-          <div class="b">Add your details</div>
-          <div class="sm dim">Your name, what you coach on, how to reach you. Then clients can add you with one link.</div>
-        </div>
-        <a class="pill pill--light" routerLink="/coach/studio">Make it yours</a>
-      </div>
-    }
-  </section>
-
-  <section class="stats">
-    @for (stat of stats(); track stat.label) {
-      <div class="stat" [style.background]="stat.tint">
-        <div class="sf stat-value">{{ stat.value }}</div>
-        <div class="sm">{{ stat.label }}</div>
-      </div>
-    }
+    <a class="pill hero-cta" routerLink="/coach/messages">Message someone</a>
   </section>
 
   @if (live()) {
+    <section class="stats">
+      @for (stat of stats(); track stat.label) {
+        <div class="stat" [style.background]="stat.tint">
+          <div class="sf stat-value">{{ stat.value }}</div>
+          <div class="sm">{{ stat.label }}</div>
+        </div>
+      }
+    </section>
+
     <section class="card mt">
       <div class="row sp">
-        <h2>Your clients</h2>
-        <a class="sm dim link" routerLink="/coach/messages">Message them</a>
+        <h2>Who needs you first</h2>
+        <a class="sm dim link" routerLink="/coach/messages">All messages</a>
       </div>
-      @for (c of clients(); track c.id) {
-        <a class="li" [routerLink]="c.client_id ? ['/coach/clients', c.client_id] : []">
-          <span class="ini">{{ initial(c.name || c.email || 'C') }}</span>
+      @if (!people().length) {
+        <p class="sm dim">Nobody yet. Invite someone with the link below.</p>
+      }
+      @for (p of people(); track p.row_id) {
+        <a class="li" [routerLink]="p.client_id ? ['/coach/clients', p.client_id] : null">
+          <span class="ini">{{ initial(p.name) }}</span>
           <span class="who">
-            <span class="b">{{ c.name || c.email }}</span>
-            <span class="sm dim">{{ c.status === 'active' ? 'In your program' : c.status }}</span>
+            <span class="b">{{ p.name }}</span>
+            <span class="sm dim">
+              {{ p.status === 'invited' ? 'Invited, not joined yet' : (p.module || 'Between modules') }}
+              @if (p.status === 'active') {
+                · {{ p.lessons_done }} of {{ p.lessons_total }} lessons
+                · {{ quietLine(p.quiet_days) }}
+              }
+            </span>
           </span>
-          <span class="tag">Brief</span>
+          @if (p.unread_from_client > 0) {
+            <span class="tag tag--warn">{{ p.unread_from_client }} new</span>
+          } @else if (p.awaiting_feedback > 0) {
+            <span class="tag tag--warn">{{ p.awaiting_feedback }} to mark</span>
+          } @else if (p.best_score !== null) {
+            <span class="tag tag--affirm">{{ p.best_score }}%</span>
+          } @else {
+            <span class="tag">On track</span>
+          }
         </a>
       }
     </section>
+
+    <section class="row-2">
+      <div class="card">
+        <h2>Invite a client</h2>
+        <p class="sm dim">Their link carries your name and program. They land on their first lesson.</p>
+        <div class="row invite-fields">
+          <input class="input" type="text" placeholder="Their name" [value]="inviteName()"
+                 (input)="onName($any($event.target).value)" />
+          <input class="input" type="email" placeholder="Their email" [value]="inviteEmail()"
+                 (input)="onEmail($any($event.target).value)" />
+          <button type="button" class="pill" (click)="invite()">Make the link</button>
+        </div>
+        @if (invitedLink(); as link) {
+          <div class="made">
+            <p class="sm b">The link is ready.</p>
+            <code class="link-code">{{ link }}</code>
+            <button type="button" class="chip" (click)="copy(link)">{{ copied() ? 'Copied' : 'Copy the link' }}</button>
+          </div>
+        }
+        <div class="code-line">
+          <span class="sm dim">Or they can type your code</span>
+          <span class="b code">{{ code() }}</span>
+          <button type="button" class="chip" (click)="copy(code())">Copy</button>
+        </div>
+        @if (openInvites().length) {
+          <div class="lab mt">Waiting to join</div>
+          @for (i of openInvites(); track i.id) {
+            <div class="row sp sm invite-row">
+              <span>{{ i.name || i.email || 'Someone' }}</span>
+              <button type="button" class="chip" (click)="copy(flow.link(i.token))">Copy link</button>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="card">
+        <h2>Write to a group</h2>
+        <div class="row chips">
+          <button type="button" class="chip" [class.chip--affirm]="audience() === 'all'" (click)="pickAudience('all')">Everyone</button>
+          <button type="button" class="chip" [class.chip--affirm]="audience() === 'behind'" (click)="pickAudience('behind')">Who is behind</button>
+          <button type="button" class="chip" [class.chip--affirm]="audience() === 'invited'" (click)="pickAudience('invited')">Not joined yet</button>
+        </div>
+        <p class="sm dim">{{ reach() ?? 0 }} {{ (reach() ?? 0) === 1 ? 'person' : 'people' }} would get this.</p>
+        <textarea class="body" rows="5" [value]="message()" (input)="onMessage($any($event.target).value)"
+                  aria-label="Message to send" placeholder="One line that lands in their app"></textarea>
+        <div class="row sp foot">
+          @if (sentTo() !== null) {
+            <span class="sm dim">Sent to {{ sentTo() }}.</span>
+          } @else {
+            <span class="sm dim">It arrives in each person's own thread.</span>
+          }
+          <button type="button" class="pill" [disabled]="!message().trim()" (click)="send()">Send</button>
+        </div>
+        @if (flow.status(); as line) {
+          <p class="sm dim mt">{{ line }}</p>
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="card">
+      <h2>Your studio is not saved yet</h2>
+      <p class="sm dim">
+        Fill in the setup studio once and your program, clients, messages and scores all live here.
+      </p>
+      <a class="pill pill--light mt" routerLink="/coach/setup">Open the setup studio</a>
+    </section>
   }
-
-  <section class="row-3">
-    <div class="card">
-      <h2>Who needs you first</h2>
-      @for (row of needsYou; track row.id) {
-        @if (person(row.id); as p) {
-          <a class="li" [routerLink]="['/coach/clients', p.id]">
-            <span class="ini" [style.background]="colorFor(p.catIndex)">{{ initial(p.name) }}</span>
-            <span class="who">
-              <span class="b">{{ p.name }}</span>
-              <span class="sm dim">{{ row.why }}</span>
-            </span>
-            <span class="tag" [class.tag--warn]="p.needsYou" [class.tag--affirm]="!p.needsYou">{{ row.action }}</span>
-          </a>
-        }
-      }
-    </div>
-
-    <div class="card">
-      <h2>Showing up more each week</h2>
-      <p class="sm dim">Average check-in days per client</p>
-      <svg class="chart" [attr.viewBox]="viewBox" role="img"
-           aria-label="Average check-in days rose from 3.1 in week 1 to 4.2 in week 6">
-        <path [attr.d]="areaPath" fill="var(--cat-ai)" opacity="0.35" />
-        <line x1="20" x2="510" [attr.y1]="baseY" [attr.y2]="baseY" stroke="#D5D5D5" />
-        <line x1="20" x2="510" [attr.y1]="goalY" [attr.y2]="goalY" stroke="#8B8B8B" stroke-dasharray="4 5" />
-        <text x="20" [attr.y]="axisY(goal)" font-size="13.5" fill="#666">Goal: 4 days</text>
-        <path [attr.d]="linePath" fill="none" stroke="var(--coach-brand)" stroke-width="3" stroke-linejoin="round" />
-        @for (n of trend; track $index) {
-          <circle [attr.cx]="pointX($index)" [attr.cy]="pointY(n)" [attr.r]="$index === 5 ? 6 : 4" fill="var(--coach-brand)" />
-          <text [attr.x]="pointX($index)" [attr.y]="weekLabelY" font-size="13.5" fill="#666" text-anchor="middle">Week {{ $index + 1 }}</text>
-        }
-        <text [attr.x]="pointX(0)" [attr.y]="labelY(3.1)" font-size="14" font-weight="600" text-anchor="middle">3.1</text>
-        <text [attr.x]="pointX(5)" [attr.y]="labelY(4.2) - 2" font-size="17" font-weight="700" text-anchor="middle">4.2</text>
-      </svg>
-    </div>
-
-    <div class="card">
-      <h2>Today</h2>
-      @for (s of sessions; track s.time; let i = $index) {
-        <div class="li session">
-          <span class="b time">{{ s.time }}</span>
-          <span class="who">
-            {{ s.who }}
-            <span class="sm dim">{{ s.meta }}</span>
-          </span>
-          <i class="dot" [style.background]="colorFor([3, 4, 0][i])"></i>
-        </div>
-      }
-      <div class="sm dim foot">From your Google Calendar</div>
-    </div>
-  </section>
-
-  <section class="row-2">
-    <div class="card">
-      <h2>Where people are</h2>
-      @for (m of where; track m.module) {
-        <div class="row sm where-row">
-          <span class="where-name">{{ m.module }}</span>
-          <div class="where-track">
-            <i [style.background]="colorFor(m.catIndex)" [style.width.%]="m.count * 25"></i>
-          </div>
-          <span class="b where-count">{{ m.count }}</span>
-        </div>
-      }
-    </div>
-
-    <div class="card">
-      <div class="row sp">
-        <h2>What your AI coach heard this week</h2>
-        <span class="sm dim">Only what clients chose to share</span>
-      </div>
-      <div class="heard">
-        @for (h of heard; track h.who) {
-          <div class="heard-card" [style.background]="h.tint">
-            <span class="b">{{ h.who }}</span> {{ h.what }}
-            <div class="sm b heard-action">{{ h.action }}</div>
-          </div>
-        }
-      </div>
-    </div>
-  </section>
 </div>

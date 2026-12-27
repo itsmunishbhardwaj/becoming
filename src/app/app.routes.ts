@@ -123,6 +123,18 @@ export const routes: Routes = [
         loadComponent: () => import('./screens/coach-profile.component').then((m) => m.CoachProfileComponent),
       },
       {
+        path: 'homework',
+        loadComponent: () => import('./screens/homework.component').then((m) => m.HomeworkComponent),
+      },
+      {
+        path: 'homework/:id',
+        loadComponent: () => import('./screens/homework.component').then((m) => m.HomeworkComponent),
+      },
+      {
+        path: 'join/:token',
+        loadComponent: () => import('./screens/coach-invite.component').then((m) => m.CoachInviteComponent),
+      },
+      {
         path: 'exam',
         loadComponent: () => import('./screens/mock-exam.component').then((m) => m.MockExamComponent),
       },
@@ -138,6 +150,10 @@ export const routes: Routes = [
       {
         path: 'lesson/:id',
         loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),
+      },
+      {
+        path: 'quiz/:id',
+        loadComponent: () => import('./screens/quiz.component').then((m) => m.QuizComponent),
       },
       {
         path: 'quiz',

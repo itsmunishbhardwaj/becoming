@@ -1,33 +1,72 @@
 <div class="coach-layer quiz" [style.--coach-brand]="coach.color()">
-  <a class="row back" routerLink="/lesson">
-    <app-coach-icon name="left" [size]="18" />Practice quiz
+  <a class="row back" routerLink="/learn">
+    <app-coach-icon name="left" [size]="18" />{{ quiz()?.title || 'Quiz' }}
   </a>
 
-  <div class="row mt progress">
-    <div class="pg"><b [style.width.%]="progressPercent"></b></div>
-    <span class="sm b">{{ number }} of {{ total }}</span>
-  </div>
-
-  <h1>{{ q.question }}</h1>
-
-  <div class="options">
-    @for (option of q.options; track option; let i = $index) {
-      <button type="button" [class]="optionClass(i)" (click)="pick(i)">
-        <span class="b">{{ letters[i] }}</span>
-        <span>{{ option }}</span>
-      </button>
-    }
-  </div>
-
-  @if (answer() !== null) {
-    <div class="card row row--top mt feedback">
-      <app-coach-avatar [name]="coach.coachName()" [size]="40" />
-      <div>
-        <div class="b">{{ feedbackTitle }}</div>
-        {{ q.explain }}
+  @if (live()) {
+    @if (!done()) {
+      <div class="row mt progress">
+        <div class="pg"><b [style.width.%]="total() ? (answered() / total()) * 100 : 0"></b></div>
+        <span class="sm b">{{ answered() }} of {{ total() }}</span>
       </div>
-    </div>
-  }
+    } @else {
+      <div class="card result mt" [class.result--pass]="passed()">
+        <div class="row sp">
+          <div>
+            <div class="lab">{{ passed() ? 'Passed' : 'Not this time' }}</div>
+            <div class="sf score">{{ score() }}%</div>
+          </div>
+          <app-coach-avatar [name]="coach.coachName()" [size]="44" />
+        </div>
+        <p class="sm dim">{{ scoreLine() }}. {{ weakLine }}</p>
+        <button type="button" class="pill pill--light mt" (click)="retake()">Sit it again</button>
+      </div>
+    }
 
-  <a class="pill w next" routerLink="/insights">Next question</a>
+    @for (q of questions(); track q.id; let i = $index) {
+      <section class="q">
+        <div class="row sp">
+          <span class="sm dim">Question {{ i + 1 }} of {{ total() }}</span>
+          @if (done() && chosen(i) === correct(i)) {
+            <span class="tag tag--affirm">Right</span>
+          }
+          @if (done() && chosen(i) !== correct(i)) {
+            <span class="tag tag--warn">{{ q.topic || 'Look again' }}</span>
+          }
+        </div>
+        <h1>{{ q.prompt }}</h1>
+        <div class="options">
+          @for (option of q.options; track $index; let o = $index) {
+            <button type="button" [class]="optionClass(i, o)" [disabled]="done()" (click)="pick(i, o)">
+              <span class="b">{{ letters[o] }}</span>
+              <span>{{ option }}</span>
+            </button>
+          }
+        </div>
+      </section>
+    }
+
+    @if (!done()) {
+      <button type="button" class="pill w mt" [disabled]="answered() < total() || sending()" (click)="send()">
+        {{ sending() ? 'Marking…' : answered() < total() ? 'Answer all ' + total() : 'Send it' }}
+      </button>
+      <p class="sm dim mt">{{ coach.coachName() }} sees your score. You can sit it again.</p>
+    }
+
+    @if (flow.status(); as line) {
+      <p class="sm dim mt">{{ line }}</p>
+    }
+  } @else {
+    <!-- The sample paper, for a preview with no coach's quiz yet. -->
+    <h1>{{ sample.question }}</h1>
+    <div class="options">
+      @for (option of sample.options; track option; let i = $index) {
+        <button type="button" class="opt" [class.opt--picked]="chosen(0) === i" (click)="pick(0, i)">
+          <span class="b">{{ letters[i] }}</span>
+          <span>{{ option }}</span>
+        </button>
+      }
+    </div>
+    <p class="sm dim mt">A quiz from {{ coach.coachName() }} appears here once they set one on their program.</p>
+  }
 </div>

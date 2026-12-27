@@ -1,114 +1,135 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
+import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
-import {
-  CHECKIN_GOAL,
-  CHECKIN_TREND,
-  CLIENT_TOTAL,
-  HEARD_THIS_WEEK,
-  NEEDS_YOU,
-  PEOPLE,
-  TODAY_SESSIONS,
-  WHERE_PEOPLE_ARE,
-  catColor,
-  COACH_CATS,
-} from '../core/coach';
+import { CoachIconComponent } from '../coach/coach-icon.component';
+import type { Audience } from '../core/coachClient';
 
-const W = 530;
-const H = 262;
-const X0 = 34;
-const DX = 92;
-const BASE_Y = 215;
-const PER_DAY = 98;
-const MID = 2.5;
-
-const x = (i: number) => X0 + i * DX;
-const y = (n: number) => BASE_Y - (n - MID) * PER_DAY;
-
-/** Coach dashboard — who to call, today's sessions, how the group is doing. */
+/**
+ * The coach's home — the pulse (PRD 3E admin screen 1).
+ *
+ * One line per client, sorted by who needs the coach first: unread messages,
+ * then homework waiting on a reply, then whoever has gone quiet. Everything is
+ * a real row from `coach_pulse` (migration 040): progress, the module they are
+ * on, their best score, and the days since anything happened.
+ *
+ * The invitation lives here too, because it is the first thing a coach does: a
+ * name, an email, and a link that carries them into the program.
+ */
 @Component({
   selector: 'app-coach-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, CoachAvatarComponent],
+  imports: [RouterLink, CoachAvatarComponent, CoachIconComponent],
   templateUrl: './coach-dashboard.component.html',
   styleUrl: './coach-dashboard.component.scss',
 })
 export class CoachDashboardComponent {
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
-  readonly needsYou = NEEDS_YOU;
-  readonly sessions = TODAY_SESSIONS;
-  readonly where = WHERE_PEOPLE_ARE;
-  readonly heard = HEARD_THIS_WEEK;
+  readonly flow = inject(CoachFlowService);
+
+  readonly inviteName = signal('');
+  readonly inviteEmail = signal('');
+  readonly invitedLink = signal<string | null>(null);
+  readonly copied = signal(false);
+
+  readonly message = signal('');
+  readonly audience = signal<Audience>('all');
+  readonly reach = signal<number | null>(null);
+  readonly sentTo = signal<number | null>(null);
+
   constructor() {
-    void this.data.ensureLoaded();
+    void this.flow.ensureLoaded().then(() => void this.refreshReach());
   }
 
-  /** The coach's own clients once their tenant exists; the sample count until then. */
-  readonly live = computed(() => this.data.isCoach() && this.data.clients().length > 0);
-  readonly clients = computed(() => this.data.clients());
-  readonly total = computed(() => (this.live() ? this.data.clients().length : CLIENT_TOTAL));
+  readonly live = computed(() => this.data.isCoach());
+  readonly people = computed(() => this.flow.needsYou());
+  readonly total = computed(() => this.people().length);
+  readonly waiting = computed(() => this.people().filter((p) => p.unread_from_client > 0).length);
+  readonly unmarked = computed(() => this.people().filter((p) => p.awaiting_feedback > 0).length);
+  readonly quiet = computed(() => this.people().filter((p) => p.quiet_days >= 3).length);
 
   readonly stats = computed(() => [
-    { value: String(this.total()), label: this.live() ? 'clients on your program' : 'active clients', tint: '#DCE6FB' },
-    { value: CHECKIN_TREND[CHECKIN_TREND.length - 1].toFixed(1), label: 'check-in days a week, average', tint: '#DCEAE2' },
-    { value: String(this.live() ? this.data.clients().filter((c) => c.status === 'invited').length : 2), label: 'need you this week', tint: '#F8E5D3' },
-    { value: '86%', label: 'of lessons finished on time', tint: '#EDE7F8' },
+    { value: String(this.total()), label: 'clients on your program', tint: '#DCE6FB' },
+    { value: String(this.waiting()), label: 'have written to you', tint: '#DCEAE2' },
+    { value: String(this.unmarked()), label: 'homework to mark', tint: '#F8E5D3' },
+    { value: String(this.quiet()), label: 'quiet 3 days or more', tint: '#EDE7F8' },
   ]);
 
-  readonly trend = CHECKIN_TREND;
-  readonly goal = CHECKIN_GOAL;
-  readonly viewBox = `0 0 ${W} ${H}`;
+  readonly openInvites = computed(() => this.flow.invites().filter((i) => !i.accepted_at));
 
-  person(id: string) {
-    return PEOPLE.find((p) => p.id === id);
+  /** The code a client can type, and the link that carries it. */
+  readonly code = computed(() => this.data.tenant()?.invite_code ?? this.coach.inviteCode());
+
+  onName(value: string): void {
+    this.inviteName.set(value);
   }
 
-  colorFor(catIndex: number): string {
-    return catColor(COACH_CATS[catIndex % COACH_CATS.length]);
+  onEmail(value: string): void {
+    this.inviteEmail.set(value);
+  }
+
+  async invite(): Promise<void> {
+    const name = this.inviteName().trim();
+    const email = this.inviteEmail().trim();
+    if (!name && !email) return;
+    const out = await this.flow.invite(name, email);
+    if (!out) return;
+    this.invitedLink.set(this.flow.link(out.token));
+    this.inviteName.set('');
+    this.inviteEmail.set('');
+    await this.flow.loadCoach();
+  }
+
+  async copy(text: string | null): Promise<void> {
+    if (!text || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(text);
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 1600);
+  }
+
+  onMessage(value: string): void {
+    this.message.set(value);
+  }
+
+  async pickAudience(next: Audience): Promise<void> {
+    this.audience.set(next);
+    this.sentTo.set(null);
+    await this.refreshReach();
+  }
+
+  private async refreshReach(): Promise<void> {
+    this.reach.set(await this.flow.reach(this.audience()));
+  }
+
+  async send(): Promise<void> {
+    const body = this.message().trim();
+    if (!body) return;
+    const n = await this.flow.broadcast(body, this.audience());
+    if (n > 0) {
+      this.sentTo.set(n);
+      this.message.set('');
+      await this.refreshReach();
+    }
   }
 
   initial(name: string): string {
-    return name.charAt(0).toUpperCase();
+    return this.flow.initial(name);
   }
 
-  get linePath(): string {
-    return this.trend.map((n, i) => `${x(i)} ${y(n)}`).join('L');
+  quietLine(days: number): string {
+    return this.flow.quietLine(days);
   }
 
-  get areaPath(): string {
-    const last = this.trend.length - 1;
-    return `M${this.linePath}L${x(last)} ${BASE_Y + 11}L${X0} ${BASE_Y + 11}Z`;
+  when(iso: string | null): string {
+    return this.flow.when(iso);
   }
 
-  get goalY(): number {
-    return y(this.goal);
-  }
-
-  get baseY(): number {
-    return BASE_Y + 11;
-  }
-
-  pointX(i: number): number {
-    return x(i);
-  }
-
-  pointY(n: number): number {
-    return y(n);
-  }
-
-  labelY(n: number): number {
-    return y(n) - 12;
-  }
-
-  axisY(n: number): number {
-    return y(n) - 14;
-  }
-
-  get weekLabelY(): number {
-    return BASE_Y + 33;
+  /** How far through the program one client is. */
+  percent(done: number, total: number): number {
+    return total ? Math.round((done / total) * 100) : 0;
   }
 }

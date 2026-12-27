@@ -40,6 +40,57 @@
         <div class="lab">A place to start</div>
         <p class="sf question">{{ question() }}</p>
       </div>
+
+      @if (live()) {
+        <div class="card mt">
+          <div class="row sp">
+            <div class="lab">Homework</div>
+            @if (waiting()) {
+              <span class="tag tag--warn">{{ waiting() }} to mark</span>
+            }
+          </div>
+          @if (!homework().length) {
+            <p class="sm dim">Nothing set for this client yet.</p>
+          }
+          @for (h of homework(); track h.id) {
+            <div class="hw">
+              <button type="button" class="row sp hw-head" (click)="open(h.id)">
+                <span class="b">{{ h.title }}</span>
+                <span class="tag" [class.tag--warn]="h.last_role === 'submission'">
+                  {{ h.last_role === 'submission' ? 'Needs a reply' : h.last_role === 'feedback' ? 'Answered' : 'Not sent yet' }}
+                </span>
+              </button>
+              @if (openHomework() === h.id) {
+                <div class="thread">
+                  @for (entry of thread(); track entry.id) {
+                    <div class="turn" [class.turn--coach]="isMine(entry)">
+                      <div class="row sp sm">
+                        <span class="b">{{ isMine(entry) ? 'You' : name() }}</span>
+                        <span class="dim">{{ whenText(entry.created_at) }}</span>
+                      </div>
+                      @if (entry.body) { <p class="sm">{{ entry.body }}</p> }
+                      @if (entry.file_path) { <p class="sm dim">Attached: {{ entry.file_name || 'file' }}</p> }
+                      @if (entry.voice_path) {
+                        <p class="sm dim">Voice note{{ entry.voice_seconds ? ' · ' + entry.voice_seconds + 's' : '' }}</p>
+                      }
+                    </div>
+                  }
+                  @if (!thread().length) {
+                    <p class="sm dim">Nothing sent yet.</p>
+                  }
+                </div>
+                <div class="reply">
+                  <textarea class="body" rows="3" [value]="reply()" (input)="onReply($any($event.target).value)"
+                            aria-label="Your reply" placeholder="What you noticed, and what to do next"></textarea>
+                  <button type="button" class="pill" [disabled]="!reply().trim() || saving()" (click)="send()">
+                    {{ saving() ? 'Sending…' : 'Reply' }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
     </div>
 
     <div class="card side">

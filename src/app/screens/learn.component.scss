@@ -42,6 +42,9 @@
   .exam { text-decoration: none; color: inherit; }
 }
 
+.quiz-link { display: inline-block; margin-top: 4px; text-decoration: none; }
+.play--locked { background: #E4E1D9; color: var(--paper-dim); }
+
 /* A library row you can open: a real file or an outside link. */
 .li--open {
   width: 100%;

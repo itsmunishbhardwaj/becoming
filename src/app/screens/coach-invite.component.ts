@@ -1,52 +1,94 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
+import { CoachFlowService } from '../services/coach-flow.service';
+import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
 import { decodeCoachInvite, type HumanCoach } from '../core/humanCoach';
+import type { InvitePreview } from '../core/coachClient';
 
 /**
- * The page a coach's invite link opens.
+ * The page a coach's invitation opens (PRD 5: "join by invite link or code").
  *
- * The coach fills their details on their own side of the app and copies a link;
- * the link carries the details themselves, so this page can show exactly who is
- * inviting the client before anything is saved. Accepting makes them the coach
- * on this device. Nothing is fetched and nothing is stored on a server.
+ * The link carries a token, and the token is the whole invitation: it names the
+ * coach, the program and the person the coach typed in, before anything is
+ * saved. Accepting attaches the signed-in person to the coach's own row
+ * (`coach_accept_invite`, migration 039) and lands them on Today, which now
+ * opens their first lesson. A code still works, for a coach who reads it out.
  */
 @Component({
   selector: 'app-coach-invite',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, HumanCoachCardComponent],
+  imports: [RouterLink, CoachAvatarComponent, HumanCoachCardComponent],
   templateUrl: './coach-invite.component.html',
   styleUrl: './coach-invite.component.scss',
 })
 export class CoachInviteComponent {
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
-  private readonly route = inject(ActivatedRoute);
+  readonly flow = inject(CoachFlowService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
-  readonly invited = signal<HumanCoach | null>(
+  /** The token from /join/:token. */
+  readonly token = input<string>('');
+
+  /** The older link, which carried the coach's own details instead of a token. */
+  readonly card = signal<HumanCoach | null>(
     decodeCoachInvite(this.route.snapshot.queryParamMap.get('c') ?? ''),
   );
 
-  readonly broken = computed(() => this.invited() === null);
-  readonly replacing = computed(() => {
-    const current = this.coach.profile();
-    const next = this.invited();
-    return Boolean(current && next && current.name !== next.name);
-  });
-
-  readonly code = signal('');
+  readonly preview = signal<InvitePreview | null>(null);
+  readonly checking = signal(true);
   readonly joining = signal(false);
+  readonly code = signal('');
+
+  constructor() {
+    void this.look();
+  }
+
+  private async look(): Promise<void> {
+    const token = this.token();
+    if (!token) {
+      this.checking.set(false);
+      return;
+    }
+    this.preview.set(await this.flow.preview(token));
+    this.checking.set(false);
+  }
+
+  readonly valid = computed(() => Boolean(this.preview()?.valid));
+  readonly coachName = computed(() => this.preview()?.coach_name ?? 'your coach');
+  readonly programName = computed(() => this.preview()?.program_name ?? 'the program');
+
+  /** Take the invitation: join, then open the first lesson. */
+  async accept(): Promise<void> {
+    if (this.joining()) return;
+    this.joining.set(true);
+    try {
+      const ok = await this.flow.join(this.token());
+      if (ok) this.router.navigateByUrl('/today');
+    } finally {
+      this.joining.set(false);
+    }
+  }
+
+  /** Use the coach carried inside an old-style link, on this device. */
+  acceptCard(): void {
+    const card = this.card();
+    if (!card) return;
+    this.coach.setHumanCoach(card);
+    this.router.navigateByUrl('/goals');
+  }
 
   onCode(value: string): void {
     this.code.set(value);
   }
 
-  /** Join a coach's program with the code they gave you: the real tenant. */
-  async join(): Promise<void> {
+  /** The code path, for a coach who reads it out instead of sending a link. */
+  async joinByCode(): Promise<void> {
     const code = this.code().trim();
     if (!code || this.joining()) return;
     this.joining.set(true);
@@ -56,12 +98,5 @@ export class CoachInviteComponent {
     } finally {
       this.joining.set(false);
     }
-  }
-
-  accept(): void {
-    const invited = this.invited();
-    if (!invited) return;
-    this.coach.setHumanCoach(invited);
-    this.router.navigateByUrl('/goals');
   }
 }

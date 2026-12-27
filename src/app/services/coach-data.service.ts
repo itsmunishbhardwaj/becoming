@@ -165,9 +165,8 @@ export class CoachDataService {
       this.threadId.set(thread.id);
       this.messages.set(await api.listMessages(thread.id));
     }
-    const exam = await api.loadExam(coachId);
-    this.exam.set(exam);
-    if (exam) this.best.set(await api.bestScore(exam.id));
+    // The client's paper comes from CoachFlowService, through my_assessments(),
+    // which never carries the answer key. Nothing here reads coach_questions.
   }
 
   private applyTenant(tenant: api.Tenant): void {

@@ -1,6 +1,6 @@
 <div class="coach-layer today" [style.--coach-brand]="coach.brandColor()">
   <header class="top">
-    <div class="date">{{ today }}</div>
+    <div class="date">{{ date }}</div>
     <h1>Good morning, {{ self.name }}</h1>
   </header>
 
@@ -39,18 +39,29 @@
     <div class="count"><b>{{ session.inDays }}</b><span>days</span></div>
   </a>
 
-  <a class="card lesson" routerLink="/lesson">
+  <a class="card lesson" [routerLink]="lessonHref()">
     <div class="row sp">
-      <div class="lab">Today's lesson · {{ lesson.module }}</div>
-      <span class="sm dim">{{ lesson.items.length }} parts</span>
+      <div class="lab">Today's lesson · {{ lessonView().module }}</div>
+      <span class="sm dim">{{ lessonView().items.length || 1 }} parts</span>
     </div>
-    <div class="sf title">{{ lesson.title }}</div>
+    <div class="sf title">{{ lessonView().title }}</div>
     <div class="row prog">
-      <div class="pg"><b [style.width.%]="lesson.progress"></b></div>
-      <span class="sm dim">{{ lesson.progress }}%</span>
+      <div class="pg"><b [style.width.%]="lessonView().progress"></b></div>
+      <span class="sm dim">{{ lessonView().progress }}%</span>
     </div>
-    <div class="sm dim">Pick up at {{ lesson.resumeAt }}</div>
+    <div class="sm dim">Pick up at {{ lessonView().resumeAt }}</div>
   </a>
+
+  @if (live() && (homeworkToSend() || homeworkWaiting())) {
+    <a class="card row sp" routerLink="/homework">
+      <div>
+        <div class="lab">Homework</div>
+        <div class="sf">{{ homeworkToSend() ? homeworkToSend() + ' to send' : homeworkWaiting() + ' waiting on ' + coach.coachName() }}</div>
+        <div class="sm dim">{{ coach.coachName() }} replies in the same thread.</div>
+      </div>
+      <app-coach-icon name="right" [size]="20" />
+    </a>
+  }
 
   <section class="card">
     <div class="row sp">
@@ -68,19 +79,26 @@
   <a class="card" routerLink="/learn">
     <div class="row sp">
       <div class="lab">Your program</div>
-      <span class="sm dim">Week {{ self.week }} of {{ self.ofWeeks }}</span>
+      <span class="sm dim">Week {{ week() }} of {{ self.ofWeeks }}</span>
     </div>
     <div class="strip">
-      @for (m of modules; track m.key) {
-        <span class="seg" [class.seg--done]="m.percent >= 100" [class.seg--now]="m.percent > 0 && m.percent < 100">
+      @for (m of modules(); track m.key) {
+        <span class="seg" [class.seg--done]="m.percent >= 100" [class.seg--now]="m.percent > 0 && m.percent < 100" [class.seg--locked]="!m.open">
           <b>{{ m.name }}</b>
-          <i>{{ moduleStatus(m) }}</i>
+          <i>{{ m.status }}</i>
         </span>
       }
     </div>
   </a>
 
   <div class="widgets">
+    @if (live() && (homeworkToSend() > 0)) {
+      <a class="card widget" routerLink="/homework">
+        <div class="row sp"><span class="lab">Homework</span><span class="dot">{{ homeworkToSend() }}</span></div>
+        <div class="sf w-title">Something to send {{ coach.coachName() }}</div>
+        <p class="sm dim">Text, a file or a voice note. Their reply lands in the same thread.</p>
+      </a>
+    }
     @if (coach.widgetOn('messages') && unread() > 0) {
       <a class="card widget" routerLink="/messages">
         <div class="row sp"><span class="lab">From {{ coach.coachName() }}</span><span class="dot">{{ unread() }}</span></div>
@@ -105,7 +123,7 @@
     @if (coach.widgetOn('exam')) {
       <a class="card widget" routerLink="/exam">
         <div class="lab">Mock exam</div>
-        <div class="sf w-title">Five questions, ten minutes</div>
+        <div class="sf w-title">{{ flow.exam()?.title || 'Five questions, ten minutes' }}</div>
         <p class="sm dim">Scored, with weak areas to review.</p>
       </a>
     }

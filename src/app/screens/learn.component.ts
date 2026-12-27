@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
+import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { LIBRARY } from '../core/brand';
 import * as api from '../core/coachApi';
@@ -28,12 +29,29 @@ import { LESSON, PROGRAM, SELF, moduleStatus, type Lesson, type ProgramModule } 
 export class LearnComponent {
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
+  readonly flow = inject(CoachFlowService);
   readonly self = SELF;
   readonly library = LIBRARY;
   readonly moduleStatus = moduleStatus;
 
   constructor() {
-    void this.data.ensureLoaded();
+    void this.flow.ensureLoaded();
+  }
+
+  /** Where each module stands: open, or the line that says when it opens. */
+  readonly locks = computed(() => {
+    const out: Record<string, { open: boolean; line: string; days: number | null }> = {};
+    for (const m of this.data.modules()) out[m.id] = this.flow.moduleState(m.id);
+    return out;
+  });
+
+  lockFor(key: string): { open: boolean; line: string; days: number | null } {
+    return this.locks()[key] ?? { open: true, line: '', days: null };
+  }
+
+  /** The quiz the coach put on the end of this module, if there is one. */
+  quizFor(key: string): string | null {
+    return this.flow.quizForModule(key)?.id ?? null;
   }
 
   readonly live = computed(() => this.data.modules().length > 0);
@@ -81,7 +99,31 @@ export class LearnComponent {
     };
   });
 
-  readonly currentLessonId = computed(() => this.data.currentModuleLessons()[0]?.id ?? null);
+  /** The lesson the screen offers: the first open one that is not finished. */
+  readonly currentLesson = computed(() => {
+    const lessons = this.data.lessons();
+    const progress = this.data.progress();
+    const open = lessons.filter((l) => this.flow.lessonOpen(l.id));
+    return open.find((l) => (progress[l.id] ?? 0) < 100) ?? open[0] ?? null;
+  });
+
+  readonly currentLessonId = computed(() => this.currentLesson()?.id ?? null);
+
+  readonly lessonHref = computed(() => {
+    const id = this.currentLessonId();
+    return id ? `/lesson/${id}` : '/lesson';
+  });
+
+  /** True when the lesson on screen is behind a lock. */
+  readonly locked = computed(() => {
+    const id = this.currentLessonId();
+    return id ? !this.flow.lessonOpen(id) : false;
+  });
+
+  readonly lockedLine = computed(() => {
+    const id = this.currentLessonId();
+    return id ? this.flow.lockedLine(id) : '';
+  });
 
   /** The library as rows: the coach's real items, or the sample list. */
   readonly libraryItems = computed(() => {
