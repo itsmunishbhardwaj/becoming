@@ -148,6 +148,10 @@ export const routes: Routes = [
         loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),
       },
       {
+        path: 'quiz/:id',
+        loadComponent: () => import('./screens/quiz.component').then((m) => m.QuizComponent),
+      },
+      {
         path: 'quiz',
         loadComponent: () => import('./screens/quiz.component').then((m) => m.QuizComponent),
       },
