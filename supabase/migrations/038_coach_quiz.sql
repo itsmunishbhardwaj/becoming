@@ -60,7 +60,7 @@ declare
   q      record;
   chosen int;
   total  int := 0;
-  right  int := 0;
+  correct int := 0;
   weak   text[] := '{}';
   pass   int;
   pct    int;
@@ -88,13 +88,13 @@ begin
       chosen := null;
     end;
     if chosen is not null and chosen = q.correct_index then
-      right := right + 1;
+      correct := correct + 1;
     else
       weak := array_append(weak, coalesce(nullif(btrim(q.topic), ''), 'general'));
     end if;
   end loop;
 
-  pct := case when total = 0 then 0 else round(100.0 * right / total)::int end;
+  pct := case when total = 0 then 0 else round(100.0 * correct / total)::int end;
 
   insert into public.coach_attempts
     (assessment_id, client_id, submitted_at, score, max_score, passed, answers, weak_topics)
@@ -105,7 +105,7 @@ begin
   return jsonb_build_object(
     'attempt_id', attempt,
     'score', pct,
-    'right', right,
+    'right', correct,
     'max_score', total,
     'pass_mark', pass,
     'passed', pct >= pass,

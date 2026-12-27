@@ -102,7 +102,7 @@ begin
                coalesce((select max(m.created_at) from public.coach_messages m
                           join public.coach_threads th on th.id = m.thread_id
                          where th.coach_id = c and th.client_id = p.client_id), 'epoch'::timestamptz),
-               p.since))) / 86400))::int
+               p.since))) / 86400)::int
            ) order by
              case when p.status = 'invited' then 0
                   when not exists (select 1 from public.coach_messages m
