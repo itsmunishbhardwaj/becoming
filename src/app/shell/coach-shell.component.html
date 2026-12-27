@@ -1,0 +1,22 @@
+<div class="coach-layer coach-web" [style.--coach-brand]="coach.color()">
+  <header class="hd">
+    <a class="logo" routerLink="/coach">{{ coach.programName() }} WITH {{ coach.coachName() }}</a>
+    <nav class="tabs">
+      @for (tab of tabs; track tab.path) {
+        <a
+          class="tab"
+          [routerLink]="tab.path"
+          routerLinkActive="tab--on"
+          [routerLinkActiveOptions]="{ exact: tab.exact }"
+        >{{ tab.label }}</a>
+      }
+    </nav>
+    <a class="row profile" routerLink="/coach/studio" aria-label="Make it yours">
+      <app-coach-avatar [name]="coach.coachName()" [size]="34" />
+    </a>
+  </header>
+
+  <main class="main">
+    <router-outlet />
+  </main>
+</div>

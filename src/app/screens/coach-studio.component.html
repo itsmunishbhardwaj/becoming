@@ -1,0 +1,182 @@
+<div class="studio">
+  <h1>Make it yours</h1>
+  <p class="dim lead">Your clients see changes as soon as you publish.</p>
+
+  <div class="cols">
+    <div>
+      <div class="card row identity">
+        <app-coach-avatar [name]="coach.coachName()" [size]="70" />
+        <div>
+          <div class="lab">Your coach is called</div>
+          <div class="sf name">{{ coach.coachLabel() }}</div>
+          <div class="sm dim kind">{{ coach.coachKind() }}</div>
+        </div>
+        <a class="pill pill--light change" routerLink="/coach-setup">Change</a>
+      </div>
+
+      <div class="card mt">
+        <div class="row sp details-head">
+          <div class="lab">Your details</div>
+          <button type="button" class="pill pill--light" [disabled]="!preview()" (click)="saveDetails()">Save details</button>
+        </div>
+        <p class="sm dim">What a client sees on your card: how to reach you, where to book you, what you coach on.</p>
+
+        <div class="fields">
+          <label class="field">
+            <span class="lab">Your name</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Shefali"
+                   [value]="details().name" (input)="onField('name', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">What you are</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Leadership coach, EPICC certified"
+                   [value]="details().title" (input)="onField('title', $any($event.target).value)" />
+          </label>
+          <label class="field field--wide">
+            <span class="lab">What you coach on</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Presence, public speaking, leading a team"
+                   [value]="details().focus" (input)="onField('focus', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">Booking link</span>
+            <input class="input" type="url" autocomplete="off" placeholder="calendly.com/shefali/session"
+                   [value]="details().bookingUrl" (input)="onField('bookingUrl', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">Email</span>
+            <input class="input" type="email" autocomplete="off" placeholder="shefali@example.com"
+                   [value]="details().email" (input)="onField('email', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">WhatsApp number</span>
+            <input class="input" type="tel" autocomplete="off" placeholder="+91 98330 12345"
+                   [value]="details().phone" (input)="onField('phone', $any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">When you are free</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Tue and Thu afternoons, IST"
+                   [value]="details().availability" (input)="onField('availability', $any($event.target).value)" />
+          </label>
+          <label class="field field--wide">
+            <span class="lab">One line in your voice</span>
+            <input class="input" type="text" autocomplete="off" placeholder="Bring me the story"
+                   [value]="details().note" (input)="onField('note', $any($event.target).value)" />
+          </label>
+        </div>
+
+        @if (justSaved()) {
+          <p class="sm ok">Saved. Your clients' screens pick this up.</p>
+        }
+      </div>
+
+      <div class="card mt">
+        <div class="lab">Your invite link</div>
+        <p class="sm dim invite-lead">
+          Send this to a client. It carries the details above, so their app sets you up without them typing anything.
+        </p>
+        <div class="row invite-row">
+          <button type="button" class="pill" (click)="copyInvite()">{{ copied() ? 'Copied' : 'Copy invite link' }}</button>
+          @if (!coach.profile()) {
+            <span class="sm dim">Save your details first.</span>
+          }
+        </div>
+        @if (showLink() && inviteLink()) {
+          <input class="input link" type="text" readonly [value]="inviteLink()" (focus)="$any($event.target).select()" />
+          <p class="sm dim">Copy it from here.</p>
+        }
+      </div>
+
+      <div class="row pair">
+        <div class="card color-card">
+          <div class="lab">Your colour</div>
+          <div class="row swatches">
+            @for (c of coach.colors; track c) {
+              <button
+                type="button"
+                class="sw"
+                [class.sw--sel]="c === coach.color()"
+                [style.background]="c"
+                [attr.aria-label]="'Use colour ' + c"
+                (click)="pick(c)"
+              ></button>
+            }
+          </div>
+        </div>
+
+        <div class="card tone-card">
+          <div class="lab">How you sound</div>
+          <div class="row sm tone-row">
+            <span class="end">Warm</span>
+            <input class="slider" type="range" min="0" max="100" [value]="coach.tone().warm"
+                   (input)="setWarm($any($event.target).value)" aria-label="Warm to direct" />
+            <span class="end">Direct</span>
+          </div>
+          <div class="row sm tone-row">
+            <span class="end">Playful</span>
+            <input class="slider" type="range" min="0" max="100" [value]="coach.tone().playful"
+                   (input)="setPlayful($any($event.target).value)" aria-label="Playful to serious" />
+            <span class="end">Serious</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="lab">Phrases you always use</div>
+        <div class="phrases">
+          @for (p of coach.phrases(); track p) {
+            <span class="chip">{{ p }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="lab learned-lab">What it has learned from you</div>
+        @for (l of coach.learned(); track l.label; let i = $index) {
+          <div class="row sp learned" [class.learned--first]="i === 0">
+            <span>{{ l.label }}</span>
+            <span class="dim sm">{{ l.meta }}</span>
+          </div>
+        }
+      </div>
+
+      <p class="sm dim disclaimer">
+        It never gives medical, legal or therapy advice. Those questions come to you.
+      </p>
+    </div>
+
+    <aside class="preview" aria-label="How the client app looks">
+      @if (preview()) {
+        <div class="client-card">
+          <div class="lab">How your client sees you</div>
+          <app-human-coach-card [preview]="preview()" />
+        </div>
+      }
+      <div class="phone">
+        <div class="stat"><span>7:30</span><i></i></div>
+        <div class="scr">
+          <div class="row sp chat-head">
+            <div class="row chat-who">
+              <app-coach-avatar [name]="coach.coachName()" [size]="38" />
+              <span class="chat-name">Coach {{ coach.coachName() }}</span>
+            </div>
+            <div class="row chat-icons dim">
+              <app-coach-icon name="cal" [size]="19" />
+              <app-coach-icon name="goal" [size]="19" />
+              <app-coach-icon name="doc" [size]="19" />
+            </div>
+          </div>
+          <div class="msg msg--ai">Good morning, {{ self.name }}. Big meeting at 10. What is the one point you want them to remember?</div>
+          <div class="msg msg--me">Help me find it</div>
+          <div class="msg msg--ai">Let's find it. If they forget everything else, what should they do differently afterward?</div>
+        </div>
+        <div class="nav">
+          <span><app-coach-icon name="cal" [size]="20" />Cal</span>
+          <span><app-coach-icon name="goal" [size]="20" />Goals</span>
+          <span><app-coach-icon name="book" [size]="20" />Journal</span>
+          <span><app-coach-icon name="todo" [size]="20" />To-do</span>
+          <span class="on"><app-coach-icon name="chat" [size]="20" />{{ coach.coachName() }}</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

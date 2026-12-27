@@ -10,6 +10,10 @@ import { StoreService } from '../services/store.service';
 import { PlannerService, type PlanBlock, type TimeEntry } from '../services/planner.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
+import { RouterLink } from '@angular/router';
+import { CoachService } from '../services/coach.service';
+import { CoachIconComponent } from '../coach/coach-icon.component';
+import { SELF, type CoachingEvent } from '../core/coach';
 import { DayPanelsComponent } from './day-panels.component';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import { classifySwipe } from '../core/swipe';
@@ -44,7 +48,7 @@ function isoToYMD(iso: string): { y: number; m: number; d: number } {
 @Component({
   selector: 'app-day',
   standalone: true,
-  imports: [GcFrameComponent, NgStyle, FormsModule, DayPanelsComponent, LogBlobComponent, LogSheetComponent],
+  imports: [GcFrameComponent, NgStyle, FormsModule, DayPanelsComponent, LogBlobComponent, LogSheetComponent, RouterLink, CoachIconComponent],
   templateUrl: './day.component.html',
   styleUrl: './day.component.scss',
 })
@@ -52,6 +56,8 @@ export class DayComponent implements OnInit, AfterViewInit {
   private route   = inject(ActivatedRoute);
   private router  = inject(Router);
   private store   = inject(StoreService);
+  readonly coach  = inject(CoachService);
+  readonly self   = SELF;
   private planner = inject(PlannerService);
   private destroy = inject(DestroyRef);
   readonly ui     = inject(CalUiService);
@@ -679,5 +685,21 @@ export class DayComponent implements OnInit, AfterViewInit {
   onNoteBlur(goalId: string, event: Event): void {
     const value = (event.target as HTMLTextAreaElement).value;
     this.saveNote(goalId, value);
+  }
+
+  // ── Coaching layer: what the coach put in this day ────────────────────────
+  readonly coachEvents = computed<CoachingEvent[]>(() => {
+    const iso = this.date();
+    if (!iso) return [];
+    const [y, m, d] = iso.split('-').map(Number);
+    return this.coach.eventsForDow(new Date(y, m - 1, d).getDay());
+  });
+
+  coachTime(e: CoachingEvent): string {
+    const h = Math.floor(e.start);
+    const mins = Math.round((e.start - h) * 60);
+    const suffix = h < 12 ? 'AM' : 'PM';
+    const hour = h % 12 === 0 ? 12 : h % 12;
+    return `${hour}:${String(mins).padStart(2, '0')} ${suffix}`;
   }
 }

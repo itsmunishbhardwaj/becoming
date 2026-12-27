@@ -1,5 +1,5 @@
 import { Component, inject, OnInit, signal, computed } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UiCardComponent } from '../ui/card.component';
@@ -7,6 +7,7 @@ import { UiButtonComponent } from '../ui/button.component';
 import { GoogleSyncService } from '../services/google-sync.service';
 import { PlannerService, type PlanPrefs } from '../services/planner.service';
 import { ApiKeysService, type ApiKeyRow, type CreatedApiKey } from '../services/api-keys.service';
+import { CoachService } from '../services/coach.service';
 
 const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: string }> = {
   connected: { tone: 'success', text: 'Google Calendar connected. A "Becoming" calendar is now in your Google account.' },
@@ -20,12 +21,13 @@ const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: strin
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FormsModule, DatePipe, UiCardComponent, UiButtonComponent],
+  imports: [FormsModule, DatePipe, UiCardComponent, UiButtonComponent, RouterLink],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
 export class SettingsComponent implements OnInit {
   readonly sync = inject(GoogleSyncService);
+  readonly coach = inject(CoachService);
   private readonly route = inject(ActivatedRoute);
   private readonly planner = inject(PlannerService);
   private readonly apiKeys = inject(ApiKeysService);

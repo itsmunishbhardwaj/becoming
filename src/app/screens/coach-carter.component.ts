@@ -9,6 +9,10 @@ import { PlanComponent } from './plan.component';
 import { ChatService, type ChatMessage } from '../services/chat.service';
 import { StoreService } from '../services/store.service';
 import { AuthService } from '../services/auth.service';
+import { CoachService } from '../services/coach.service';
+import { CoachAvatarComponent } from '../coach/coach-avatar.component';
+import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
+import { DEFAULT_COACH_NAME } from '../core/coach';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
 import type { Goal, Contract } from '../core/types';
@@ -16,13 +20,14 @@ import type { Goal, Contract } from '../core/types';
 @Component({
   selector: 'app-coach-carter',
   standalone: true,
-  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent],
+  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent, CoachAvatarComponent, HumanCoachCardComponent],
   templateUrl: './coach-carter.component.html',
   styleUrl: './coach-carter.component.scss',
 })
 export class CoachCarterComponent implements OnInit {
   readonly store = inject(StoreService);
   readonly auth  = inject(AuthService);
+  readonly coach = inject(CoachService);
   private readonly chat = inject(ChatService);
 
   @ViewChild('chatLog', { static: false })
@@ -42,7 +47,7 @@ export class CoachCarterComponent implements OnInit {
   readonly readingContract   = signal<Contract | null>(null);
 
   // ── chat + sheets ───────────────────────────────────────────────────────
-  readonly sheet         = signal<'none' | 'plans' | 'goal' | 'contracts'>('none');
+  readonly sheet         = signal<'none' | 'plans' | 'goal' | 'contracts' | 'coach'>('none');
   readonly plusOpen      = signal(false);
   readonly chatMessages  = signal<ChatMessage[]>([]);
   readonly chatLoading   = signal(true);
@@ -52,9 +57,44 @@ export class CoachCarterComponent implements OnInit {
 
   readonly sheetTitle = computed(() => ({
     none: '', plans: 'My plans', goal: 'Coach a goal', contracts: 'Contracts',
+    coach: 'Who is coaching you',
   })[this.sheet()]);
 
-  openSheet(s: 'plans' | 'goal' | 'contracts'): void { this.sheet.set(s); this.plusOpen.set(false); }
+  // ── The coach setting, on this page ─────────────────────────────────────
+  // The switch between the app's own AI coach and a real person lives here,
+  // on the coach page, because this is the page whose name and behaviour it
+  // changes. It needs no other screen to exist.
+  readonly defaultCoachName = DEFAULT_COACH_NAME;
+  readonly humanMode      = signal(false);
+  readonly coachNameDraft = signal('');
+  readonly inviteCopied   = signal(false);
+
+  /** Flip to a human coach. A name is the one thing required; the rest is optional. */
+  useHumanCoach(): void {
+    const name = this.coachNameDraft().trim();
+    if (!name) return;
+    this.coach.setCoachName(name);
+    this.humanMode.set(false);
+  }
+
+  /** Flip back to Carter, the app's own AI coach. */
+  useAiCoach(): void {
+    this.coach.clearCoach();
+    this.coachNameDraft.set('');
+  }
+
+  async copyInvite(): Promise<void> {
+    const link = this.coach.inviteLink();
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.inviteCopied.set(true);
+    } catch {
+      this.inviteCopied.set(false);
+    }
+  }
+
+  openSheet(s: 'plans' | 'goal' | 'contracts' | 'coach'): void { this.sheet.set(s); this.plusOpen.set(false); }
   closeSheet(): void { this.sheet.set('none'); }
   togglePlus(): void { this.plusOpen.update(v => !v); }
 
@@ -86,7 +126,7 @@ export class CoachCarterComponent implements OnInit {
     this.chatBusy.set(true);
     this.scrollChat();
     try {
-      const reply = await this.chat.send(text);
+      const reply = await this.chat.send(text, this.coach.aiCoachContext());
       this.chatMessages.update(m => [...m, { role: 'assistant', content: reply }]);
       // Carter may have changed goals or contracts: refresh what this page shows.
       await this.store.loadGoals();

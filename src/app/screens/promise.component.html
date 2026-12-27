@@ -1,0 +1,39 @@
+<div class="coach-layer promise" [style.--coach-brand]="coach.color()">
+  <a class="row back" routerLink="/goals">
+    <app-coach-icon name="left" [size]="18" />Goals
+  </a>
+
+  <article class="card sheet">
+    <div class="lab">My promise</div>
+    <h1>{{ promise.text }}</h1>
+
+    <div class="row steps">
+      @for (step of promise.steps; track step.label) {
+        <span class="step" [class.step--done]="step.done">
+          <span class="mark">
+            @if (step.done) {
+              <app-coach-icon name="check" [size]="22" />
+            }
+          </span>
+          <span class="sm">{{ step.label }}</span>
+        </span>
+      }
+    </div>
+
+    <div class="row signs">
+      @for (sign of promise.signatures; track sign.who) {
+        <div class="sign">
+          <span class="sf sign-name">{{ sign.who === 'coach' ? coach.coachName() : self.name }}</span>
+          <span class="sm dim">{{ sign.who === 'coach' ? coach.coachLabel() : sign.role }}</span>
+        </div>
+      }
+    </div>
+  </article>
+
+  <div class="card card--brand row row--top mt note">
+    <app-coach-avatar [name]="coach.coachName()" [size]="40" />
+    <div>{{ promise.note }}</div>
+  </div>
+
+  <a class="pill w find" routerLink="/calendar">Find a date in my calendar</a>
+</div>

@@ -105,6 +105,21 @@
         </div>
       </div>
 
+      <!-- Calendars: coaching beside the client's own connected calendars -->
+      <div class="gc-calendars">
+        <div class="gc-mygoals-head">Calendars</div>
+        @for (src of coach.sources(); track src.key) {
+          <button type="button" class="gc-cal-row" (click)="coach.toggleSource(src.key)"
+                  [attr.aria-pressed]="src.shown" [attr.aria-label]="(src.shown ? 'Hide ' : 'Show ') + src.label">
+            <span class="gc-cal-box" [style.background]="src.shown ? src.color : '#D5D5D5'">
+              <app-coach-icon name="check" [size]="12" />
+            </span>
+            <span class="gc-cal-name">{{ src.label }}</span>
+          </button>
+        }
+        <a class="gc-cal-link" routerLink="/connect">Connect another</a>
+      </div>
+
       <!-- My goals -->
       <div class="gc-mygoals">
         <div class="gc-mygoals-head">My goals</div>

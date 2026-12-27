@@ -9,7 +9,7 @@
         <p class="intro-line">
           Thirteen questions, three blocks. Write honestly; nobody else reads this.
           Everything you write lands in your journal, and your anti-vision, vision,
-          and identity statement are saved so Carter can hold you to them.
+          and identity statement are saved so {{ coach.coachName() }} can hold you to them.
         </p>
         <div class="phase-list">
           @for (p of PHASES; track p.key) {
@@ -60,7 +60,7 @@
           autofocus
         ></textarea>
         @if (currentStep()!.identityKind) {
-          <div class="identity-note">This one is saved as an identity doc Carter can see.</div>
+          <div class="identity-note">This one is saved as an identity doc {{ coach.coachName() }} can see.</div>
         }
         @if (error()) {
           <div class="error-line">{{ error() }}</div>

@@ -4,6 +4,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
+import { CoachService } from '../services/coach.service';
 
 interface NavTab {
   label: string;
@@ -18,7 +19,6 @@ const TABS: NavTab[] = [
   { label: 'Journal',      short: 'Journal', path: '/journal',      exact: false },
   { label: 'To-do',        short: 'To-do',   path: '/todo',         exact: false },
   { label: 'Insights',     short: 'Insights',path: '/insights',     exact: false },
-  { label: 'Coach Carter', short: 'Carter',  path: '/coach-carter', exact: false },
 ];
 
 @Component({
@@ -33,7 +33,18 @@ export class NavShellComponent {
   private router = inject(Router);
   readonly auth = inject(AuthService);
 
-  readonly tabs = TABS;
+  private readonly coach = inject(CoachService);
+
+  /** The chat tab carries the coach's name: Carter until a human is named. */
+  readonly tabs = computed<NavTab[]>(() => [
+    ...TABS,
+    {
+      label: this.coach.coachLabel(),
+      short: this.coach.coachName(),
+      path: '/coach-carter',
+      exact: false,
+    },
+  ]);
   readonly profileOpen = signal(false);
 
   readonly desktop = toSignal(

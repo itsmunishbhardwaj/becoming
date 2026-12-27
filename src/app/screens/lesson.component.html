@@ -1,0 +1,32 @@
+<div class="coach-layer lesson" [style.--coach-brand]="coach.color()">
+  <a class="row back" routerLink="/goals">
+    <app-coach-icon name="left" [size]="18" />{{ lesson.module }}
+  </a>
+
+  <div class="video" role="img" [attr.aria-label]="lesson.title">
+    <span class="play"><app-coach-icon name="play" [size]="26" [filled]="true" /></span>
+    <span class="track"><b [style.width.%]="lesson.progress"></b></span>
+  </div>
+
+  <h1>{{ lesson.title }}</h1>
+  <p class="dim">{{ lesson.meta }}</p>
+
+  <div class="lab lab--space">In this module</div>
+  <div class="card list">
+    @for (item of lesson.items; track item.title; let i = $index) {
+      @if (item.kind === 'quiz') {
+        <a class="li" routerLink="/quiz">
+          <span class="chk"><app-coach-icon name="check" [size]="15" /></span>
+          <span class="name">{{ item.title }}</span>
+          <span class="sm dim">{{ item.meta }}</span>
+        </a>
+      } @else {
+        <div class="li" [class.done]="item.watched">
+          <span class="chk"><app-coach-icon name="check" [size]="15" /></span>
+          <span class="name" [class.b]="i === 2">{{ item.title }}</span>
+          <span class="sm dim">{{ item.meta }}</span>
+        </div>
+      }
+    }
+  </div>
+</div>

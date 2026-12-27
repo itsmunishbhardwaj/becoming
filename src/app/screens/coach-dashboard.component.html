@@ -1,0 +1,125 @@
+<div class="dash">
+  <section class="hero">
+    <span class="blob blob--a"></span>
+    <span class="blob blob--b"></span>
+    <div class="row hero-inner">
+      <app-coach-avatar [name]="coach.coachName()" [size]="66" color="#FFFFFF" />
+      <div>
+        <h1>Good morning, {{ coach.coachName() }}</h1>
+        <p class="sub">Two people could use a word from you. Your first session is at 11:00.</p>
+      </div>
+    </div>
+    <a class="pill hero-cta" routerLink="/coach/messages">Message a group</a>
+  </section>
+
+  <section class="card invite-bar">
+    @if (coach.profile(); as c) {
+      <div class="row sp invite-inner">
+        <div>
+          <div class="b">Your card is live</div>
+          <div class="sm dim">Clients add you with your invite link. It carries what you filled in on Make it yours.</div>
+        </div>
+        <a class="pill pill--light" routerLink="/coach/studio">Invite a client</a>
+      </div>
+    } @else {
+      <div class="row sp invite-inner">
+        <div>
+          <div class="b">Add your details</div>
+          <div class="sm dim">Your name, what you coach on, how to reach you. Then clients can add you with one link.</div>
+        </div>
+        <a class="pill pill--light" routerLink="/coach/studio">Make it yours</a>
+      </div>
+    }
+  </section>
+
+  <section class="stats">
+    @for (stat of stats; track stat.label) {
+      <div class="stat" [style.background]="stat.tint">
+        <div class="sf stat-value">{{ stat.value }}</div>
+        <div class="sm">{{ stat.label }}</div>
+      </div>
+    }
+  </section>
+
+  <section class="row-3">
+    <div class="card">
+      <h2>Who needs you first</h2>
+      @for (row of needsYou; track row.id) {
+        @if (person(row.id); as p) {
+          <a class="li" [routerLink]="['/coach/clients', p.id]">
+            <span class="ini" [style.background]="colorFor(p.catIndex)">{{ initial(p.name) }}</span>
+            <span class="who">
+              <span class="b">{{ p.name }}</span>
+              <span class="sm dim">{{ row.why }}</span>
+            </span>
+            <span class="tag" [class.tag--warn]="p.needsYou" [class.tag--affirm]="!p.needsYou">{{ row.action }}</span>
+          </a>
+        }
+      }
+    </div>
+
+    <div class="card">
+      <h2>Showing up more each week</h2>
+      <p class="sm dim">Average check-in days per client</p>
+      <svg class="chart" [attr.viewBox]="viewBox" role="img"
+           aria-label="Average check-in days rose from 3.1 in week 1 to 4.2 in week 6">
+        <path [attr.d]="areaPath" fill="var(--cat-ai)" opacity="0.35" />
+        <line x1="20" x2="510" [attr.y1]="baseY" [attr.y2]="baseY" stroke="#D5D5D5" />
+        <line x1="20" x2="510" [attr.y1]="goalY" [attr.y2]="goalY" stroke="#8B8B8B" stroke-dasharray="4 5" />
+        <text x="20" [attr.y]="axisY(goal)" font-size="13.5" fill="#666">Goal: 4 days</text>
+        <path [attr.d]="linePath" fill="none" stroke="var(--coach-brand)" stroke-width="3" stroke-linejoin="round" />
+        @for (n of trend; track $index) {
+          <circle [attr.cx]="pointX($index)" [attr.cy]="pointY(n)" [attr.r]="$index === 5 ? 6 : 4" fill="var(--coach-brand)" />
+          <text [attr.x]="pointX($index)" [attr.y]="weekLabelY" font-size="13.5" fill="#666" text-anchor="middle">Week {{ $index + 1 }}</text>
+        }
+        <text [attr.x]="pointX(0)" [attr.y]="labelY(3.1)" font-size="14" font-weight="600" text-anchor="middle">3.1</text>
+        <text [attr.x]="pointX(5)" [attr.y]="labelY(4.2) - 2" font-size="17" font-weight="700" text-anchor="middle">4.2</text>
+      </svg>
+    </div>
+
+    <div class="card">
+      <h2>Today</h2>
+      @for (s of sessions; track s.time; let i = $index) {
+        <div class="li session">
+          <span class="b time">{{ s.time }}</span>
+          <span class="who">
+            {{ s.who }}
+            <span class="sm dim">{{ s.meta }}</span>
+          </span>
+          <i class="dot" [style.background]="colorFor([3, 4, 0][i])"></i>
+        </div>
+      }
+      <div class="sm dim foot">From your Google Calendar</div>
+    </div>
+  </section>
+
+  <section class="row-2">
+    <div class="card">
+      <h2>Where people are</h2>
+      @for (m of where; track m.module) {
+        <div class="row sm where-row">
+          <span class="where-name">{{ m.module }}</span>
+          <div class="where-track">
+            <i [style.background]="colorFor(m.catIndex)" [style.width.%]="m.count * 25"></i>
+          </div>
+          <span class="b where-count">{{ m.count }}</span>
+        </div>
+      }
+    </div>
+
+    <div class="card">
+      <div class="row sp">
+        <h2>What your AI coach heard this week</h2>
+        <span class="sm dim">Only what clients chose to share</span>
+      </div>
+      <div class="heard">
+        @for (h of heard; track h.who) {
+          <div class="heard-card" [style.background]="h.tint">
+            <span class="b">{{ h.who }}</span> {{ h.what }}
+            <div class="sm b heard-action">{{ h.action }}</div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+</div>

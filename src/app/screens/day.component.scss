@@ -620,3 +620,63 @@ $gutter: 56px;
     border-radius: 50%;
   }
 }
+
+// ── Coaching layer: the coach's items in the day ────────────────────────────
+.day-coach {
+  margin: 10px 0 4px;
+  border: 1px solid var(--paper-line);
+  background: var(--paper-card);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.day-coach-head { gap: 8px; flex-wrap: wrap; }
+
+.day-coach-who { gap: 8px; }
+
+.day-coach-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--coach-brand, #06344F);
+  text-decoration: none;
+}
+
+.day-coach-chips { gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+.day-coach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  border: 1px solid #D2D2D2;
+  background: #fff;
+  border-radius: 999px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+
+.day-coach-chip--off { opacity: 0.5; }
+
+.day-coach-chip i { width: 9px; height: 9px; border-radius: 50%; }
+
+.day-coach-list { margin-top: 10px; border-top: 1px solid var(--paper-line); }
+
+.day-coach-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--paper-line);
+}
+
+.day-coach-item:first-child { border-top: 0; }
+
+.day-coach-time {
+  font-size: 12px;
+  color: var(--paper-dim);
+  font-variant-numeric: tabular-nums;
+  width: 62px;
+  flex: none;
+}
+
+.day-coach-title { font-weight: 500; }

@@ -1080,6 +1080,8 @@ export async function runCarter(
   userId: string,
   history: CarterMessage[],
   userMessage: string,
+  /** What Carter is told about a human coach, from humanCoachNote(). */
+  coachNote = '',
 ): Promise<string> {
   const apiKey = process.env['CARTER_LLM_API_KEY'];
   if (!apiKey) throw new Error('Missing CARTER_LLM_API_KEY');
@@ -1101,7 +1103,7 @@ export async function runCarter(
 
   const trimmed = trimHistoryForBudget(history);
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: `${SYSTEM_PROMPT}${systemSuffix}\nToday's date: ${today}` },
+    { role: 'system', content: `${SYSTEM_PROMPT}${coachNote ? `\n\n${coachNote}` : ''}${systemSuffix}\nToday's date: ${today}` },
     ...trimmed.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
     { role: 'user', content: userMessage },
   ];

@@ -1,0 +1,44 @@
+:host { display: block; }
+
+.welcome {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 20px 28px;
+}
+
+.hero {
+  position: relative;
+  margin: -14px -20px 0;
+  height: 300px;
+  background: var(--coach-brand);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  overflow: hidden;
+  border-radius: 0 0 26px 26px;
+}
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.32;
+}
+
+.blob--a { width: 210px; height: 210px; background: #A8BEE8; left: -70px; top: -50px; }
+.blob--b { width: 150px; height: 150px; background: #EBC3A0; right: -40px; top: 20px; }
+.blob--c { width: 120px; height: 120px; background: #98C9AE; left: 40px; bottom: -60px; }
+
+.hero-inner { position: relative; }
+
+h1 { font-size: 31px; margin-top: 14px; }
+
+.lead { font-size: 17px; margin: 20px 4px 6px; }
+
+.steps { padding: 4px 16px; margin-top: 14px; }
+
+.step-name { flex: 1; font-weight: 500; }
+
+a.li { text-decoration: none; color: inherit; }
+
+.pill { margin-top: 18px; text-decoration: none; }

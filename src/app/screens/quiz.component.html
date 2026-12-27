@@ -1,0 +1,33 @@
+<div class="coach-layer quiz" [style.--coach-brand]="coach.color()">
+  <a class="row back" routerLink="/lesson">
+    <app-coach-icon name="left" [size]="18" />Practice quiz
+  </a>
+
+  <div class="row mt progress">
+    <div class="pg"><b [style.width.%]="progressPercent"></b></div>
+    <span class="sm b">{{ number }} of {{ total }}</span>
+  </div>
+
+  <h1>{{ q.question }}</h1>
+
+  <div class="options">
+    @for (option of q.options; track option; let i = $index) {
+      <button type="button" [class]="optionClass(i)" (click)="pick(i)">
+        <span class="b">{{ letters[i] }}</span>
+        <span>{{ option }}</span>
+      </button>
+    }
+  </div>
+
+  @if (answer() !== null) {
+    <div class="card row row--top mt feedback">
+      <app-coach-avatar [name]="coach.coachName()" [size]="40" />
+      <div>
+        <div class="b">{{ feedbackTitle }}</div>
+        {{ q.explain }}
+      </div>
+    </div>
+  }
+
+  <a class="pill w next" routerLink="/insights">Next question</a>
+</div>
