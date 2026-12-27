@@ -145,6 +145,9 @@ export class CoachDataService {
     this.lessons.set(program.lessons);
     this.library.set(await api.listLibrary(tenant.id, 'library'));
     this.knowledge.set(await api.listLibrary(tenant.id, 'knowledge'));
+    // A coach previewing their own course watches it like a client does, so
+    // their own progress and playhead come back too.
+    await this.loadOwnProgress();
     this.clients.set(await api.listClients(tenant.id));
     this.threads.set(await api.listThreads(tenant.id));
     this.exam.set(await api.loadExam(tenant.id));
@@ -155,15 +158,7 @@ export class CoachDataService {
     this.program.set(program.program);
     this.modules.set(program.modules);
     this.lessons.set(program.lessons);
-    const detail = await api.myProgressDetail(me);
-    const percents: Record<string, number> = {};
-    const positions: Record<string, number> = {};
-    for (const [id, row] of Object.entries(detail)) {
-      percents[id] = row.percent;
-      positions[id] = row.position;
-    }
-    this.progress.set(percents);
-    this.resume.set(positions);
+    await this.loadOwnProgress();
     this.library.set(await api.clientLibrary(coachId));
     const thread = await api.findThread(coachId, me);
     if (thread) {
@@ -325,6 +320,21 @@ export class CoachDataService {
   /** The tenant whose content this device is editing. */
   private contentTenantId(): string | null {
     return this.tenant()?.id ?? this.coachTenant()?.id ?? null;
+  }
+
+  /** This device's own progress, whether the person is a coach or a client. */
+  private async loadOwnProgress(): Promise<void> {
+    const me = this.me();
+    if (!me) return;
+    const detail = await api.myProgressDetail(me);
+    const percents: Record<string, number> = {};
+    const positions: Record<string, number> = {};
+    for (const [id, row] of Object.entries(detail)) {
+      percents[id] = row.percent;
+      positions[id] = row.position;
+    }
+    this.progress.set(percents);
+    this.resume.set(positions);
   }
 
   /** Read the program, lessons and library again after a change. */
