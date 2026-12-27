@@ -48,8 +48,8 @@
         }
       </div>
       <div class="row">
-        <input class="input" type="text" placeholder="Add a phrase" #phrase (input)="newPhrase.set(phrase.value)" />
-        <button type="button" class="pill" (click)="addPhrase(); phrase.value = ''">Add</button>
+        <input class="input" type="text" placeholder="Add a phrase" #phraseInput (input)="newPhrase.set(phraseInput.value)" />
+        <button type="button" class="pill" (click)="addPhrase(); phraseInput.value = ''">Add</button>
       </div>
     </div>
 
@@ -61,8 +61,8 @@
         }
       </div>
       <div class="row">
-        <input class="input" type="text" placeholder="Add a word" #avoid (input)="newAvoid.set(avoid.value)" />
-        <button type="button" class="pill" (click)="addAvoid(); avoid.value = ''">Add</button>
+        <input class="input" type="text" placeholder="Add a word" #avoidInput (input)="newAvoid.set(avoidInput.value)" />
+        <button type="button" class="pill" (click)="addAvoid(); avoidInput.value = ''">Add</button>
       </div>
     </div>
 
@@ -74,8 +74,8 @@
         }
       </div>
       <div class="row">
-        <input class="input" type="text" placeholder="Add a guardrail" #guard (input)="newGuardrail.set(guard.value)" />
-        <button type="button" class="pill" (click)="addGuardrail(); guard.value = ''">Add</button>
+        <input class="input" type="text" placeholder="Add a guardrail" #guardInput (input)="newGuardrail.set(guardInput.value)" />
+        <button type="button" class="pill" (click)="addGuardrail(); guardInput.value = ''">Add</button>
       </div>
     </div>
 
