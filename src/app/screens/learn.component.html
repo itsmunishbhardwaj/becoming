@@ -14,7 +14,7 @@
           <div class="body">
             <div class="row sp">
               <span class="b">{{ m.name }}</span>
-              <span class="sm dim">{{ moduleStatus(m) }}</span>
+              <span class="sm dim">{{ statusFor(m) }}</span>
             </div>
             <p class="sm dim">{{ m.blurb }} · {{ m.weeks }}</p>
             <div class="pg"><b [style.width.%]="m.percent"></b></div>
