@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { CoachService } from '../services/coach.service';
 
 @Component({
   selector: 'app-sign-in',
@@ -13,6 +14,8 @@ import { AuthService } from '../services/auth.service';
 export class SignInComponent {
   private readonly auth   = inject(AuthService);
   private readonly router = inject(Router);
+  /** The coach's brand: a white-label app signs in under their name, not ours. */
+  readonly coach = inject(CoachService);
 
   readonly mode     = signal<'signin' | 'signup'>('signin');
   readonly email    = signal('');
@@ -20,6 +23,21 @@ export class SignInComponent {
   readonly loading  = signal(false);
   readonly err      = signal('');
   readonly confirm  = signal(false);
+  readonly joinOpen = signal(false);
+  readonly code     = signal('');
+  readonly codeErr  = signal('');
+
+  /** Join a coach's program with the code they handed out (PRD 5: Sign-in). */
+  async onJoin(): Promise<void> {
+    const entered = this.code().trim().toUpperCase();
+    const wanted = this.coach.inviteCode().toUpperCase();
+    if (!entered || (wanted && entered !== wanted)) {
+      this.codeErr.set('That code does not match a program. Ask your coach for theirs.');
+      return;
+    }
+    this.codeErr.set('');
+    await this.onGuest();
+  }
 
   toggleMode(): void {
     this.mode.update((m) => (m === 'signin' ? 'signup' : 'signin'));

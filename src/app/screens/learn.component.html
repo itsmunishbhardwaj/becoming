@@ -1,0 +1,84 @@
+<div class="coach-layer learn" [style.--coach-brand]="coach.brandColor()">
+  <header class="top">
+    <div class="lab">{{ coach.programName() }} · Week {{ self.week }} of {{ self.ofWeeks }}</div>
+    <h1>Learn</h1>
+    <p class="dim">{{ done() }} of {{ program.length }} modules done · {{ videos() }} short lessons</p>
+  </header>
+
+  <section class="card">
+    <div class="row sp"><div class="lab">Program map</div><span class="sm dim">Tap a module</span></div>
+    <ol class="map">
+      @for (m of program; track m.key; let i = $index) {
+        <li class="node" [class.node--done]="m.percent >= 100" [class.node--now]="m.percent > 0 && m.percent < 100">
+          <span class="num">{{ m.percent >= 100 ? '✓' : i + 1 }}</span>
+          <div class="body">
+            <div class="row sp">
+              <span class="b">{{ m.name }}</span>
+              <span class="sm dim">{{ moduleStatus(m) }}</span>
+            </div>
+            <p class="sm dim">{{ m.blurb }} · {{ m.weeks }}</p>
+            <div class="pg"><b [style.width.%]="m.percent"></b></div>
+            @if (m.percent === 0) {
+              <p class="sm dim open">Opens {{ m.weeks.toLowerCase() }}</p>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <section class="card mt">
+    <div class="row sp">
+      <div class="lab">Now · {{ lesson.module }}</div>
+      <span class="sm dim">{{ lesson.progress }}% watched</span>
+    </div>
+    <a class="lesson" routerLink="/lesson">
+      <span class="play"><app-coach-icon name="play" [size]="22" [filled]="true" /></span>
+      <span class="lbody">
+        <span class="b">{{ lesson.title }}</span>
+        <span class="sm dim">{{ lesson.meta }}</span>
+      </span>
+    </a>
+    <div class="list">
+      @for (item of lesson.items; track item.title) {
+        @if (item.kind === 'quiz') {
+          <a class="li" routerLink="/quiz">
+            <span class="chk"><app-coach-icon name="check" [size]="14" /></span>
+            <span class="name">{{ item.title }}</span>
+            <span class="sm dim">{{ item.meta }}</span>
+          </a>
+        } @else {
+          <div class="li" [class.li--done]="item.watched">
+            <span class="chk" [class.chk--on]="item.watched">@if (item.watched) { <app-coach-icon name="check" [size]="14" /> }</span>
+            <span class="name">{{ item.title }}</span>
+            <span class="sm dim">{{ item.meta }}</span>
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  @if (coach.widgetOn('library')) {
+    <section class="card mt">
+      <div class="row sp"><div class="lab">Library</div><span class="sm dim">{{ library.length }} items</span></div>
+      @for (item of library; track item.title) {
+        <div class="li">
+          <span class="kind"><app-coach-icon name="doc" [size]="17" /></span>
+          <span class="name">{{ item.title }}</span>
+          <span class="sm dim">{{ item.meta }}</span>
+        </div>
+      }
+    </section>
+  }
+
+  @if (coach.widgetOn('exam')) {
+    <a class="card mt exam row sp" routerLink="/exam">
+      <div>
+        <div class="lab">Mock exam</div>
+        <div class="sf">Five questions, ten minutes</div>
+        <p class="sm dim">Scored, with the topics to review.</p>
+      </div>
+      <app-coach-icon name="right" [size]="20" />
+    </a>
+  }
+</div>

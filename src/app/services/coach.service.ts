@@ -10,6 +10,13 @@ import {
   type HumanCoach,
 } from '../core/humanCoach';
 import {
+  BRAND_COLORS,
+  DEFAULT_BRAND,
+  WIDGETS,
+  type Brand,
+  type WidgetKey,
+} from '../core/brand';
+import {
   CAL_SOURCES,
   DEFAULT_COACH_NAME,
   COACH,
@@ -176,6 +183,69 @@ export class CoachService {
 
   setTone(patch: Partial<{ warm: number; playful: number }>): void {
     this.tone.update((t) => ({ ...t, ...patch }));
+  }
+
+  // ── The coach's brand (white-label) ──────────────────────────────────────
+  //
+  // A coach's program is white-label: the app name, the icon, the colour, the
+  // font, the domain, the sender name, the invite code and the widget menu all
+  // belong to them. Like the coach's own details, this lives on the device
+  // until the tenant schema exists; nothing here is written to Supabase.
+  private static readonly BRAND_KEY = 'becoming.coach.brand';
+
+  readonly brand = signal<Brand>(CoachService.readStoredBrand());
+
+  readonly appName = computed(() => this.brand().appName.trim() || 'Becoming');
+  readonly monogram = computed(() => {
+    const mark = this.brand().monogram.trim();
+    return (mark || this.appName().charAt(0) || 'B').charAt(0).toUpperCase();
+  });
+  readonly brandColor = computed(() => this.brand().color || this.color());
+  readonly inviteCode = computed(() => this.brand().inviteCode.trim());
+
+  /** The widget menu, with the coach's switches applied. */
+  readonly widgets = computed(() => WIDGETS.map((w) => ({ ...w, on: this.brand().widgets[w.key] })));
+
+  widgetOn(key: WidgetKey): boolean {
+    return this.brand().widgets[key];
+  }
+
+  setBrand(patch: Partial<Brand>): void {
+    const next: Brand = { ...this.brand(), ...patch };
+    if (patch.widgets) next.widgets = { ...this.brand().widgets, ...patch.widgets };
+    this.brand.set(next);
+    CoachService.persistBrand(next);
+    if (patch.color) this.setColor(patch.color);
+  }
+
+  toggleWidget(key: WidgetKey): void {
+    this.setBrand({ widgets: { [key]: !this.widgetOn(key) } as Record<WidgetKey, boolean> });
+  }
+
+  private static readStoredBrand(): Brand {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_BRAND };
+    try {
+      const raw = localStorage.getItem(CoachService.BRAND_KEY);
+      if (!raw) return { ...DEFAULT_BRAND };
+      const parsed = JSON.parse(raw) as Partial<Brand>;
+      return {
+        ...DEFAULT_BRAND,
+        ...parsed,
+        color: parsed.color && BRAND_COLORS.concat('#06344F').includes(parsed.color) ? parsed.color : DEFAULT_BRAND.color,
+        widgets: { ...DEFAULT_BRAND.widgets, ...(parsed.widgets ?? {}) },
+      };
+    } catch {
+      return { ...DEFAULT_BRAND };
+    }
+  }
+
+  private static persistBrand(brand: Brand): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(CoachService.BRAND_KEY, JSON.stringify(brand));
+    } catch {
+      /* storage is optional; the setting still holds for this session */
+    }
   }
 
   // ── Calendars ────────────────────────────────────────────────────────────

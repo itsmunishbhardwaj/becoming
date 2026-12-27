@@ -14,6 +14,7 @@ interface NavTab {
 }
 
 const TABS: NavTab[] = [
+  { label: 'Today',        short: 'Today',   path: '/today',        exact: true },
   { label: 'Calendar',     short: 'Cal',     path: '/calendar',     exact: false },
   { label: 'Goals',        short: 'Goals',   path: '/goals',        exact: false },
   { label: 'Journal',      short: 'Journal', path: '/journal',      exact: false },
@@ -33,7 +34,7 @@ export class NavShellComponent {
   private router = inject(Router);
   readonly auth = inject(AuthService);
 
-  private readonly coach = inject(CoachService);
+  readonly coach = inject(CoachService);
 
   /** The chat tab carries the coach's name: Carter until a human is named. */
   readonly tabs = computed<NavTab[]>(() => [

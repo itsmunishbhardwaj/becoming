@@ -1,0 +1,125 @@
+<div class="coach-layer today" [style.--coach-brand]="coach.brandColor()">
+  <header class="top">
+    <div class="date">{{ today }}</div>
+    <h1>Good morning, {{ self.name }}</h1>
+  </header>
+
+  <section class="card morning">
+    <div class="row head">
+      <app-coach-avatar [name]="coach.coachName()" [size]="34" />
+      <span class="b">Coach {{ coach.coachName() }}</span>
+      <span class="sm dim">{{ morning.time }}</span>
+    </div>
+    <p class="sf msg">{{ morning.text }}</p>
+
+    @if (!reply()) {
+      <div class="chips">
+        @for (chip of morning.chips; track chip) {
+          <button type="button" class="chip" (click)="pick(chip)">{{ chip }}</button>
+        }
+      </div>
+    } @else {
+      <div class="said">
+        <div class="row sp sm"><span class="b">You</span><span class="dim">now</span></div>
+        <p class="sm">{{ reply() }}</p>
+      </div>
+      <div class="back-msg">
+        <p class="sm">{{ morning.reply }}</p>
+      </div>
+      <a class="pill w mt" routerLink="/coach-carter">Talk it through</a>
+    }
+  </section>
+
+  <a class="card session row sp" routerLink="/messages">
+    <div>
+      <div class="lab">Next session</div>
+      <div class="sf when">{{ session.when }}</div>
+      <div class="sm dim">{{ session.brief }}</div>
+    </div>
+    <div class="count"><b>{{ session.inDays }}</b><span>days</span></div>
+  </a>
+
+  <a class="card lesson" routerLink="/lesson">
+    <div class="row sp">
+      <div class="lab">Today's lesson · {{ lesson.module }}</div>
+      <span class="sm dim">{{ lesson.items.length }} parts</span>
+    </div>
+    <div class="sf title">{{ lesson.title }}</div>
+    <div class="row prog">
+      <div class="pg"><b [style.width.%]="lesson.progress"></b></div>
+      <span class="sm dim">{{ lesson.progress }}%</span>
+    </div>
+    <div class="sm dim">Pick up at {{ lesson.resumeAt }}</div>
+  </a>
+
+  <section class="card">
+    <div class="row sp">
+      <div class="lab">Today's levers</div>
+      <span class="sm dim">{{ leversDone() }} of {{ coach.commitments().length }} · {{ self.streak }} day streak</span>
+    </div>
+    @for (c of coach.commitments(); track c.id) {
+      <button type="button" class="lever" [class.lever--done]="c.done" (click)="coach.toggleCommitment(c.id)">
+        <span class="chk" [class.chk--on]="c.done">@if (c.done) { <app-coach-icon name="check" [size]="14" /> }</span>
+        <span>{{ c.text }}</span>
+      </button>
+    }
+  </section>
+
+  <a class="card" routerLink="/learn">
+    <div class="row sp">
+      <div class="lab">Your program</div>
+      <span class="sm dim">Week {{ self.week }} of {{ self.ofWeeks }}</span>
+    </div>
+    <div class="strip">
+      @for (m of modules; track m.key) {
+        <span class="seg" [class.seg--done]="m.percent >= 100" [class.seg--now]="m.percent > 0 && m.percent < 100">
+          <b>{{ m.name }}</b>
+          <i>{{ moduleStatus(m) }}</i>
+        </span>
+      }
+    </div>
+  </a>
+
+  <div class="widgets">
+    @if (coach.widgetOn('messages') && unread() > 0) {
+      <a class="card widget" routerLink="/messages">
+        <div class="row sp"><span class="lab">From {{ coach.coachName() }}</span><span class="dot">{{ unread() }}</span></div>
+        <div class="sf w-title">Two notes for you</div>
+        <p class="sm dim">{{ coach.coachName() }} read what you wrote on Tuesday.</p>
+      </a>
+    }
+    @if (coach.widgetOn('wins')) {
+      <a class="card widget" routerLink="/wins">
+        <div class="lab">Wins this week</div>
+        <div class="sf w-title">Your question of the week</div>
+        <p class="sm dim">Three people answered. One of them is you.</p>
+      </a>
+    }
+    @if (coach.widgetOn('practice')) {
+      <a class="card widget" routerLink="/practice">
+        <div class="lab">Practice</div>
+        <div class="sf w-title">Asking for the VP role</div>
+        <p class="sm dim">Five minutes with {{ coach.coachName() }}, then feedback.</p>
+      </a>
+    }
+    @if (coach.widgetOn('exam')) {
+      <a class="card widget" routerLink="/exam">
+        <div class="lab">Mock exam</div>
+        <div class="sf w-title">Five questions, ten minutes</div>
+        <p class="sm dim">Scored, with weak areas to review.</p>
+      </a>
+    }
+    @if (coach.widgetOn('library')) {
+      <a class="card widget" routerLink="/learn">
+        <div class="lab">Library</div>
+        <div class="sf w-title">Worksheets and prompts</div>
+        <p class="sm dim">Everything {{ coach.coachName() }} has shared with you.</p>
+      </a>
+    }
+    <a class="card widget" routerLink="/coach-profile">
+      <div class="lab">Your coach</div>
+      <div class="sf w-title">Meet {{ coach.coachName() }}</div>
+      <p class="sm dim">Ask {{ coach.coachName() }} directly, or book the next session.</p>
+    </a>
+  </div>
+</div>

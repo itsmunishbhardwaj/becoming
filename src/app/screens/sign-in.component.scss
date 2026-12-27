@@ -235,3 +235,34 @@
   line-height: 1.5;
   text-align: center;
 }
+
+
+// ── White-label brand mark and program join ────────────────────────────────
+
+.brand-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 24px;
+}
+
+.join { margin-top: 14px; text-align: center; }
+
+.join-toggle {
+  background: none;
+  border: 0;
+  padding: 6px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--paper-dim);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.join-form { display: flex; flex-direction: column; gap: 8px; }
