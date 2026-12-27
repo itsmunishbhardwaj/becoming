@@ -327,18 +327,18 @@ export async function deleteHomework(id: string): Promise<boolean> {
 
 /** The server's own verdict on every lesson, keyed by lesson id. */
 export async function programState(coachId: string): Promise<Record<string, UnlockState>> {
-  const rows = await rpc<Record<string, Partial<UnlockState> & { unlocks_at?: string }>>('my_program_state', {
-    c: coachId,
-  });
+  const rows = await rpc<
+    Record<string, Partial<UnlockState> & { unlocks_at?: string; after_lesson?: string | null; unlocks_day?: number | null }>
+  >('my_program_state', { c: coachId });
   if (!rows) return {};
   const out: Record<string, UnlockState> = {};
   for (const [id, raw] of Object.entries(rows)) {
     out[id] = {
       unlocked: Boolean(raw.unlocked),
       reason: (raw.reason ?? 'open') as UnlockState['reason'],
-      unlocksAt: raw.unlocks_at ? new Date(raw.unlocks_at) : raw.unlocksAt ? new Date(raw.unlocksAt) : null,
-      afterLessonId: raw.afterLessonId ?? raw.afterLessonId ?? null,
-      daysToWait: raw.daysToWait ?? null,
+      unlocksAt: raw.unlocks_at ? new Date(raw.unlocks_at) : raw.unlocksAt ?? null,
+      afterLessonId: raw.afterLessonId ?? raw.after_lesson ?? null,
+      daysToWait: raw.daysToWait ?? raw.unlocks_day ?? null,
     };
   }
   return out;
@@ -385,11 +385,22 @@ export async function attemptReview(attemptId: string): Promise<AttemptReview | 
   return rpc<AttemptReview>('coach_attempt_review', { t: attemptId });
 }
 
-export async function coachResults(coachId: string): Promise<ClientPage['results'] & { client_id?: string }[]> {
-  const rows = await rpc<
-    { client_id: string; assessment_id: string; title: string; kind: string; attempts: number; best: number | null; last: number | null; weak_topics: string[] | null; at: string | null }[]
-  >('coach_results', { c: coachId });
-  return (rows ?? []) as never;
+export interface CoachResultRow {
+  client_id: string;
+  assessment_id: string;
+  title: string;
+  kind: string;
+  attempts: number;
+  best: number | null;
+  last: number | null;
+  weak_topics: string[] | null;
+  at: string | null;
+}
+
+/** Every client's scores, for the coach's side. */
+export async function coachResults(coachId: string): Promise<CoachResultRow[]> {
+  const rows = await rpc<CoachResultRow[]>('coach_results', { c: coachId });
+  return rows ?? [];
 }
 
 // ── The coach's home and one client's page ─────────────────────────────────
