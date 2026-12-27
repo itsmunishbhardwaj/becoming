@@ -22,11 +22,40 @@ import { SignInComponent }      from './screens/sign-in.component';
 import { ScheduleComponent }    from './cal/schedule.component';
 import { UiKitGalleryComponent } from './ui/ui-kit-gallery.component';
 import { HomeRedirectComponent } from './screens/home-redirect.component';
+// Coaching layer (v2)
+import { CoachShellComponent }        from './shell/coach-shell.component';
+import { CoachDashboardComponent }    from './screens/coach-dashboard.component';
+import { CoachBriefComponent }        from './screens/coach-brief.component';
+import { CoachMessagesComponent }     from './screens/coach-messages.component';
+import { CoachProgramComponent }      from './screens/coach-program.component';
+import { CoachStudioComponent }       from './screens/coach-studio.component';
+import { WelcomeComponent }           from './screens/welcome.component';
+import { ConnectCalendarsComponent }  from './screens/connect-calendars.component';
+import { LessonComponent }            from './screens/lesson.component';
+import { QuizComponent }              from './screens/quiz.component';
+import { PracticeComponent }          from './screens/practice.component';
+import { WinsComponent }              from './screens/wins.component';
+import { PromiseComponent }           from './screens/promise.component';
 
 export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
   { path: 'ui-kit',  component: UiKitGalleryComponent },
   { path: 'link',    component: WaLinkComponent },
+  // Client onboarding from the coach: a welcome, then connecting calendars.
+  { path: 'start',   component: WelcomeComponent, canActivate: [authGuard] },
+  // The coach's own web app: home, clients, messages, program, make it yours.
+  {
+    path: 'coach',
+    component: CoachShellComponent,
+    canActivate: [authGuard],
+    children: [
+      { path: '',               component: CoachDashboardComponent, pathMatch: 'full' },
+      { path: 'clients/:id',    component: CoachBriefComponent },
+      { path: 'messages',       component: CoachMessagesComponent },
+      { path: 'program',        component: CoachProgramComponent },
+      { path: 'studio',         component: CoachStudioComponent },
+    ],
+  },
   {
     path: '',
     component: NavShellComponent,
@@ -54,6 +83,14 @@ export const routes: Routes = [
       { path: 'insights',       component: InsightsComponent },
       { path: 'review',         component: ReviewComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },
+      // Coaching layer screens the client reaches from inside the app.
+      { path: 'connect',        component: ConnectCalendarsComponent },
+      { path: 'lesson',         component: LessonComponent },
+      { path: 'lesson/:id',     component: LessonComponent },
+      { path: 'quiz',           component: QuizComponent },
+      { path: 'practice',       component: PracticeComponent },
+      { path: 'wins',           component: WinsComponent },
+      { path: 'promise',        component: PromiseComponent },
       { path: 'onboard',        component: OnboardComponent },
       { path: 'settings',       component: SettingsComponent },
       { path: '**',             redirectTo: 'calendar' },

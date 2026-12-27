@@ -1,0 +1,66 @@
+<div class="program">
+  <header class="row sp head">
+    <div>
+      <h1>{{ coach.programName() }}, {{ self.ofWeeks }} weeks</h1>
+      <p class="dim lead">
+        <span class="b ink">{{ coach.programCourseCount() }} courses, {{ coach.programVideoCount() }} videos.</span>
+        Drag to reorder. Changes reach your clients' calendars.
+      </p>
+    </div>
+    <div class="row actions">
+      <span class="chip upload">Upload videos</span>
+      <button type="button" class="pill">Publish changes</button>
+    </div>
+  </header>
+
+  <div class="modules">
+    @for (m of coach.program(); track m.key; let i = $index) {
+      <div class="module" [style.background]="m.tint">
+        <div class="module-head">
+          <h2>{{ m.name }}</h2>
+          <div class="sm blurb">{{ m.blurb }}</div>
+          <div class="row sp sm meta">
+            <span class="dim">{{ m.weeks }}</span>
+            <span class="b">{{ videos(m) }} videos</span>
+          </div>
+        </div>
+
+        @for (c of m.courses; track c.title; let j = $index) {
+          <div class="course">
+            <span class="badge" [style.background]="colorFor(i)">
+              <app-coach-icon name="play" [size]="15" [filled]="true" />
+            </span>
+            <span class="course-text">
+              <span class="dim tiny">Course {{ j + 1 }}</span>
+              <span class="b course-title">{{ c.title }}</span>
+              <span class="tiny">{{ c.videos }} videos</span>
+            </span>
+          </div>
+        }
+
+        <div class="sm extras">Plus {{ m.extras }}</div>
+        <button type="button" class="sm b add">+ Add a course</button>
+      </div>
+    }
+  </div>
+
+  <div class="card row sp switches">
+    <span class="b">Switch on for this program</span>
+    <span class="row switch-row">
+      @for (s of coach.switches(); track s.key) {
+        <button
+          type="button"
+          class="chip"
+          [class.chip--affirm]="s.on"
+          (click)="coach.toggleSwitch(s.key)"
+          [attr.aria-pressed]="s.on"
+        >
+          @if (s.on) {
+            <app-coach-icon name="check" [size]="14" />
+          }
+          {{ s.label }}
+        </button>
+      }
+    </span>
+  </div>
+</div>

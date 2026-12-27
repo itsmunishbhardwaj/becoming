@@ -9,6 +9,14 @@
          {{ threeDay() ? 'Full week' : '3 days' }}
        </button>
      </div>
+     <div class="w-coachbar">
+       <span class="row w-coachbar-who">
+         <app-coach-icon name="chat" [size]="16" />
+         <span class="sm"><b class="b">{{ coach.coachLabel() }}</b> \u00b7 {{ self.todayLine }} You've got this.</span>
+       </span>
+       <a class="w-coachbar-link" routerLink="/lesson">Today's lesson</a>
+     </div>
+
      <div class="w-x" #weekX [class.w-x--3d]="threeDay()">
 
       <!-- Column headers -->
@@ -89,6 +97,19 @@
                   <span class="w-event-name">{{ goalById(e.goalId)?.name ?? e.verb }}</span>
                   @if (e.durationMin) {
                     <span class="w-event-dur">{{ e.durationMin }}m</span>
+                  }
+                </div>
+              }
+
+              @for (ce of coachEventsFor(day.iso); track ce.id) {
+                <div class="w-coach"
+                     [style.top.px]="coachTop(ce)"
+                     [style.height.px]="coachHeight(ce)"
+                     [style.background]="coachColor(ce)"
+                     [title]="ce.title + (ce.detail ? ' \u00b7 ' + ce.detail : '')">
+                  <span class="w-slot-name">{{ ce.title }}</span>
+                  @if (ce.detail) {
+                    <span class="w-event-dur">{{ ce.detail }}</span>
                   }
                 </div>
               }

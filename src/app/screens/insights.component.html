@@ -3,8 +3,34 @@
 
     <div class="insights-head">
       <h1 class="insights-h1">Insights</h1>
-      <a routerLink="/review" class="review-link">Weekly review →</a>
+      <span class="insights-links">
+        <a routerLink="/wins" class="review-link">Wins →</a>
+        <a routerLink="/review" class="review-link">Weekly review →</a>
+      </span>
     </div>
+
+    <!-- The coach's note about what the client actually did -->
+    <div class="coach-note">
+      <app-coach-avatar [name]="coach.coachName()" [size]="44" />
+      <div>
+        <div class="b">{{ coach.coachLabel() }}</div>
+        {{ coachNote }}
+      </div>
+    </div>
+
+    <!-- Since the last session -->
+    <app-ui-card class="since-card">
+      <div class="section-kicker">Since your last session</div>
+      @for (row of sinceLast; track row.label) {
+        <div class="since-row">
+          <div class="since-line">
+            <span>{{ row.label }}</span>
+            <span class="b">{{ row.value }}</span>
+          </div>
+          <div class="since-track"><b [style.width.%]="row.percent"></b></div>
+        </div>
+      }
+    </app-ui-card>
 
     @if (evidence().length > 0) {
       <app-ui-card class="evidence-card">

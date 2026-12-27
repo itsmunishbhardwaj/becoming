@@ -9,6 +9,8 @@ import { PlanComponent } from './plan.component';
 import { ChatService, type ChatMessage } from '../services/chat.service';
 import { StoreService } from '../services/store.service';
 import { AuthService } from '../services/auth.service';
+import { CoachService } from '../services/coach.service';
+import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { goalColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
 import type { Goal, Contract } from '../core/types';
@@ -16,13 +18,14 @@ import type { Goal, Contract } from '../core/types';
 @Component({
   selector: 'app-coach-carter',
   standalone: true,
-  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent],
+  imports: [RouterLink, FormsModule, UiCardComponent, UiButtonComponent, PlanComponent, CoachAvatarComponent],
   templateUrl: './coach-carter.component.html',
   styleUrl: './coach-carter.component.scss',
 })
 export class CoachCarterComponent implements OnInit {
   readonly store = inject(StoreService);
   readonly auth  = inject(AuthService);
+  readonly coach = inject(CoachService);
   private readonly chat = inject(ChatService);
 
   @ViewChild('chatLog', { static: false })

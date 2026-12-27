@@ -1,0 +1,57 @@
+<div class="brief">
+  <header class="row sp head">
+    <div class="row who">
+      <span class="ini big" [style.background]="color()">{{ initials() }}</span>
+      <div>
+        <h1>{{ person().name }}, {{ brief.when }}</h1>
+        <p class="dim">{{ brief.week }}, {{ brief.role }}</p>
+      </div>
+    </div>
+    <a class="pill" routerLink="/coach/messages">Send a note</a>
+  </header>
+
+  <div class="cols">
+    <div>
+      <div class="card rows">
+        <div class="lab rows-lab">Since you last met</div>
+        @for (row of brief.rows; track row.label) {
+          <div class="row row--top data-row">
+            <span class="b label">{{ row.label }}</span>
+            <span class="text">{{ row.text }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="card start">
+        <div class="lab">A place to start</div>
+        <p class="sf question">{{ brief.question }}</p>
+      </div>
+    </div>
+
+    <div class="card side">
+      <div class="lab">Two weeks of check-ins</div>
+      <div class="checks">
+        @for (day of brief.checkins; track $index) {
+          <div [class.done]="day === 1">
+            <span class="chk box">
+              <app-coach-icon name="check" [size]="19" />
+            </span>
+          </div>
+        }
+      </div>
+
+      <div class="lab program-lab">Program</div>
+      @for (m of modules; track m.key; let i = $index) {
+        <div class="prog">
+          <div class="row sp sm">
+            <span>{{ m.name }}</span>
+            <span class="b">{{ m.percent }}%</span>
+          </div>
+          <div class="pg bar"><b [style.width.%]="m.percent" [style.background]="moduleColor(i)"></b></div>
+        </div>
+      }
+
+      <p class="sm dim privacy">{{ brief.privacy }}</p>
+    </div>
+  </div>
+</div>

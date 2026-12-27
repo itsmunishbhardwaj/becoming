@@ -224,3 +224,38 @@
 }
 
 .evidence-mark--violation { color: #c0392b; }
+
+// ── Coaching layer: the coach's note and the last session ───────────────────
+.coach-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--coach-brand-soft, #F3F5F7);
+  border: 1px solid var(--paper-line);
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.since-card { margin-bottom: 14px; }
+
+.since-row { margin-top: 13px; }
+
+.since-line { display: flex; justify-content: space-between; }
+
+.since-track {
+  margin-top: 6px;
+  height: 6px;
+  border-radius: 9px;
+  background: var(--paper-line);
+  overflow: hidden;
+}
+
+.since-track b {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--coach-brand, #06344F);
+}
+
+.insights-links { display: inline-flex; gap: 14px; align-items: center; }

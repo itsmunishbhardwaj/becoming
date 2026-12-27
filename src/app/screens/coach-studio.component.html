@@ -1,0 +1,102 @@
+<div class="studio">
+  <h1>Make it yours</h1>
+  <p class="dim lead">Your clients see changes as soon as you publish.</p>
+
+  <div class="cols">
+    <div>
+      <div class="card row identity">
+        <app-coach-avatar [name]="coach.coachName()" [size]="70" />
+        <div>
+          <div class="lab">Your coach is called</div>
+          <div class="sf name">Coach {{ coach.coachName() }}</div>
+        </div>
+      </div>
+
+      <div class="row pair">
+        <div class="card color-card">
+          <div class="lab">Your colour</div>
+          <div class="row swatches">
+            @for (c of coach.colors; track c) {
+              <button
+                type="button"
+                class="sw"
+                [class.sw--sel]="c === coach.color()"
+                [style.background]="c"
+                [attr.aria-label]="'Use colour ' + c"
+                (click)="pick(c)"
+              ></button>
+            }
+          </div>
+        </div>
+
+        <div class="card tone-card">
+          <div class="lab">How you sound</div>
+          <div class="row sm tone-row">
+            <span class="end">Warm</span>
+            <input class="slider" type="range" min="0" max="100" [value]="coach.tone().warm"
+                   (input)="setWarm($any($event.target).value)" aria-label="Warm to direct" />
+            <span class="end">Direct</span>
+          </div>
+          <div class="row sm tone-row">
+            <span class="end">Playful</span>
+            <input class="slider" type="range" min="0" max="100" [value]="coach.tone().playful"
+                   (input)="setPlayful($any($event.target).value)" aria-label="Playful to serious" />
+            <span class="end">Serious</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="lab">Phrases you always use</div>
+        <div class="phrases">
+          @for (p of coach.phrases(); track p) {
+            <span class="chip">{{ p }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="lab learned-lab">What it has learned from you</div>
+        @for (l of coach.learned(); track l.label; let i = $index) {
+          <div class="row sp learned" [class.learned--first]="i === 0">
+            <span>{{ l.label }}</span>
+            <span class="dim sm">{{ l.meta }}</span>
+          </div>
+        }
+      </div>
+
+      <p class="sm dim disclaimer">
+        It never gives medical, legal or therapy advice. Those questions come to you.
+      </p>
+    </div>
+
+    <aside class="preview" aria-label="How the client app looks">
+      <div class="phone">
+        <div class="stat"><span>7:30</span><i></i></div>
+        <div class="scr">
+          <div class="row sp chat-head">
+            <div class="row chat-who">
+              <app-coach-avatar [name]="coach.coachName()" [size]="38" />
+              <span class="chat-name">Coach {{ coach.coachName() }}</span>
+            </div>
+            <div class="row chat-icons dim">
+              <app-coach-icon name="cal" [size]="19" />
+              <app-coach-icon name="goal" [size]="19" />
+              <app-coach-icon name="doc" [size]="19" />
+            </div>
+          </div>
+          <div class="msg msg--ai">Good morning, {{ self.name }}. Big meeting at 10. What is the one point you want them to remember?</div>
+          <div class="msg msg--me">Help me find it</div>
+          <div class="msg msg--ai">Let's find it. If they forget everything else, what should they do differently afterward?</div>
+        </div>
+        <div class="nav">
+          <span><app-coach-icon name="cal" [size]="20" />Cal</span>
+          <span><app-coach-icon name="goal" [size]="20" />Goals</span>
+          <span><app-coach-icon name="book" [size]="20" />Journal</span>
+          <span><app-coach-icon name="todo" [size]="20" />To-do</span>
+          <span class="on"><app-coach-icon name="chat" [size]="20" />{{ coach.coachName() }}</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

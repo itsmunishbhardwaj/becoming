@@ -279,3 +279,40 @@ $gutter: 56px;
   .w-x--3d .w-head, .w-x--3d .w-allday, .w-x--3d .w-scroll { min-width: 0; }
   .w-x--3d .w-colhead, .w-x--3d .w-allday-cell, .w-x--3d .w-daycol { min-width: 0; }
 }
+
+// ── Coaching layer: items from the coach in the client's week ───────────────
+.w-coachbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--coach-brand-soft, #F3F5F7);
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  padding: 6px 8px 6px 14px;
+  margin-bottom: 12px;
+}
+
+.w-coachbar-who { gap: 8px; }
+
+.w-coachbar-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--coach-brand, #06344F);
+  text-decoration: none;
+  background: #fff;
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+.w-coach {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  border-radius: 5px;
+  padding: 3px 6px;
+  overflow: hidden;
+  z-index: 1;
+}

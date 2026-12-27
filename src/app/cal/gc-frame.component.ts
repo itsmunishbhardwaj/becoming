@@ -9,6 +9,8 @@ import { CalUiService } from './cal-ui.service';
 import { addDaysLocalISO, todayLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
 import type { Goal } from '../core/types';
+import { CoachService } from '../services/coach.service';
+import { CoachIconComponent } from '../coach/coach-icon.component';
 
 export type CalView = 'day' | 'week' | 'month' | 'year' | 'schedule';
 
@@ -51,7 +53,7 @@ function sundayOf(iso: string): string {
 @Component({
   selector: 'app-gc-frame',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, CoachIconComponent],
   templateUrl: './gc-frame.component.html',
   styleUrl: './gc-frame.component.scss',
 })
@@ -59,6 +61,7 @@ export class GcFrameComponent implements OnInit {
   private router = inject(Router);
   private bp = inject(BreakpointObserver);
   readonly ui = inject(CalUiService);
+  readonly coach = inject(CoachService);
 
   readonly view = input.required<CalView>();
   readonly anchorISO = input.required<string>();

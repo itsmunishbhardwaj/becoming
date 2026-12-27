@@ -8,6 +8,9 @@ import { UiCardComponent } from '../ui/card.component';
 import { UiButtonComponent } from '../ui/button.component';
 import { UiEmptyStateComponent } from '../ui/empty-state.component';
 import { StoreService } from '../services/store.service';
+import { CoachService } from '../services/coach.service';
+import { CoachAvatarComponent } from '../coach/coach-avatar.component';
+import { JOURNAL_PROMPT } from '../core/coach';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
@@ -36,13 +39,15 @@ interface DraftData {
 @Component({
   selector: 'app-journal',
   standalone: true,
-  imports: [FormsModule, RouterLink, UiCardComponent, UiButtonComponent, UiEmptyStateComponent],
+  imports: [FormsModule, RouterLink, UiCardComponent, UiButtonComponent, UiEmptyStateComponent, CoachAvatarComponent],
   templateUrl: './journal.component.html',
   styleUrl: './journal.component.scss',
 })
 export class JournalComponent implements OnInit {
   private route   = inject(ActivatedRoute);
   private store   = inject(StoreService);
+  readonly coach  = inject(CoachService);
+  readonly coachPrompt = JOURNAL_PROMPT;
   private destroy = inject(DestroyRef);
 
   readonly PROMPTS = PROMPTS;

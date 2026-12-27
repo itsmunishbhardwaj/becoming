@@ -1,0 +1,61 @@
+:host { display: block; }
+
+.coach-web {
+  min-height: 100vh;
+  background: var(--paper-bg);
+}
+
+.hd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 24px;
+  background: var(--paper-panel);
+  border-bottom: 1px solid var(--paper-line);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.logo {
+  font-family: var(--font-serif, 'Fraunces', Georgia, serif);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+  margin-right: 26px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+.tab {
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: #777;
+  text-decoration: none;
+}
+
+.tab--on {
+  background: #DFDFDF;
+  color: var(--paper-ink);
+  font-weight: 500;
+}
+
+.profile { margin-left: auto; text-decoration: none; }
+
+.main {
+  padding: 28px 56px 64px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .hd { height: auto; padding: 10px 14px; flex-wrap: wrap; }
+  .logo { margin-right: 12px; }
+  .main { padding: 18px 16px 48px; }
+}

@@ -1,0 +1,21 @@
+:host { display: block; }
+
+.quiz {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 14px 20px 28px;
+}
+
+.back { gap: 4px; color: var(--paper-dim); text-decoration: none; }
+
+.progress { gap: 12px; }
+
+.progress .pg { flex: 1; }
+
+h1 { font-size: 26px; margin-top: 26px; }
+
+.options { margin-top: 14px; }
+
+.feedback { margin-top: 18px; gap: 12px; }
+
+.next { margin-top: 18px; text-decoration: none; }

@@ -1,0 +1,65 @@
+<div class="messages">
+  <h1>Messages</h1>
+
+  <div class="cols">
+    <div>
+      <div class="lab">Who is this for?</div>
+      @for (g of coach.groups(); track g.id) {
+        <button
+          type="button"
+          class="card group"
+          [class.group--on]="g.id === coach.activeGroupId()"
+          (click)="select(g.id)"
+        >
+          <div class="row sp">
+            <span class="b">{{ g.label }}</span>
+            <span class="sf count">{{ g.count }}</span>
+          </div>
+          <span class="sm dim">{{ g.who }}</span>
+        </button>
+      }
+
+      <div class="lab saved-lab">Saved messages</div>
+      @for (s of saved; track s) {
+        <div class="saved">{{ s }}</div>
+      }
+    </div>
+
+    <div class="card composer">
+      <div class="row">
+        <app-coach-avatar [name]="coach.coachName()" [size]="44" />
+        <div>
+          <span class="b">From you</span>
+          <br />
+          <span class="sm dim">{{ audience() }}</span>
+        </div>
+      </div>
+
+      <textarea
+        class="body"
+        [value]="draft()"
+        (input)="edit($any($event.target).value)"
+        aria-label="Message body"
+        rows="7"
+      ></textarea>
+
+      <div class="row hint">
+        <span class="text">
+          <span class="b">Suggested from your own words.</span>
+          Change anything you like. Nothing goes out until you send it.
+        </span>
+        <button type="button" class="chip" (click)="tryAnother()">Try another</button>
+      </div>
+
+      <div class="row sp foot">
+        <span class="row when">
+          <span class="chip"><app-coach-icon name="cal" [size]="15" />Tomorrow, 7:30 AM</span>
+          <span class="dim sm">Everyone's own time zone</span>
+        </span>
+        <button type="button" class="pill" (click)="schedule()">
+          {{ coach.scheduled() ? 'Scheduled' : 'Schedule' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

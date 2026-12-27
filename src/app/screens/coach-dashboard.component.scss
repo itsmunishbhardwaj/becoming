@@ -1,0 +1,99 @@
+:host { display: block; }
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--coach-brand);
+  color: #fff;
+  border-radius: 20px;
+  padding: 20px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.blob { position: absolute; border-radius: 50%; opacity: 0.22; }
+.blob--a { width: 190px; height: 190px; background: #A8BEE8; right: 210px; top: -120px; }
+.blob--b { width: 190px; height: 190px; background: #EBC3A0; right: -40px; bottom: -130px; }
+
+.hero-inner { position: relative; gap: 18px; }
+
+h1 { font-size: 32px; }
+
+.sub { opacity: 0.88; font-size: 16px; }
+
+.hero-cta {
+  position: relative;
+  background: #fff;
+  color: var(--coach-brand);
+  text-decoration: none;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.stat { border-radius: 16px; padding: 12px 18px; }
+
+.stat-value { font-size: 36px; }
+
+.row-3 {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr 0.86fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.row-2 {
+  display: grid;
+  grid-template-columns: 1.12fr 1.9fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+h2 { font-size: 20px; margin-bottom: 6px; }
+
+.who { flex: 1; display: flex; flex-direction: column; line-height: 1.3; }
+
+a.li { text-decoration: none; color: inherit; padding: 10px 0; }
+
+.chart { width: 100%; height: auto; margin-top: 6px; }
+
+.session { padding: 9px 0; }
+
+.time { width: 44px; }
+
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+
+.foot { margin-top: 4px; }
+
+.where-row { margin-top: 7px; gap: 10px; }
+
+.where-name { width: 104px; }
+
+.where-track { flex: 1; }
+
+.where-track i { display: block; height: 13px; border-radius: 5px; }
+
+.where-count { width: 14px; text-align: right; }
+
+.heard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.heard-card { border-radius: 14px; padding: 14px; }
+
+.heard-action { margin-top: 9px; text-decoration: underline; }
+
+@media (max-width: 1100px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .row-3, .row-2, .heard { grid-template-columns: 1fr; }
+}

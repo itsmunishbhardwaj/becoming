@@ -5,7 +5,10 @@
     @if (view() === 'main') {
       <div class="chat-page">
         <header class="chat-top">
-          <div class="chat-title">Coach Carter</div>
+          <div class="row chat-title coach-title">
+            <app-coach-avatar [name]="coach.coachName()" [size]="30" />
+            <span>{{ coach.coachLabel() }}</span>
+          </div>
           <div class="chat-tools">
             <button type="button" class="tool-btn" (click)="openSheet('plans')" aria-label="Plans" title="Plans">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
@@ -41,6 +44,25 @@
               <div class="chat-msg"><div class="chat-bubble chat-bubble--typing">Carter is typing…</div></div>
             }
           </div>
+        </div>
+
+        <div class="coach-ask">
+          <div class="row coach-ask-chips">
+            <button type="button" class="coach-chip coach-chip--me" (click)="quick('Practice it with me')" [disabled]="chatBusy()">
+              Practice it with me
+            </button>
+            <button type="button" class="coach-chip coach-chip--me" (click)="quick('Remind me at 9:50')" [disabled]="chatBusy()">
+              Remind me at 9:50
+            </button>
+          </div>
+          <a class="coach-ask-row" routerLink="/practice">
+            <app-coach-avatar [name]="coach.coachName()" [size]="32" />
+            <span class="coach-ask-text">
+              <span class="b">Ask {{ coach.coachName() }} directly</span>
+              <span class="coach-ask-sub">Goes to her, not the AI</span>
+            </span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </a>
         </div>
 
         <div class="composer-area">
@@ -156,6 +178,7 @@
             </div>
             <div class="contract-row-actions">
               <app-ui-button variant="ghost" size="sm" (click)="openRead(goalContract()!)">Read</app-ui-button>
+              <a class="contract-promise" routerLink="/promise">The promise →</a>
               <app-ui-button variant="ghost" size="sm" (click)="retireContract(goalContract()!)">Retire</app-ui-button>
             </div>
            </div>

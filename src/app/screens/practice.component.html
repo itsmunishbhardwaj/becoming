@@ -1,0 +1,39 @@
+<div class="coach-layer practice" [style.--coach-brand]="coach.color()">
+  <a class="row back" routerLink="/coach-carter">
+    <app-coach-icon name="left" [size]="18" />Coach
+  </a>
+
+  <section class="panel">
+    <div class="sm kicker">Practice with me</div>
+    <h1>{{ practice.title }}</h1>
+    <div class="row chips">
+      @for (chip of practice.chips; track chip) {
+        <span class="sm chip-tag">{{ chip }}</span>
+      }
+    </div>
+  </section>
+
+  @for (line of practice.lines; track $index) {
+    <div class="msg" [class.msg--ai]="line.who === 'coach'" [class.msg--me]="line.who === 'me'">
+      {{ line.text }}
+    </div>
+  }
+
+  <div class="card card--affirm mt feedback">
+    <div class="row head">
+      <app-coach-avatar [name]="coach.coachName()" [size]="36" />
+      <span class="b">{{ practice.feedback }}</span>
+    </div>
+    @for (score of practice.scores; track score.label) {
+      <div class="score">
+        <div class="row sp sm">
+          <span>{{ score.label }}</span>
+          <span class="b">{{ score.verdict }}</span>
+        </div>
+        <div class="pg track"><b [style.width.%]="score.percent"></b></div>
+      </div>
+    }
+  </div>
+
+  <button type="button" class="pill w again" (click)="coach.resetQuiz()">Run it again</button>
+</div>

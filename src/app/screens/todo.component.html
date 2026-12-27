@@ -26,6 +26,26 @@
       <p class="loading-text">Loading…</p>
     } @else {
 
+      <!-- ── From the coach: today's lesson and commitments ────────────────── -->
+      <app-ui-card [level]="2" class="coach-card">
+        <span class="coach-kicker">From {{ coach.coachLabel() }}</span>
+        <a class="coach-lesson" routerLink="/lesson">
+          <span class="coach-thumb"><app-coach-icon name="play" [size]="14" [filled]="true" /></span>
+          <span class="coach-lesson-text">
+            <span class="b">{{ lesson.title }}</span>
+            <span class="sm dim">Today's lesson, 4 minutes</span>
+          </span>
+        </a>
+        <div class="coach-commitments">
+          @for (c of coach.commitments(); track c.id) {
+            <button type="button" class="coach-commit" [class.coach-commit--done]="c.done" (click)="coach.toggleCommitment(c.id)">
+              <span class="coach-tick"><app-coach-icon name="check" [size]="13" /></span>
+              <span class="coach-commit-text">{{ c.text }}</span>
+            </button>
+          }
+        </div>
+      </app-ui-card>
+
       <!-- ── Carry forward banner ──────────────────────────────────────────── -->
       @if (carryTasks().length > 0) {
         <app-ui-card [level]="2" class="carry-card">

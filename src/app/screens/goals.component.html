@@ -19,6 +19,27 @@
   <!-- Main -->
   <main class="home-main">
 
+    <!-- The coach's framework: goals grouped by the modules they belong to -->
+    <section class="epicc">
+      <div class="epicc-card">
+        <div class="epicc-label">{{ coach.programName() }} with {{ coach.coachName() }}</div>
+        @for (m of coach.modules(); track m.key; let i = $index) {
+          <div class="epicc-module" [class.epicc-module--first]="i === 0">
+            <div class="row sp">
+              <span class="row epicc-name">
+                <i [style.background]="catColor(COACH_CATS[i % COACH_CATS.length])"></i>
+                <span class="b">{{ m.name }}</span>
+              </span>
+              <span class="sm dim">{{ moduleStatus(m) }}</span>
+            </div>
+            <div class="sm dim epicc-blurb">{{ m.blurb }}</div>
+            <div class="epicc-track"><b [style.width.%]="m.percent" [style.background]="catColor(COACH_CATS[i % COACH_CATS.length])"></b></div>
+          </div>
+        }
+        <a class="epicc-cta" routerLink="/lesson">Continue: lesson 3 of 5</a>
+      </div>
+    </section>
+
     @if (activeInsight()) {
       <div class="insight-wrap">
         <app-insight-card
