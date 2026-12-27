@@ -18,8 +18,11 @@
             </div>
             <p class="sm dim">{{ m.blurb }} · {{ m.weeks }}</p>
             <div class="pg"><b [style.width.%]="m.percent"></b></div>
-            @if (m.percent === 0) {
-              <p class="sm dim open">Opens {{ m.weeks.toLowerCase() }}</p>
+            @if (!lockFor(m.key).open) {
+              <p class="sm dim open">{{ lockFor(m.key).line }}</p>
+            }
+            @if (lockFor(m.key).open && quizFor(m.key); as quizId) {
+              <a class="sm b quiz-link" [routerLink]="['/quiz', quizId]">Module quiz</a>
             }
           </div>
         </li>
@@ -32,20 +35,33 @@
       <div class="lab">Now · {{ lesson().module }}</div>
       <span class="sm dim">{{ lesson().progress }}% watched</span>
     </div>
-    <a class="lesson" routerLink="/lesson">
-      <span class="play"><app-coach-icon name="play" [size]="22" [filled]="true" /></span>
-      <span class="lbody">
-        <span class="b">{{ lesson().title }}</span>
-        <span class="sm dim">{{ lesson().meta }}</span>
-      </span>
-    </a>
-    @if (live()) {
-      <button type="button" class="pill pill--light mt" (click)="markDone()">Mark this lesson done</button>
+    @if (locked()) {
+      <div class="lesson">
+        <span class="play play--locked"><app-coach-icon name="check" [size]="20" /></span>
+        <span class="lbody">
+          <span class="b">{{ lesson().title }}</span>
+          <span class="sm dim">{{ lockedLine() }}</span>
+        </span>
+      </div>
+      <p class="sm dim mt">
+        This lesson opens {{ lockedLine().toLowerCase() }}. Everything before it is yours now.
+      </p>
+    } @else {
+      <a class="lesson" [routerLink]="lessonHref()">
+        <span class="play"><app-coach-icon name="play" [size]="22" [filled]="true" /></span>
+        <span class="lbody">
+          <span class="b">{{ lesson().title }}</span>
+          <span class="sm dim">{{ lesson().meta }}</span>
+        </span>
+      </a>
+      @if (live()) {
+        <button type="button" class="pill pill--light mt" (click)="markDone()">Mark this lesson done</button>
+      }
     }
     <div class="list">
       @for (item of lesson().items; track item.title) {
         @if (item.kind === 'quiz') {
-          <a class="li" routerLink="/quiz">
+          <a class="li" [routerLink]="['/quiz']">
             <span class="chk"><app-coach-icon name="check" [size]="14" /></span>
             <span class="name">{{ item.title }}</span>
             <span class="sm dim">{{ item.meta }}</span>
