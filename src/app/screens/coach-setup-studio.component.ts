@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRAND_COLORS, MORNING, WIDGETS, widgetCount } from '../core/brand';
@@ -57,6 +58,7 @@ interface Knowledge {
 })
 export class CoachSetupStudioComponent {
   readonly coach = inject(CoachService);
+  readonly data = inject(CoachDataService);
   readonly steps = STEPS;
   readonly colors = BRAND_COLORS;
   readonly widgetList = WIDGETS;
@@ -67,6 +69,18 @@ export class CoachSetupStudioComponent {
   readonly step = signal<string>('brand');
   readonly saved = signal(false);
   readonly copied = signal(false);
+
+  constructor() {
+    // A coach who already has a tenant sees their saved brand here, not the
+    // sample one: the studio opens on what is actually in their account.
+    void this.data.ensureLoaded();
+  }
+
+  /** Write the studio to the coach's tenant: brand, profile, program, exam. */
+  async saveToAccount(): Promise<void> {
+    if (!this.coach.profile()) this.saveDetails();
+    await this.data.saveTenant();
+  }
 
   readonly details = signal<DraftDetails>(this.toDraft(this.coach.profile()));
   readonly avoid = signal<string[]>(['medical advice', 'legal advice', 'promises about promotions']);

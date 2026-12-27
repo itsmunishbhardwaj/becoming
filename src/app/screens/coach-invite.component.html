@@ -17,6 +17,18 @@
     <button type="button" class="pill w accept" (click)="accept()">Use {{ c.name }} as my coach</button>
     <a class="skip" routerLink="/goals">Not now</a>
     <a class="other" routerLink="/coach-setup">This is not my coach, or I want to add someone else</a>
+  <section class="join">
+    <div class="lab">Have a join code?</div>
+    <input class="input" type="text" placeholder="EPICC-2027" [value]="code()"
+           (input)="onCode($any($event.target).value)" />
+    <button type="button" class="pill w mt" [disabled]="!code().trim() || joining()" (click)="join()">
+      {{ joining() ? 'Joining…' : 'Join this program' }}
+    </button>
+    @if (data.status(); as line) {
+      <p class="sm dim mt">{{ line }}</p>
+    }
+  </section>
+
   } @else {
     <h1>This link is incomplete</h1>
     <p class="dim lead">
@@ -25,5 +37,17 @@
     </p>
     <a class="pill w accept" routerLink="/coach-setup">Add your coach another way</a>
     <a class="skip" routerLink="/goals">Not now</a>
+  <section class="join">
+    <div class="lab">Have a join code?</div>
+    <input class="input" type="text" placeholder="EPICC-2027" [value]="code()"
+           (input)="onCode($any($event.target).value)" />
+    <button type="button" class="pill w mt" [disabled]="!code().trim() || joining()" (click)="join()">
+      {{ joining() ? 'Joining…' : 'Join this program' }}
+    </button>
+    @if (data.status(); as line) {
+      <p class="sm dim mt">{{ line }}</p>
+    }
+  </section>
+
   }
 </div>

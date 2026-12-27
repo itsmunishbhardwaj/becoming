@@ -2,8 +2,8 @@
   @switch (phase()) {
     @case ('intro') {
       <a class="row back" routerLink="/learn"><app-coach-icon name="left" [size]="18" />Learn</a>
-      <h1>{{ exam.title }}</h1>
-      <p class="dim">{{ exam.questions.length }} questions · {{ exam.minutes }} minutes · {{ exam.passMark }}% to pass</p>
+      <h1>{{ exam().title }}</h1>
+      <p class="dim">{{ exam().questions.length }} questions · {{ exam().minutes }} minutes · {{ exam().passMark }}% to pass</p>
 
       <section class="card mt">
         <div class="lab">Before you start</div>
@@ -23,15 +23,15 @@
 
     @case ('exam') {
       <div class="row sp sticky">
-        <span class="sm b">{{ answered() }} of {{ exam.questions.length }} answered</span>
+        <span class="sm b">{{ answered() }} of {{ exam().questions.length }} answered</span>
         <span class="clock" [class.clock--low]="seconds() < 60">{{ clock() }}</span>
       </div>
 
-      @for (q of exam.questions; track q.question; let i = $index) {
+      @for (q of exam().questions; track q.question; let i = $index) {
         <section class="card q">
           <div class="row sp">
             <span class="lab">{{ q.topic }}</span>
-            <span class="sm dim">{{ i + 1 }} of {{ exam.questions.length }}</span>
+            <span class="sm dim">{{ i + 1 }} of {{ exam().questions.length }}</span>
           </div>
           <p class="sf">{{ q.question }}</p>
           @for (option of q.options; track option; let o = $index) {
@@ -51,7 +51,7 @@
 
       <section class="card mt">
         <div class="lab">By question</div>
-        @for (q of exam.questions; track q.question; let i = $index) {
+        @for (q of exam().questions; track q.question; let i = $index) {
           <div class="row res" [class.res--bad]="answers()[i] !== q.correct">
             <span class="mark">@if (answers()[i] === q.correct) { <app-coach-icon name="check" [size]="14" /> } @else { <app-coach-icon name="left" [size]="14" /> }</span>
             <div>
@@ -71,6 +71,12 @@
           <p class="sm">{{ weak().join(', ') }}. Two of those lessons are in this week's module.</p>
           <a class="pill pill--light mt" routerLink="/learn">Open the lessons</a>
         </section>
+      }
+
+      @if (saved() === 'saved') {
+        <p class="sm dim mt">Your score is saved. {{ coach.coachName() }} sees it on your page.</p>
+      } @else if (saved() === 'failed') {
+        <p class="sm dim mt">The score stayed on this device; it did not save.</p>
       }
 
       <button type="button" class="pill w mt" (click)="retake()">Take it again</button>

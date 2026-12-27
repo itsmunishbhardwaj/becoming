@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import {
   CHECKIN_GOAL,
@@ -37,18 +38,26 @@ const y = (n: number) => BASE_Y - (n - MID) * PER_DAY;
 })
 export class CoachDashboardComponent {
   readonly coach = inject(CoachService);
+  readonly data = inject(CoachDataService);
   readonly needsYou = NEEDS_YOU;
   readonly sessions = TODAY_SESSIONS;
   readonly where = WHERE_PEOPLE_ARE;
   readonly heard = HEARD_THIS_WEEK;
-  readonly total = CLIENT_TOTAL;
+  constructor() {
+    void this.data.ensureLoaded();
+  }
 
-  readonly stats = [
-    { value: String(CLIENT_TOTAL), label: 'active clients', tint: '#DCE6FB' },
+  /** The coach's own clients once their tenant exists; the sample count until then. */
+  readonly live = computed(() => this.data.isCoach() && this.data.clients().length > 0);
+  readonly clients = computed(() => this.data.clients());
+  readonly total = computed(() => (this.live() ? this.data.clients().length : CLIENT_TOTAL));
+
+  readonly stats = computed(() => [
+    { value: String(this.total()), label: this.live() ? 'clients on your program' : 'active clients', tint: '#DCE6FB' },
     { value: CHECKIN_TREND[CHECKIN_TREND.length - 1].toFixed(1), label: 'check-in days a week, average', tint: '#DCEAE2' },
-    { value: '2', label: 'need you this week', tint: '#F8E5D3' },
+    { value: String(this.live() ? this.data.clients().filter((c) => c.status === 'invited').length : 2), label: 'need you this week', tint: '#F8E5D3' },
     { value: '86%', label: 'of lessons finished on time', tint: '#EDE7F8' },
-  ];
+  ]);
 
   readonly trend = CHECKIN_TREND;
   readonly goal = CHECKIN_GOAL;
