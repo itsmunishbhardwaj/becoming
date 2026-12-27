@@ -198,7 +198,9 @@ export async function saveTenant(input: TenantInput): Promise<Tenant | null> {
     contact_email: input.email,
     contact_phone: input.phone,
     brand: input.brand,
-    invite_code: (input.brand.inviteCode || 'PROGRAM').toUpperCase(),
+    // A blank code is not a code: the database gives the tenant a generated one
+    // (COACH-XXXXXX) rather than every new coach defaulting to the sample's.
+    invite_code: (input.brand.inviteCode || '').trim().toUpperCase(),
     program_name: input.programName || input.brand.appName,
     updated_at: new Date().toISOString(),
   };

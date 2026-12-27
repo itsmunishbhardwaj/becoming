@@ -179,7 +179,7 @@ export class CoachDataService {
         font: brand.font,
         domain: brand.domain,
         senderName: brand.senderName,
-        inviteCode: brand.inviteCode,
+        inviteCode: tenant.invite_code || brand.inviteCode,
         widgets: brand.widgets,
       });
     }

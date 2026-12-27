@@ -28,6 +28,12 @@ export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
   { path: 'ui-kit',  component: UiKitGalleryComponent },
   { path: 'link',    component: WaLinkComponent },
+  // An invitation link is opened by someone who has no account yet, so this page
+  // is public: it shows who is inviting them before anything is asked for.
+  {
+    path: 'join/:token',
+    loadComponent: () => import('./screens/coach-invite.component').then((m) => m.CoachInviteComponent),
+  },
   // Client onboarding from the coach: a welcome, then connecting calendars.
   {
     path: 'start',
@@ -129,10 +135,6 @@ export const routes: Routes = [
       {
         path: 'homework/:id',
         loadComponent: () => import('./screens/homework.component').then((m) => m.HomeworkComponent),
-      },
-      {
-        path: 'join/:token',
-        loadComponent: () => import('./screens/coach-invite.component').then((m) => m.CoachInviteComponent),
       },
       {
         path: 'exam',

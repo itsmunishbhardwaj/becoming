@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
 import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
+import { AuthService } from '../services/auth.service';
 import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
 import { decodeCoachInvite, type HumanCoach } from '../core/humanCoach';
 import type { InvitePreview } from '../core/coachClient';
@@ -30,6 +31,7 @@ export class CoachInviteComponent {
   readonly data = inject(CoachDataService);
   readonly flow = inject(CoachFlowService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
 
   /** The token from /join/:token. */
@@ -45,27 +47,72 @@ export class CoachInviteComponent {
   readonly joining = signal(false);
   readonly code = signal('');
 
-  constructor() {
-    void this.look();
-  }
-
-  private async look(): Promise<void> {
+  /**
+   * The token arrives as a router-bound input, and a router input is still empty
+   * in the constructor. Reading it there meant the preview was never asked for,
+   * the page then saw a real token with no preview, and it said the invitation
+   * had closed. An effect runs after the binding, and again if the route changes,
+   * so a link opened cold and a link swapped in place both work.
+   */
+  private readonly watcher = effect(() => {
     const token = this.token();
     if (!token) {
       this.checking.set(false);
       return;
     }
+    void this.look(token);
+  });
+
+  private async look(token: string): Promise<void> {
+    this.checking.set(true);
     this.preview.set(await this.flow.preview(token));
     this.checking.set(false);
+    // Back from signing in, having clicked "sign in to join": finish the join.
+    if (this.signedIn() && this.pending() === token) {
+      this.clearPending();
+      await this.accept();
+    }
+  }
+
+  /** Set when someone signed out clicked join, so sign-in can come back here. */
+  private pending(): string {
+    try {
+      return sessionStorage.getItem('becoming.joinPending') ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private clearPending(): void {
+    try {
+      sessionStorage.removeItem('becoming.joinPending');
+    } catch {
+      // nothing to clear
+    }
   }
 
   readonly valid = computed(() => Boolean(this.preview()?.valid));
   readonly coachName = computed(() => this.preview()?.coach_name ?? 'your coach');
   readonly programName = computed(() => this.preview()?.program_name ?? 'the program');
 
+  /** The page is public: signed out, it still shows who is inviting you. */
+  readonly signedIn = computed(() => this.auth.isAuthenticated());
+
   /** Take the invitation: join, then open the first lesson. */
   async accept(): Promise<void> {
     if (this.joining()) return;
+    if (!this.signedIn()) {
+      // Sign in, then come back here and finish: the page remembers the token,
+      // and the sign-in screen sends them back to this address.
+      try {
+        sessionStorage.setItem('becoming.joinPending', this.token());
+        sessionStorage.setItem('becoming.returnTo', `/join/${this.token()}`);
+      } catch {
+        // storage blocked: they can open the link again, it stays good for 30 days
+      }
+      this.router.navigateByUrl('/signin');
+      return;
+    }
     this.joining.set(true);
     try {
       const ok = await this.flow.join(this.token());

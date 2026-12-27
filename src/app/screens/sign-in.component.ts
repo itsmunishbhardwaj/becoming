@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { CoachService } from '../services/coach.service';
 
@@ -14,6 +14,7 @@ import { CoachService } from '../services/coach.service';
 export class SignInComponent {
   private readonly auth   = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route  = inject(ActivatedRoute);
   /** The coach's brand: a white-label app signs in under their name, not ours. */
   readonly coach = inject(CoachService);
 
@@ -26,6 +27,29 @@ export class SignInComponent {
   readonly joinOpen = signal(false);
   readonly code     = signal('');
   readonly codeErr  = signal('');
+
+  /**
+   * Where to go once signed in.
+   *
+   * An invitation link has to come back to itself: the person clicked "sign in
+   * to join", so signing in finishes the join. The join page leaves the address
+   * in sessionStorage (and a `returnUrl` query parameter is honoured too), and
+   * only a path on this app is accepted, so the parameter cannot send anyone to
+   * another site.
+   */
+  private next(): string {
+    const fromQuery = this.route.snapshot.queryParamMap.get('returnUrl') ?? '';
+    let fromStore = '';
+    try {
+      fromStore = sessionStorage.getItem('becoming.returnTo') ?? '';
+      sessionStorage.removeItem('becoming.returnTo');
+    } catch {
+      fromStore = '';
+    }
+    const wanted = fromQuery || fromStore;
+    if (!wanted.startsWith('/') || wanted.startsWith('//')) return '/';
+    return wanted;
+  }
 
   /** Join a coach's program with the code they handed out (PRD 5: Sign-in). */
   async onJoin(): Promise<void> {
@@ -54,7 +78,7 @@ export class SignInComponent {
         this.confirm.set(true);
       } else {
         await this.auth.signInWithEmail(this.email(), this.password());
-        await this.router.navigate(['/']);
+        await this.router.navigateByUrl(this.next());
       }
     } catch (e: unknown) {
       this.err.set(e instanceof Error ? e.message : 'Something went wrong.');
@@ -68,7 +92,7 @@ export class SignInComponent {
     this.loading.set(true);
     try {
       await this.auth.signInWithGoogle();
-      await this.router.navigate(['/']);
+      await this.router.navigateByUrl(this.next());
     } catch (e: unknown) {
       this.err.set(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
@@ -81,7 +105,7 @@ export class SignInComponent {
     this.loading.set(true);
     try {
       await this.auth.signInAsGuest();
-      await this.router.navigate(['/']);
+      await this.router.navigateByUrl(this.next());
     } catch (e: unknown) {
       this.err.set(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
