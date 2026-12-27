@@ -6,6 +6,7 @@ import { UiButtonComponent } from '../ui/button.component';
 import { StoreService } from '../services/store.service';
 import { todayLocalISO } from '../core/date';
 import type { IdentityKind } from '../core/store';
+import { CoachService } from '../services/coach.service';
 
 interface ResetStep {
   id: string;
@@ -51,6 +52,7 @@ const PHASES = [
 })
 export class ResetComponent implements OnInit {
   private store = inject(StoreService);
+  readonly coach = inject(CoachService);
   private route = inject(ActivatedRoute);
 
   readonly PHASES = PHASES;

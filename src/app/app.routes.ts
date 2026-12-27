@@ -123,6 +123,11 @@ export const routes: Routes = [
         path: 'coach-setup',
         loadComponent: () => import('./screens/coach-setup.component').then((m) => m.CoachSetupComponent),
       },
+      // The page a coach's invite link opens: their details arrive inside the link.
+      {
+        path: 'coach-invite',
+        loadComponent: () => import('./screens/coach-invite.component').then((m) => m.CoachInviteComponent),
+      },
       { path: 'onboard',        component: OnboardComponent },
       { path: 'settings',       component: SettingsComponent },
       { path: '**',             redirectTo: 'calendar' },

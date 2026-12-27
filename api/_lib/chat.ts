@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { randomUUID } from 'node:crypto';
 import { serviceSupabase, userIdFromAuthHeader } from './supabase';
 import { runCarter, type CarterMessage } from './carter';
+import { humanCoachNote } from './humanCoach';
 
 const HISTORY_LIMIT = 20;
 const MAX_MESSAGE = 4000;
@@ -43,8 +44,12 @@ export async function handleChat(req: VercelRequest, res: VercelResponse): Promi
     const history: CarterMessage[] = ((histRows ?? []) as { role: string; content: string }[])
       .reverse().map((r) => ({ role: r.role as 'user' | 'assistant', content: r.content }));
 
+    // The client app sends the human coach's card with each message; a client
+    // on the default AI coach sends nothing, and Carter gets no extra line.
+    const coachNote = humanCoachNote((req.body as Record<string, unknown>)['coach']);
+
     await sb.from('wa_messages').insert({ wa_id: waId, message_id: `web-user-${randomUUID()}`, role: 'user', content: text });
-    const reply = await runCarter(userId, history, text);
+    const reply = await runCarter(userId, history, text, coachNote);
     await sb.from('wa_messages').insert({ wa_id: waId, message_id: `web-assistant-${randomUUID()}`, role: 'assistant', content: reply });
     res.status(200).json({ reply });
   } catch (err) {

@@ -110,3 +110,47 @@ h1 { font-size: 38px; }
 .kind { margin-top: 2px; }
 
 .change { margin-left: auto; text-decoration: none; padding: 8px 16px; }
+
+/* ── Your details and your invite link ─────────────────────────────────── */
+
+.details-head { margin-bottom: 2px; }
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+  margin-top: 12px;
+}
+
+.field { display: block; }
+
+.field--wide { grid-column: 1 / -1; }
+
+.input {
+  width: 100%;
+  margin-top: 5px;
+  font: inherit;
+  font-size: 14.5px;
+  padding: 9px 12px;
+  border: 1px solid var(--paper-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--paper-ink);
+}
+
+.input:focus {
+  outline: 2px solid var(--coach-brand);
+  outline-offset: 1px;
+}
+
+.link { margin-top: 10px; font-size: 12.5px; }
+
+.ok { margin: 12px 0 0; color: #2E6B4F; }
+
+.invite-lead { margin-top: 6px; max-width: 46ch; }
+
+.invite-row { gap: 12px; margin-top: 12px; align-items: center; }
+
+.client-card { margin-bottom: 18px; }
+
+.client-card .lab { margin-bottom: 8px; }
