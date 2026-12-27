@@ -138,3 +138,16 @@ form.settings-card {
   border-radius: var(--radius-card, 16px);
   padding: var(--sp-3);
 }
+
+// The coach row in Settings: same shape as the other cards, a link where they
+// put a button, because it opens the coach screen rather than acting here.
+.settings-link {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--coach-brand, #06344F);
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.settings-link:hover { opacity: 0.8; }

@@ -1,5 +1,29 @@
 <section class="settings">
   <header class="settings__header">
+    <div class="settings__kicker">Coaching</div>
+    <h1>Who is coaching you</h1>
+    <p>Coach Carter is your AI coach by default. Name a human coach and they take the coach page over: their name, their card, their link.</p>
+  </header>
+
+  <app-ui-card class="settings-card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">{{ coach.coachLabel() }}</div>
+        <div class="card__sub">
+          @if (coach.hasHumanCoach()) {
+            Your human coach. Their details, hours and booking link live on the coach page.
+          } @else {
+            Your AI coach, built in. Nothing to set up.
+          }
+        </div>
+      </div>
+      <div class="card__right">
+        <a class="settings-link" routerLink="/coach-setup">{{ coach.hasHumanCoach() ? 'Change coach' : 'Add a human coach' }}</a>
+      </div>
+    </div>
+  </app-ui-card>
+
+  <header class="settings__header">
     <div class="settings__kicker">Settings</div>
     <h1>Integrations</h1>
     <p>Connect Becoming to the tools you already use. Your data stays in your account; we only write to places you authorize.</p>
