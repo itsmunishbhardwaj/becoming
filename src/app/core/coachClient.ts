@@ -8,6 +8,24 @@
 import { supabase } from './supabase';
 import type { UnlockState } from './drip';
 
+/**
+ * Write a row, then read it back in a second statement.
+ *
+ * `insert(...).select()` asks Postgres to check the table's SELECT policy
+ * against the row it is writing, using the snapshot the statement started with.
+ * The homework policies go through reads_homework(), a STABLE function, which
+ * cannot see that row yet - so the insert came back as
+ * "new row violates row-level security policy for table coach_homework" even
+ * though the INSERT policy allowed it. Writing a known id and reading it in a
+ * new statement is the same write, and the read does see the row.
+ */
+function newId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  const part = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+  return `${part()}${part()}-${part()}-4${part().slice(1)}-8${part().slice(1)}-${part()}${part()}${part()}`;
+}
+
 export type HomeworkKind = 'any' | 'text' | 'file' | 'voice';
 
 export interface HomeworkRow {
@@ -262,25 +280,24 @@ export async function submitHomework(input: SubmissionInput): Promise<HomeworkEn
   if (!me) return null;
   const body = input.body.trim();
   if (!body && !input.file && !input.voice) return null;
-  const { data, error } = await supabase
-    .from('coach_homework_entries')
-    .insert({
-      homework_id: input.homeworkId,
-      client_id: input.clientId,
-      author_id: me,
-      role: 'submission',
-      body,
-      file_path: input.file?.path ?? null,
-      file_name: input.file?.name ?? null,
-      file_type: input.file?.type ?? null,
-      file_bytes: input.file?.bytes ?? null,
-      voice_path: input.voice?.path ?? null,
-      voice_seconds: input.voice?.seconds ?? null,
-    })
-    .select('*')
-    .single();
-  if (error || !data) return null;
-  return data as HomeworkEntry;
+  const id = newId();
+  const { error } = await supabase.from('coach_homework_entries').insert({
+    id,
+    homework_id: input.homeworkId,
+    client_id: input.clientId,
+    author_id: me,
+    role: 'submission',
+    body,
+    file_path: input.file?.path ?? null,
+    file_name: input.file?.name ?? null,
+    file_type: input.file?.type ?? null,
+    file_bytes: input.file?.bytes ?? null,
+    voice_path: input.voice?.path ?? null,
+    voice_seconds: input.voice?.seconds ?? null,
+  });
+  if (error) return null;
+  const { data } = await supabase.from('coach_homework_entries').select('*').eq('id', id).single();
+  return (data as HomeworkEntry) ?? null;
 }
 
 /** The coach answers in the same thread. */
@@ -291,19 +308,18 @@ export async function replyHomework(
 ): Promise<HomeworkEntry | null> {
   const me = await currentUserId();
   if (!me || !body.trim()) return null;
-  const { data, error } = await supabase
-    .from('coach_homework_entries')
-    .insert({
-      homework_id: homeworkId,
-      client_id: clientId,
-      author_id: me,
-      role: 'feedback',
-      body: body.trim(),
-    })
-    .select('*')
-    .single();
-  if (error || !data) return null;
-  return data as HomeworkEntry;
+  const id = newId();
+  const { error } = await supabase.from('coach_homework_entries').insert({
+    id,
+    homework_id: homeworkId,
+    client_id: clientId,
+    author_id: me,
+    role: 'feedback',
+    body: body.trim(),
+  });
+  if (error) return null;
+  const { data } = await supabase.from('coach_homework_entries').select('*').eq('id', id).single();
+  return (data as HomeworkEntry) ?? null;
 }
 
 /** The coach sets homework. */
@@ -311,20 +327,19 @@ export async function setHomework(
   coachId: string,
   input: { title: string; brief: string; kind: HomeworkKind; moduleId: string | null; dueAt: string | null },
 ): Promise<HomeworkRow | null> {
-  const { data, error } = await supabase
-    .from('coach_homework')
-    .insert({
-      coach_id: coachId,
-      title: input.title.trim(),
-      brief: input.brief.trim(),
-      kind: input.kind,
-      module_id: input.moduleId,
-      due_at: input.dueAt,
-    })
-    .select('*')
-    .single();
-  if (error || !data) return null;
-  return data as HomeworkRow;
+  const id = newId();
+  const { error } = await supabase.from('coach_homework').insert({
+    id,
+    coach_id: coachId,
+    title: input.title.trim(),
+    brief: input.brief.trim(),
+    kind: input.kind,
+    module_id: input.moduleId,
+    due_at: input.dueAt,
+  });
+  if (error) return null;
+  const { data } = await supabase.from('coach_homework').select('*').eq('id', id).single();
+  return (data as HomeworkRow) ?? null;
 }
 
 export async function deleteHomework(id: string): Promise<boolean> {
