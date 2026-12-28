@@ -61,27 +61,10 @@ export class CoachCarterComponent implements OnInit {
   })[this.sheet()]);
 
   // ── The coach setting, on this page ─────────────────────────────────────
-  // The switch between the app's own AI coach and a real person lives here,
-  // on the coach page, because this is the page whose name and behaviour it
-  // changes. It needs no other screen to exist.
+  // The page is named after the coach, so it shows who is coaching and points
+  // at the one place that sets it. The setting itself lives in Settings.
   readonly defaultCoachName = DEFAULT_COACH_NAME;
-  readonly humanMode      = signal(false);
-  readonly coachNameDraft = signal('');
   readonly inviteCopied   = signal(false);
-
-  /** Flip to a human coach. A name is the one thing required; the rest is optional. */
-  useHumanCoach(): void {
-    const name = this.coachNameDraft().trim();
-    if (!name) return;
-    this.coach.setCoachName(name);
-    this.humanMode.set(false);
-  }
-
-  /** Flip back to Carter, the app's own AI coach. */
-  useAiCoach(): void {
-    this.coach.clearCoach();
-    this.coachNameDraft.set('');
-  }
 
   async copyInvite(): Promise<void> {
     const link = this.coach.inviteLink();

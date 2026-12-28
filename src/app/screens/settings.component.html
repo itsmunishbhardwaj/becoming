@@ -1,8 +1,43 @@
 <section class="settings">
   <header class="settings__header">
+    <div class="settings__kicker">Becoming</div>
+    <h1>Settings</h1>
+    <p>Everything that changes how Becoming behaves, in one place. Your photo opens this page on every device.</p>
+  </header>
+
+  <!-- ── Account ──────────────────────────────────────────────────────── -->
+  <header class="settings__header settings__header--sub">
+    <div class="settings__kicker">Account</div>
+    <h2>You</h2>
+    <p>Who this device is signed in as.</p>
+  </header>
+
+  <app-ui-card class="settings-card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">{{ accountName() }}</div>
+        <div class="card__sub">
+          @if (isGuest()) {
+            You are signed in as a guest. Create an account and everything you have logged comes with you to every device.
+          } @else {
+            Signed in. Your goals, logs and journal are in your account.
+          }
+        </div>
+      </div>
+      <div class="card__right card__actions">
+        @if (isGuest()) {
+          <a class="settings-link" routerLink="/signin">Create account</a>
+        }
+        <app-ui-button type="button" variant="ghost" (click)="signOut()">Sign out</app-ui-button>
+      </div>
+    </div>
+  </app-ui-card>
+
+  <!-- ── Coaching ─────────────────────────────────────────────────────── -->
+  <header class="settings__header settings__header--sub">
     <div class="settings__kicker">Coaching</div>
-    <h1>Who is coaching you</h1>
-    <p>Coach Carter is your AI coach by default. Name a human coach and they take the coach page over: their name, their card, their link.</p>
+    <h2>Who is coaching you</h2>
+    <p>Coach {{ coach.coachName() }} is your coach by default. Name a human coach and they take the coach page over: their name, their card, their link.</p>
   </header>
 
   <app-ui-card class="settings-card">
@@ -18,14 +53,26 @@
         </div>
       </div>
       <div class="card__right">
-        <a class="settings-link" routerLink="/coach-setup">{{ coach.hasHumanCoach() ? 'Change coach' : 'Add a human coach' }}</a>
+        <a class="settings-link" routerLink="/coach-setup" [queryParams]="{ from: 'settings' }">
+          {{ coach.hasHumanCoach() ? 'Change coach' : 'Add a human coach' }}
+        </a>
       </div>
     </div>
   </app-ui-card>
 
-  <header class="settings__header">
-    <div class="settings__kicker">Settings</div>
-    <h1>Integrations</h1>
+  @if (coach.hasHumanCoach()) {
+    <app-ui-card class="settings-card">
+      <app-human-coach-card />
+      <div class="card__footer">
+        <a class="settings-link" routerLink="/coach-setup" [queryParams]="{ from: 'settings' }">Edit their details</a>
+      </div>
+    </app-ui-card>
+  }
+
+  <!-- ── Integrations ─────────────────────────────────────────────────── -->
+  <header class="settings__header settings__header--sub" id="integrations">
+    <div class="settings__kicker">Integrations</div>
+    <h2>Calendars and connections</h2>
     <p>Connect Becoming to the tools you already use. Your data stays in your account; we only write to places you authorize.</p>
   </header>
 
@@ -65,10 +112,52 @@
     }
   </app-ui-card>
 
+  @for (source of otherCalendars(); track source.key) {
+    <app-ui-card class="settings-card">
+      <div class="card__row">
+        <div class="card__left">
+          <div class="card__title">{{ source.label }}</div>
+          <div class="card__sub">
+            @if (isConnected(source.key)) {
+              Connected. What is on it shows in your calendar beside {{ coach.coachName() }}'s sessions.
+            } @else {
+              {{ source.hint }}. Bring it in so coaching fits around the day you already have.
+            }
+          </div>
+        </div>
+        <div class="card__right">
+          <button
+            type="button"
+            class="switch"
+            [class.switch--on]="isConnected(source.key)"
+            [attr.aria-pressed]="isConnected(source.key)"
+            [attr.aria-label]="(isConnected(source.key) ? 'Disconnect ' : 'Connect ') + source.label"
+            (click)="toggleCalendar(source.key)"
+          ><i></i></button>
+        </div>
+      </div>
+    </app-ui-card>
+  }
+
+  <app-ui-card class="settings-card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">WhatsApp</div>
+        <div class="card__sub">
+          Linking starts on WhatsApp: message your coach there and it sends you a link back to this account.
+        </div>
+      </div>
+      <div class="card__right">
+        <a class="settings-link" routerLink="/link">How linking works</a>
+      </div>
+    </div>
+  </app-ui-card>
+
+  <!-- ── Your day ─────────────────────────────────────────────────────── -->
   <header class="settings__header settings__header--sub">
     <div class="settings__kicker">Planning</div>
     <h2>Your day</h2>
-    <p>How {{ coach.coachName() }} plans around your calendar, and when it checks in.</p>
+    <p>How {{ coach.coachName() }} plans around your calendar.</p>
   </header>
 
   @if (prefsMsg(); as m) {
@@ -82,6 +171,21 @@
       <label>Day ends <input type="time" name="day_end" [(ngModel)]="form.day_end" /></label>
       <label>Max blocks per day <input type="number" min="1" max="12" name="daily_capacity" [(ngModel)]="form.daily_capacity" /></label>
       <label>Buffer (minutes) <input type="number" min="0" max="120" name="buffer_min" [(ngModel)]="form.buffer_min" /></label>
+      <div class="prefs__actions">
+        <app-ui-button type="submit" [disabled]="prefsSaving()">{{ prefsSaving() ? 'Saving…' : 'Save' }}</app-ui-button>
+      </div>
+    </form>
+  }
+
+  <!-- ── Notifications ────────────────────────────────────────────────── -->
+  <header class="settings__header settings__header--sub">
+    <div class="settings__kicker">Notifications</div>
+    <h2>When it checks in</h2>
+    <p>What {{ coach.coachName() }} sends you, and when. Quiet until silences all of it.</p>
+  </header>
+
+  @if (prefs()) {
+    <form class="settings-card prefs" (ngSubmit)="savePrefs()">
       <label class="check"><input type="checkbox" name="brief_on" [(ngModel)]="form.brief_on" /> Morning brief</label>
       <label>Brief time <input type="time" name="brief_at" [(ngModel)]="form.brief_at" /></label>
       <label class="check"><input type="checkbox" name="close_on" [(ngModel)]="form.close_on" /> Evening close</label>
@@ -93,6 +197,62 @@
       </div>
     </form>
   }
+
+  <!-- ── Sharing ──────────────────────────────────────────────────────── -->
+  <header class="settings__header settings__header--sub">
+    <div class="settings__kicker">Sharing</div>
+    <h2>What your coach sees</h2>
+  </header>
+
+  <app-ui-card class="settings-card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">Share your journal with {{ coach.coachName() }}</div>
+        <div class="card__sub">
+          @if (coach.sharedWithCoach()) {
+            On. What you write in the journal is shared with your coach.
+          } @else {
+            Off unless you turn it on. Your check-ins and what you share are all they see.
+          }
+        </div>
+      </div>
+      <div class="card__right">
+        <button
+          type="button"
+          class="switch"
+          [class.switch--on]="coach.sharedWithCoach()"
+          [attr.aria-pressed]="coach.sharedWithCoach()"
+          aria-label="Share your journal with your coach"
+          (click)="coach.toggleShare()"
+        ><i></i></button>
+      </div>
+    </div>
+  </app-ui-card>
+
+  <!-- ── Calendar ─────────────────────────────────────────────────────── -->
+  <header class="settings__header settings__header--sub">
+    <div class="settings__kicker">Calendar</div>
+    <h2>How the week looks</h2>
+  </header>
+
+  <app-ui-card class="settings-card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">Week view on your phone</div>
+        <div class="card__sub">Three days at a time is easier to read on a small screen; the full week shows the shape of it.</div>
+      </div>
+      <div class="card__right">
+        <div class="seg" role="group" aria-label="Week view on your phone">
+          <button type="button" class="seg__btn" [class.seg__btn--on]="!uiPrefs.weekThreeDay()"
+                  [attr.aria-pressed]="!uiPrefs.weekThreeDay()" (click)="uiPrefs.setWeekThreeDay(false)">Full week</button>
+          <button type="button" class="seg__btn" [class.seg__btn--on]="uiPrefs.weekThreeDay()"
+                  [attr.aria-pressed]="uiPrefs.weekThreeDay()" (click)="uiPrefs.setWeekThreeDay(true)">3 days</button>
+        </div>
+      </div>
+    </div>
+  </app-ui-card>
+
+  <!-- ── API access ───────────────────────────────────────────────────── -->
   <header class="settings__header settings__header--sub">
     <div class="settings__kicker">API access</div>
     <h2>LLM clients</h2>
@@ -142,16 +302,16 @@
     </div>
   </app-ui-card>
   <header class="settings__header settings__header--sub">
-    <div class="settings__kicker">Privacy</div>
-    <h2>What your coach sees, and your data</h2>
-    <p>You choose what is shared. Journal entries stay private until you turn them on.</p>
+    <div class="settings__kicker">Your data</div>
+    <h2>Your profile and your file</h2>
+    <p>What this device holds for you, where to see it, and how to take it with you.</p>
   </header>
 
   <app-ui-card class="settings-card">
     <div class="card__row">
       <div class="card__left">
-        <div class="card__title">Sharing and notifications</div>
-        <div class="card__sub">What {{ coach.coachName() }} can see, and what the app sends you.</div>
+        <div class="card__title">Your profile</div>
+        <div class="card__sub">Your name, your program, the badges you have earned and your coach's messages.</div>
       </div>
       <div class="card__right">
         <a class="settings-link" routerLink="/profile">Open</a>

@@ -83,21 +83,16 @@
 
     </app-ui-card>
 
-    <!-- ── Share with the coach: off unless the client turns it on ───────── -->
+    <!-- ── Sharing with the coach: set once, in Settings ─────────────────── -->
     <app-ui-card [level]="2" class="share-card">
       <div class="share-row">
         <div>
           <div class="share-title">Share with {{ coach.coachName() }}</div>
-          <span class="share-sub">Off unless you turn it on</span>
+          <span class="share-sub">
+            {{ coach.sharedWithCoach() ? 'On. Everything you write here is shared.' : 'Off. Nothing here is shared.' }}
+          </span>
         </div>
-        <button
-          type="button"
-          class="share-switch"
-          [class.share-switch--on]="coach.sharedWithCoach()"
-          [attr.aria-pressed]="coach.sharedWithCoach()"
-          aria-label="Share this entry with the coach"
-          (click)="coach.toggleShare()"
-        ><i></i></button>
+        <a class="share-link" routerLink="/settings">Change in Settings</a>
       </div>
     </app-ui-card>
 

@@ -1,12 +1,13 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-type State = 'loading' | 'success' | 'error' | 'expired' | 'needs-auth';
+type State = 'loading' | 'success' | 'error' | 'expired' | 'needs-auth' | 'no-token';
 
 @Component({
   selector: 'app-wa-link',
   standalone: true,
+  imports: [RouterLink],
   templateUrl: './wa-link.component.html',
   styleUrl: './wa-link.component.scss',
 })
@@ -20,7 +21,9 @@ export class WaLinkComponent implements OnInit {
 
   ngOnInit(): void {
     const token = this.route.snapshot.queryParamMap.get('token');
-    if (!token) { this.state.set('error'); return; }
+    // No token: this page was opened from Settings to read how linking works.
+    // Linking itself starts on WhatsApp, which sends the token.
+    if (!token) { this.state.set('no-token'); return; }
 
     if (!this.auth.isAuthenticated()) {
       // Redirect to sign-in, preserve token in redirect

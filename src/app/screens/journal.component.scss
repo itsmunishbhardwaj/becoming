@@ -563,3 +563,13 @@
 .share-switch--on { background: var(--coach-brand, #06344F); }
 
 .share-switch--on i { left: auto; right: 3px; }
+
+.share-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--coach-brand, #06344F);
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+  white-space: nowrap;
+  align-self: center;
+}

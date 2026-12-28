@@ -9,6 +9,7 @@ import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
 import { CoachService } from '../services/coach.service';
+import { UiPrefsService } from '../services/ui-prefs.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { SELF, type CoachingEvent } from '../core/coach';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
@@ -83,16 +84,10 @@ export class WeekComponent implements OnInit, AfterViewInit {
   @ViewChild('weekScroll') private scrollRef?: ElementRef<HTMLElement>;
   @ViewChild('weekX') private scrollXRef?: ElementRef<HTMLElement>;
 
-  // Phone-only 3-day mode (GC's "3 days" view); toggle hidden on desktop.
-  readonly threeDay = signal<boolean>(
-    typeof localStorage !== 'undefined' && localStorage.getItem('becoming-week3d') === '1',
-  );
-
-  toggleThreeDay(): void {
-    const v = !this.threeDay();
-    this.threeDay.set(v);
-    try { localStorage.setItem('becoming-week3d', v ? '1' : '0'); } catch { /* private mode */ }
-  }
+  // Phone-only 3-day mode (GC's "3 days" view). The choice is a setting, so it
+  // is made in Settings and read from there: this screen only draws the result.
+  private readonly uiPrefs = inject(UiPrefsService);
+  readonly threeDay = this.uiPrefs.weekThreeDay;
 
   readonly activeGoals = computed(() => this.goals().filter((g) => g.state === 'active'));
 
@@ -191,7 +186,7 @@ export class WeekComponent implements OnInit, AfterViewInit {
         const iso = normalizeParam(params['week'] ?? '') ?? this.todayISO;
         this.anchorISO.set(iso);
         if (this.route.snapshot.queryParamMap.get('3d') === '1' && !this.threeDay()) {
-          this.toggleThreeDay();
+          this.uiPrefs.setWeekThreeDay(true);
         }
         const start = sundayOf(iso);
         // Cover the 3-day overflow past Saturday when the anchor is Fri/Sat.

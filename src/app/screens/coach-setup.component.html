@@ -156,5 +156,5 @@
     {{ saveLabel() }}
   </button>
 
-  <a class="skip" routerLink="/goals">Not now</a>
+  <a class="skip" [routerLink]="fromSettings ? '/settings' : '/goals'">{{ backLabel }}</a>
 </div>
