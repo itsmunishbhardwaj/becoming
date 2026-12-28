@@ -1,0 +1,502 @@
+// Data access for the client-side half of the coaching layer — the tables and
+// functions in supabase/migrations/036–041. Kept apart from coachApi.ts so the
+// two halves of the coaches build can land without fighting over one file.
+//
+// Every call returns null / [] rather than throwing, the same as coachApi: a
+// screen with no tenant, no network or an older database still draws.
+
+import { supabase } from './supabase';
+import type { UnlockState } from './drip';
+
+/**
+ * Write a row, then read it back in a second statement.
+ *
+ * `insert(...).select()` asks Postgres to check the table's SELECT policy
+ * against the row it is writing, using the snapshot the statement started with.
+ * The homework policies go through reads_homework(), a STABLE function, which
+ * cannot see that row yet - so the insert came back as
+ * "new row violates row-level security policy for table coach_homework" even
+ * though the INSERT policy allowed it. Writing a known id and reading it in a
+ * new statement is the same write, and the read does see the row.
+ */
+function newId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  const part = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+  return `${part()}${part()}-${part()}-4${part().slice(1)}-8${part().slice(1)}-${part()}${part()}${part()}`;
+}
+
+export type HomeworkKind = 'any' | 'text' | 'file' | 'voice';
+
+export interface HomeworkRow {
+  id: string;
+  coach_id: string;
+  module_id: string | null;
+  lesson_id: string | null;
+  title: string;
+  brief: string;
+  kind: HomeworkKind;
+  due_at: string | null;
+  position: number;
+}
+
+export interface HomeworkEntry {
+  id: string;
+  homework_id: string;
+  client_id: string;
+  author_id: string;
+  role: 'submission' | 'feedback';
+  body: string;
+  file_path: string | null;
+  file_name: string | null;
+  file_type: string | null;
+  file_bytes: number | null;
+  voice_path: string | null;
+  voice_seconds: number | null;
+  created_at: string;
+}
+
+/** One piece of homework as the client's own screen sees it. */
+export interface MyHomework extends Omit<HomeworkRow, 'coach_id' | 'position'> {
+  turns: number;
+  submitted_at: string | null;
+  replied_at: string | null;
+}
+
+export interface AssessmentRow {
+  id: string;
+  kind: 'quiz' | 'exam';
+  title: string;
+  minutes: number | null;
+  pass_mark: number;
+  module_id: string | null;
+  questions: { id: string; position: number; prompt: string; options: string[]; topic: string }[];
+  best: number | null;
+  attempts: number;
+}
+
+/**
+ * What marking a paper returns. `score` is the number of questions answered
+ * right, `max_score` how many the paper had, and `percent` what a screen shows.
+ */
+export interface SubmittedAttempt {
+  attempt_id: string;
+  score: number;
+  right: number;
+  max_score: number;
+  percent: number;
+  pass_mark: number;
+  passed: boolean;
+  weak_topics: string[];
+}
+
+export interface ReviewedQuestion {
+  position: number;
+  prompt: string;
+  options: string[];
+  correct: number;
+  chosen: number | null;
+  topic: string;
+  explanation: string;
+}
+
+export interface AttemptReview {
+  attempt_id: string;
+  /** Questions answered right. */
+  score: number | null;
+  /** Questions on the paper. */
+  max_score: number | null;
+  /** The percentage, which is what a screen shows. */
+  percent: number | null;
+  passed: boolean | null;
+  submitted_at: string | null;
+  questions: ReviewedQuestion[];
+}
+
+export interface PulseRow {
+  client_id: string | null;
+  row_id: string;
+  name: string;
+  email: string | null;
+  status: 'invited' | 'active' | 'paused' | 'ended';
+  goal: string;
+  since: string;
+  lessons_done: number;
+  lessons_total: number;
+  module: string | null;
+  last_seen: string | null;
+  unread_from_client: number;
+  awaiting_feedback: number;
+  best_score: number | null;
+  quiet_days: number;
+}
+
+export interface ClientPage {
+  client: { name: string; email: string | null; status: string; goal: string; since: string } | null;
+  modules: { id: string; title: string; position: number; percent: number; lessons: number; done: number }[];
+  homework: {
+    id: string;
+    title: string;
+    brief: string;
+    kind: HomeworkKind;
+    due_at: string | null;
+    turns: number;
+    last_role: 'submission' | 'feedback' | null;
+  }[];
+  results: {
+    assessment_id: string;
+    title: string;
+    kind: string;
+    attempts: number;
+    best: number | null;
+    last: number | null;
+    weak_topics: string[] | null;
+    at: string | null;
+  }[];
+  messages: number;
+  unread: number;
+}
+
+export interface InviteRow {
+  id: string;
+  token: string;
+  name: string;
+  email: string | null;
+  created_at: string;
+  expires_at: string | null;
+  accepted_at: string | null;
+}
+
+export interface InvitePreview {
+  valid: boolean;
+  name: string;
+  email: string | null;
+  note: string;
+  coach_name: string;
+  headline: string;
+  program_name: string;
+  brand: Record<string, unknown> | null;
+  already_member: boolean;
+}
+
+export interface NewInvite {
+  token: string;
+  client_row: string;
+  coach_id: string;
+}
+
+/** The bucket the content hub owns; homework lives under its own prefix. */
+export const HOMEWORK_BUCKET = 'coach-content';
+
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) return null;
+  return (data as T) ?? null;
+}
+
+// ── Homework ───────────────────────────────────────────────────────────────
+
+/** The homework a coach has set, in the order they laid it out. */
+export async function listHomework(coachId: string): Promise<HomeworkRow[]> {
+  const { data, error } = await supabase
+    .from('coach_homework')
+    .select('*')
+    .eq('coach_id', coachId)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as HomeworkRow[];
+}
+
+/** The client's own homework, with what they sent and whether it was answered. */
+export async function myHomework(): Promise<MyHomework[]> {
+  const rows = await rpc<MyHomework[]>('my_homework', {});
+  return rows ?? [];
+}
+
+/** The whole thread for one piece of homework and one client, oldest first. */
+export async function homeworkThread(homeworkId: string, clientId: string): Promise<HomeworkEntry[]> {
+  const { data, error } = await supabase
+    .from('coach_homework_entries')
+    .select('*')
+    .eq('homework_id', homeworkId)
+    .eq('client_id', clientId)
+    .order('created_at');
+  if (error) return [];
+  return (data ?? []) as HomeworkEntry[];
+}
+
+/** Every turn on one piece of homework, for the client's own screen. */
+export async function myHomeworkThread(homeworkId: string): Promise<HomeworkEntry[]> {
+  const me = await currentUserId();
+  if (!me) return [];
+  return homeworkThread(homeworkId, me);
+}
+
+/**
+ * Upload a file or a voice note for homework.
+ *
+ * The path is the wall: <coach_id>/homework/<client_id>/<file>. The bucket's
+ * policies let the client write only under their own client id (036).
+ */
+export async function uploadHomeworkFile(
+  coachId: string,
+  clientId: string,
+  file: File | Blob,
+  name: string,
+): Promise<{ path: string; name: string; type: string; bytes: number } | null> {
+  const safe = name.replace(/[^\w.\-]+/g, '-').slice(-80);
+  const path = `${coachId}/homework/${clientId}/${Date.now()}-${safe}`;
+  const { error } = await supabase.storage.from(HOMEWORK_BUCKET).upload(path, file, {
+    upsert: false,
+    contentType: (file as File).type || 'application/octet-stream',
+  });
+  if (error) return null;
+  return {
+    path,
+    name,
+    type: (file as File).type || 'application/octet-stream',
+    bytes: file.size,
+  };
+}
+
+/** A link to a file the reader is allowed to see, good for an hour. */
+export async function homeworkFileUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(HOMEWORK_BUCKET).createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+export interface SubmissionInput {
+  homeworkId: string;
+  clientId: string;
+  body: string;
+  file?: { path: string; name: string; type: string; bytes: number } | null;
+  voice?: { path: string; seconds: number | null } | null;
+}
+
+/** The client sends their work back. */
+export async function submitHomework(input: SubmissionInput): Promise<HomeworkEntry | null> {
+  const me = await currentUserId();
+  if (!me) return null;
+  const body = input.body.trim();
+  if (!body && !input.file && !input.voice) return null;
+  const id = newId();
+  const { error } = await supabase.from('coach_homework_entries').insert({
+    id,
+    homework_id: input.homeworkId,
+    client_id: input.clientId,
+    author_id: me,
+    role: 'submission',
+    body,
+    file_path: input.file?.path ?? null,
+    file_name: input.file?.name ?? null,
+    file_type: input.file?.type ?? null,
+    file_bytes: input.file?.bytes ?? null,
+    voice_path: input.voice?.path ?? null,
+    voice_seconds: input.voice?.seconds ?? null,
+  });
+  if (error) return null;
+  const { data } = await supabase.from('coach_homework_entries').select('*').eq('id', id).single();
+  return (data as HomeworkEntry) ?? null;
+}
+
+/** The coach answers in the same thread. */
+export async function replyHomework(
+  homeworkId: string,
+  clientId: string,
+  body: string,
+): Promise<HomeworkEntry | null> {
+  const me = await currentUserId();
+  if (!me || !body.trim()) return null;
+  const id = newId();
+  const { error } = await supabase.from('coach_homework_entries').insert({
+    id,
+    homework_id: homeworkId,
+    client_id: clientId,
+    author_id: me,
+    role: 'feedback',
+    body: body.trim(),
+  });
+  if (error) return null;
+  const { data } = await supabase.from('coach_homework_entries').select('*').eq('id', id).single();
+  return (data as HomeworkEntry) ?? null;
+}
+
+/** The coach sets homework. */
+export async function setHomework(
+  coachId: string,
+  input: { title: string; brief: string; kind: HomeworkKind; moduleId: string | null; dueAt: string | null },
+): Promise<HomeworkRow | null> {
+  const id = newId();
+  const { error } = await supabase.from('coach_homework').insert({
+    id,
+    coach_id: coachId,
+    title: input.title.trim(),
+    brief: input.brief.trim(),
+    kind: input.kind,
+    module_id: input.moduleId,
+    due_at: input.dueAt,
+  });
+  if (error) return null;
+  const { data } = await supabase.from('coach_homework').select('*').eq('id', id).single();
+  return (data as HomeworkRow) ?? null;
+}
+
+export async function deleteHomework(id: string): Promise<boolean> {
+  const { error } = await supabase.from('coach_homework').delete().eq('id', id);
+  return !error;
+}
+
+// ── Drip ───────────────────────────────────────────────────────────────────
+
+/** The server's own verdict on every lesson, keyed by lesson id. */
+export async function programState(coachId: string): Promise<Record<string, UnlockState>> {
+  const rows = await rpc<
+    Record<string, Partial<UnlockState> & { unlocks_at?: string; after_lesson?: string | null; unlocks_day?: number | null }>
+  >('my_program_state', { c: coachId });
+  if (!rows) return {};
+  const out: Record<string, UnlockState> = {};
+  for (const [id, raw] of Object.entries(rows)) {
+    out[id] = {
+      unlocked: Boolean(raw.unlocked),
+      reason: (raw.reason ?? 'open') as UnlockState['reason'],
+      unlocksAt: raw.unlocks_at ? new Date(raw.unlocks_at) : raw.unlocksAt ?? null,
+      afterLessonId: raw.afterLessonId ?? raw.after_lesson ?? null,
+      daysToWait: raw.daysToWait ?? raw.unlocks_day ?? null,
+    };
+  }
+  return out;
+}
+
+/** The day this client joined, which day- and week-drip count from. */
+export async function myJoinedAt(): Promise<Date | null> {
+  const me = await currentUserId();
+  if (!me) return null;
+  const { data, error } = await supabase
+    .from('coach_clients')
+    .select('joined_at, invited_at, created_at')
+    .eq('client_id', me)
+    .order('created_at')
+    .limit(1);
+  if (error || !data?.length) return null;
+  const row = data[0] as { joined_at: string | null; invited_at: string | null; created_at: string | null };
+  const iso = row.joined_at ?? row.invited_at ?? row.created_at;
+  return iso ? new Date(iso) : null;
+}
+
+// ── Quizzes and the exam ───────────────────────────────────────────────────
+
+/** What this client has to sit, without the answer key. */
+export async function myAssessments(): Promise<AssessmentRow[]> {
+  const rows = await rpc<AssessmentRow[]>('my_assessments', {});
+  return rows ?? [];
+}
+
+/** Submit a paper. The score comes back from the database, not the browser. */
+export async function submitAttempt(
+  assessmentId: string,
+  answers: (number | null)[],
+  /** Each question's own position, in the order the answers are in. */
+  positions?: number[] | null,
+): Promise<SubmittedAttempt | null> {
+  // The database marks by question position, so the answers have to be keyed by
+  // it: a paper whose positions are not 0, 1, 2 (a question deleted, say) would
+  // otherwise have its answers land on the wrong questions.
+  const keyed: Record<string, number | null> = {};
+  answers.forEach((a, i) => {
+    keyed[String(positions?.[i] ?? i)] = a;
+  });
+  return rpc<SubmittedAttempt>('coach_submit_attempt', { a: assessmentId, answers: keyed });
+}
+
+/** The marked paper: what was right, what was wrong, and why. */
+export async function attemptReview(attemptId: string): Promise<AttemptReview | null> {
+  return rpc<AttemptReview>('coach_attempt_review', { t: attemptId });
+}
+
+export interface CoachResultRow {
+  client_id: string;
+  assessment_id: string;
+  title: string;
+  kind: string;
+  attempts: number;
+  /** Percentages. */
+  best: number | null;
+  last: number | null;
+  /** The most questions answered right, and how many the paper had. */
+  best_right?: number | null;
+  questions?: number | null;
+  weak_topics: string[] | null;
+  at: string | null;
+}
+
+/** Every client's scores, for the coach's side. */
+export async function coachResults(coachId: string): Promise<CoachResultRow[]> {
+  const rows = await rpc<CoachResultRow[]>('coach_results', { c: coachId });
+  return rows ?? [];
+}
+
+// ── The coach's home and one client's page ─────────────────────────────────
+
+export async function coachPulse(coachId: string): Promise<PulseRow[]> {
+  const rows = await rpc<PulseRow[]>('coach_pulse', { c: coachId });
+  return rows ?? [];
+}
+
+export async function coachClientPage(coachId: string, clientId: string): Promise<ClientPage | null> {
+  return rpc<ClientPage>('coach_client_page', { c: coachId, client: clientId });
+}
+
+// ── Invitations ────────────────────────────────────────────────────────────
+
+/** The coach makes a link for one person, and the row they will fill in. */
+export async function newInvite(name: string, email: string, goal = ''): Promise<NewInvite | null> {
+  return rpc<NewInvite>('coach_new_invite', { p_name: name, p_email: email, p_goal: goal });
+}
+
+export async function invitePreview(token: string): Promise<InvitePreview | null> {
+  return rpc<InvitePreview>('coach_invite_preview', { p_token: token });
+}
+
+/** Accept an invitation. Returns the coach's tenant id, or null. */
+export async function acceptInvite(token: string): Promise<string | null> {
+  return rpc<string>('coach_accept_invite', { p_token: token });
+}
+
+export async function invitesFor(coachId: string): Promise<InviteRow[]> {
+  const rows = await rpc<InviteRow[]>('coach_invites_for', { c: coachId });
+  return rows ?? [];
+}
+
+/** The link a client opens. The token is the whole invitation. */
+export function inviteUrl(token: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return `${origin}/join/${token}`;
+}
+
+// ── Messaging to a group ───────────────────────────────────────────────────
+
+export type Audience = 'all' | 'invited' | 'module' | 'behind';
+
+export async function sendBroadcast(
+  body: string,
+  audience: Audience,
+  ref: string | null = null,
+): Promise<{ broadcast_id: string; sent: number; to: string[] } | null> {
+  return rpc('coach_send', { p_body: body, p_audience: audience, p_ref: ref });
+}
+
+export async function audienceSize(audience: Audience, ref: string | null = null): Promise<number> {
+  const n = await rpc<number>('coach_audience_size', { p_audience: audience, p_ref: ref });
+  return typeof n === 'number' ? n : 0;
+}
+
+export async function coachUnread(): Promise<number> {
+  const n = await rpc<number>('coach_unread', {});
+  return typeof n === 'number' ? n : 0;
+}
+
+export async function currentUserId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}

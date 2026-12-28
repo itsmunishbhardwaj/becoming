@@ -1,0 +1,303 @@
+<div class="setup">
+  <header class="top">
+    <div class="lab">Setup studio</div>
+    <h1>Build your program</h1>
+    <p class="dim">Seven steps. Your clients' app changes as you go.</p>
+  </header>
+
+  <div class="cols">
+    <nav class="rail" aria-label="Setup steps">
+      @for (s of steps; track s.key; let i = $index) {
+        <button type="button" class="rail__item" [class.rail__item--on]="step() === s.key" (click)="go(s.key)">
+          <span class="n">{{ i + 1 }}</span>
+          <span class="t"><b>{{ s.label }}</b><i>{{ s.hint }}</i></span>
+        </button>
+      }
+    </nav>
+
+    <div class="pane">
+      @switch (step()) {
+        @case ('brand') {
+          <section class="card">
+            <div class="lab">Brand kit</div>
+            <p class="sm dim">The name on the tab, the icon on the phone, the colour of every button.</p>
+
+            <div class="fields">
+              <label class="field field--wide">
+                <span class="lab">App name</span>
+                <input class="input" type="text" [value]="coach.brand().appName" placeholder="EPICC with Shefali"
+                       (input)="setBrand('appName', $any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">Icon letters</span>
+                <input class="input" type="text" maxlength="2" [value]="coach.brand().monogram" placeholder="S"
+                       (input)="setBrand('monogram', $any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">Email sender name</span>
+                <input class="input" type="text" [value]="coach.brand().senderName" placeholder="Shefali at EPICC"
+                       (input)="setBrand('senderName', $any($event.target).value)" />
+              </label>
+              <label class="field field--wide">
+                <span class="lab">Custom domain</span>
+                <input class="input" type="text" [value]="coach.brand().domain" placeholder="epicc.shefali.com"
+                       (input)="setBrand('domain', $any($event.target).value)" />
+              </label>
+            </div>
+
+            <div class="lab mt">Colour</div>
+            <div class="row swatches">
+              @for (c of colors; track c) {
+                <button type="button" class="sw" [class.sw--sel]="c === coach.brand().color"
+                        [style.background]="c" [attr.aria-label]="'Use colour ' + c" (click)="pickColor(c)"></button>
+              }
+            </div>
+
+            <div class="lab mt">Font</div>
+            <div class="row seg">
+              <button type="button" class="seg__btn" [class.seg__btn--on]="coach.brand().font === 'serif'" (click)="setFont('serif')">Serif headings</button>
+              <button type="button" class="seg__btn" [class.seg__btn--on]="coach.brand().font === 'sans'" (click)="setFont('sans')">Sans headings</button>
+            </div>
+          </section>
+        }
+
+        @case ('profile') {
+          <section class="card">
+            <div class="lab">Your profile</div>
+            <p class="sm dim">What a client sees on your page, and how they reach you.</p>
+            <div class="fields">
+              <label class="field">
+                <span class="lab">Your name</span>
+                <input class="input" type="text" [value]="details().name" placeholder="Shefali"
+                       (input)="onField('name', $any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">What you are</span>
+                <input class="input" type="text" [value]="details().title" placeholder="Leadership coach, ICF PCC"
+                       (input)="onField('title', $any($event.target).value)" />
+              </label>
+              <label class="field field--wide">
+                <span class="lab">What you coach on</span>
+                <input class="input" type="text" [value]="details().focus" placeholder="Presence, speaking, leading a team"
+                       (input)="onField('focus', $any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">Booking link</span>
+                <input class="input" type="url" [value]="details().bookingUrl" placeholder="calendly.com/shefali"
+                       (input)="onField('bookingUrl', $any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">Email</span>
+                <input class="input" type="email" [value]="details().email" placeholder="shefali@example.com"
+                       (input)="onField('email', $any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">WhatsApp</span>
+                <input class="input" type="tel" [value]="details().phone" placeholder="+91 98330 12345"
+                       (input)="onField('phone', $any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">When you are free</span>
+                <input class="input" type="text" [value]="details().availability" placeholder="Tue and Thu afternoons, IST"
+                       (input)="onField('availability', $any($event.target).value)" />
+              </label>
+              <label class="field field--wide">
+                <span class="lab">One line in your voice</span>
+                <input class="input" type="text" [value]="details().note" placeholder="Bring me the story"
+                       (input)="onField('note', $any($event.target).value)" />
+              </label>
+            </div>
+            <div class="row actions">
+              <button type="button" class="pill" (click)="saveDetails()">Save my profile</button>
+              @if (saved()) { <span class="sm ok">Saved. Your clients pick this up.</span> }
+            </div>
+          </section>
+        }
+
+        @case ('persona') {
+          <section class="card">
+            <div class="lab">Your voice</div>
+            <p class="sm dim">How the AI coach sounds when it answers as you.</p>
+
+            <div class="row sm tone-row">
+              <span class="end">Warm</span>
+              <input class="slider" type="range" min="0" max="100" [value]="coach.tone().warm"
+                     (input)="setWarm($any($event.target).value)" aria-label="Warm to direct" />
+              <span class="end">Direct</span>
+            </div>
+            <div class="row sm tone-row">
+              <span class="end">Playful</span>
+              <input class="slider" type="range" min="0" max="100" [value]="coach.tone().playful"
+                     (input)="setPlayful($any($event.target).value)" aria-label="Playful to serious" />
+              <span class="end">Serious</span>
+            </div>
+
+            <div class="lab mt">Phrases you always use</div>
+            <div class="phrases">
+              @for (p of coach.phrases(); track p) {
+                <button type="button" class="chip" (click)="removePhrase(p)" [attr.aria-label]="'Remove ' + p">{{ p }} ×</button>
+              }
+            </div>
+            <div class="row add">
+              <input class="input" type="text" placeholder="Add a phrase" #phrase (input)="newPhrase.set(phrase.value)" />
+              <button type="button" class="pill pill--light" (click)="addPhrase(); phrase.value = ''">Add</button>
+            </div>
+
+            <div class="lab mt">What it never says</div>
+            <div class="phrases">
+              @for (a of avoid(); track a) {
+                <button type="button" class="chip chip--off" (click)="removeAvoid(a)" [attr.aria-label]="'Remove ' + a">{{ a }} ×</button>
+              }
+            </div>
+            <div class="row add">
+              <input class="input" type="text" placeholder="Add a limit" #limit (input)="newAvoid.set(limit.value)" />
+              <button type="button" class="pill pill--light" (click)="addAvoid(); limit.value = ''">Add</button>
+            </div>
+            <p class="sm dim mt">Clinical, legal and financial questions always go to you.</p>
+          </section>
+        }
+
+        @case ('knowledge') {
+          <section class="card">
+            <div class="lab">Your material</div>
+            <p class="sm dim">Frameworks, worksheets, decks and transcripts. The AI teaches only what is in here.</p>
+
+            @if (data.isCoach()) {
+              @for (row of data.knowledge(); track row.id) {
+                <div class="row sp src">
+                  <span class="row">
+                    <app-coach-icon name="doc" [size]="17" />
+                    <span>
+                      <span class="b">{{ row.title }}</span>
+                      <span class="sm dim"> · {{ materialMeta(row) }}</span>
+                    </span>
+                  </span>
+                  <button type="button" class="sm dim x" (click)="removeMaterial(row)" [attr.aria-label]="'Remove ' + row.title">Remove</button>
+                </div>
+              } @empty {
+                <p class="sm dim mt">Nothing uploaded yet.</p>
+              }
+            } @else {
+              @for (k of knowledge(); track k.label) {
+                <div class="row sp src">
+                  <span class="row"><app-coach-icon name="doc" [size]="17" /><span>{{ k.label }}</span></span>
+                  <button type="button" class="sm dim x" (click)="removeSource(k.label)" [attr.aria-label]="'Remove ' + k.label">Remove</button>
+                </div>
+              }
+            }
+
+            <label class="drop mt">
+              <app-coach-icon name="doc" [size]="20" />
+              <span>
+                <b>Upload a document</b>
+                <span class="sm dim">PDF, deck, worksheet, transcript or audio. Stored in your own folder, private to you.</span>
+              </span>
+              <input type="file" class="hidden" (change)="onMaterialFile($event)" />
+            </label>
+
+            @if (uploadPct() !== null) {
+              <div class="pg mt"><b [style.width.%]="uploadPct()"></b></div>
+              <p class="sm dim">Uploading, {{ uploadPct() }}%</p>
+            }
+
+            <p class="sm dim mt">Files are kept against your coach account, so they are still here after a reload.</p>
+          </section>
+        }
+
+        @case ('program') {
+          <section class="card">
+            <div class="lab">Your program</div>
+            <p class="sm dim">{{ program.length }} modules. Clients move through them in order.</p>
+            @for (m of program; track m.key; let i = $index) {
+              <div class="row sp mod">
+                <span class="row"><span class="n">{{ i + 1 }}</span><b>{{ m.name }}</b></span>
+                <span class="sm dim">{{ m.weeks }} · {{ m.courses.length }} lessons</span>
+              </div>
+            }
+            <a class="pill pill--light mt" routerLink="/coach/program">Open the program builder</a>
+          </section>
+        }
+
+        @case ('widgets') {
+          <section class="card">
+            <div class="lab">Widgets</div>
+            <p class="sm dim">{{ widgetsOn() }} of {{ widgetList.length }} on. Everything off stays hidden from clients.</p>
+            @for (w of widgetList; track w.key) {
+              <div class="setting">
+                <div class="text"><span class="b">{{ w.label }}</span><span class="sm dim">{{ w.blurb }}</span></div>
+                <button type="button" class="switch" [class.switch--on]="coach.widgetOn(w.key)"
+                        [attr.aria-pressed]="coach.widgetOn(w.key)" [attr.aria-label]="w.label"
+                        (click)="toggleWidget(w.key)"><i></i></button>
+              </div>
+            }
+          </section>
+        }
+
+        @case ('invite') {
+          <section class="card">
+            <div class="lab">Invite clients</div>
+            <p class="sm dim">A client joins with the code, or with the link that carries your details.</p>
+            <label class="field">
+              <span class="lab">Join code</span>
+              <input class="input" type="text" [value]="coach.brand().inviteCode" placeholder="EPICC-2027"
+                     (input)="setCode($any($event.target).value)" />
+            </label>
+            <div class="row actions">
+              <button type="button" class="pill" (click)="copyInvite()">{{ copied() ? 'Copied' : 'Copy invite link' }}</button>
+              <span class="sm dim">Code {{ coach.inviteCode() }}</span>
+            </div>
+            @if (!coach.profile()) {
+              <p class="sm dim mt">Save your profile first so the link carries it.</p>
+            }
+          </section>
+        }
+      }
+
+      <div class="row nav">
+        <button type="button" class="pill pill--light" [disabled]="index() === 0" (click)="back()">Back</button>
+        <button type="button" class="pill" [disabled]="index() === steps.length - 1" (click)="next()">Next</button>
+      </div>
+
+      <div class="save">
+        <button type="button" class="pill w" [disabled]="data.busy()" (click)="saveToAccount()">
+          {{ data.busy() ? 'Saving…' : data.isCoach() ? 'Save changes to your account' : 'Save this as your program' }}
+        </button>
+        @if (data.status(); as line) {
+          <p class="sm dim mt">{{ line }}</p>
+        } @else if (data.isCoach()) {
+          <p class="sm dim mt">Live: your brand, program and exam are saved in your account, and your clients join with the code.</p>
+        } @else {
+          <p class="sm dim mt">This is a preview on this device. Saving puts it in your account so your clients see it.</p>
+        }
+      </div>
+    </div>
+
+    <aside class="preview" aria-label="Your client app">
+      <div class="phone">
+        <div class="bar"><span>7:30</span><i></i></div>
+        <div class="scr">
+          <div class="app">
+            <span class="mark" [style.background]="coach.brand().color">{{ coach.monogram() }}</span>
+            <span class="app-name" [class.app-name--sans]="coach.brand().font === 'sans'">{{ coach.appName() }}</span>
+          </div>
+          <p class="hello">Good morning, {{ self.name }}</p>
+          <div class="msg">
+            <div class="row who">
+              <app-coach-avatar [name]="coach.coachName()" [size]="22" />
+              <span class="sm b">Coach {{ coach.coachName() }}</span>
+            </div>
+            <p class="sm">{{ morning.text }}</p>
+            <div class="row chips">
+              @for (chip of morning.chips.slice(0, 2); track chip) {
+                <span class="mini">{{ chip }}</span>
+              }
+            </div>
+          </div>
+          <div class="tile"><span class="sm b">Today's lesson</span><span class="sm dim">Image · 4 min</span></div>
+          <div class="tile"><span class="sm b">Levers</span><span class="sm dim">1 of 3</span></div>
+        </div>
+      </div>
+      <p class="sm dim note">The name, icon and colour are what a client sees first.</p>
+    </aside>
+  </div>
+</div>

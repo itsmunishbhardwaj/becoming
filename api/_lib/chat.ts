@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { serviceSupabase, userIdFromAuthHeader } from './supabase';
 import { runCarter, type CarterMessage } from './carter';
 import { humanCoachNote } from './humanCoach';
+import { coachAiContext } from './coachContext';
 
 const HISTORY_LIMIT = 20;
 const MAX_MESSAGE = 4000;
@@ -48,10 +49,16 @@ export async function handleChat(req: VercelRequest, res: VercelResponse): Promi
     // on the default AI coach sends nothing, and Carter gets no extra line.
     const coachNote = humanCoachNote((req.body as Record<string, unknown>)['coach']);
 
+    // The coach's own voice and material, when this user is on a coach's
+    // program. Best effort: no coach, no persona, no material, or a project
+    // without the 030-035 migrations all leave the chat exactly as it was.
+    const ctx = await coachAiContext(sb, userId, text);
+    const note = [coachNote, ctx.note].filter(Boolean).join('\n\n');
+
     await sb.from('wa_messages').insert({ wa_id: waId, message_id: `web-user-${randomUUID()}`, role: 'user', content: text });
-    const reply = await runCarter(userId, history, text, coachNote);
+    const reply = await runCarter(userId, history, text, note);
     await sb.from('wa_messages').insert({ wa_id: waId, message_id: `web-assistant-${randomUUID()}`, role: 'assistant', content: reply });
-    res.status(200).json({ reply });
+    res.status(200).json({ reply, citations: ctx.citations });
   } catch (err) {
     console.error('[chat]', err);
     res.status(500).json({ error: 'Carter could not answer. Try again.' });

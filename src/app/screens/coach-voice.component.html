@@ -1,0 +1,135 @@
+<div class="coach-layer voice">
+  <header class="row sp head">
+    <div>
+      <h1>Your voice</h1>
+      <p class="dim">Who is speaking when your clients open the app, and what it is allowed to teach.</p>
+    </div>
+    <app-coach-avatar [name]="name() || coach.coachName()" [size]="44" />
+  </header>
+
+  @if (!data.activeTenant()) {
+    <p class="note">Save your setup studio first: the voice and the material belong to your coach account.</p>
+  }
+
+  <section class="card">
+    <div class="lab">How it sounds</div>
+    <label class="field">
+      <span>It answers as</span>
+      <input class="input" type="text" [value]="name()" (input)="name.set($any($event.target).value)" placeholder="Coach Shefali" />
+    </label>
+
+    <label class="field">
+      <span>Warm {{ warm() }}</span>
+      <input type="range" min="0" max="100" [value]="warm()" (input)="warm.set(+$any($event.target).value)" />
+      <small class="dim">0 is direct and unsentimental, 100 is warm and encouraging.</small>
+    </label>
+
+    <label class="field">
+      <span>Playful {{ playful() }}</span>
+      <input type="range" min="0" max="100" [value]="playful()" (input)="playful.set(+$any($event.target).value)" />
+      <small class="dim">0 is serious, 100 is light.</small>
+    </label>
+
+    <label class="field">
+      <span>How it opens a check-in</span>
+      <input class="input" type="text" [value]="opening()" (input)="opening.set($any($event.target).value)" placeholder="What did you say this week that you used to keep to yourself?" />
+    </label>
+
+    <label class="field">
+      <span>How it closes</span>
+      <input class="input" type="text" [value]="closing()" (input)="closing.set($any($event.target).value)" placeholder="One small thing before Friday." />
+    </label>
+
+    <div class="field">
+      <span>Phrases you use</span>
+      <div class="chips">
+        @for (p of phrases(); track p) {
+          <button type="button" class="chip chip--on" (click)="removePhrase(p)">{{ p }} ×</button>
+        }
+      </div>
+      <div class="row">
+        <input class="input" type="text" placeholder="Add a phrase" #phraseInput (input)="newPhrase.set(phraseInput.value)" />
+        <button type="button" class="pill" (click)="addPhrase(); phraseInput.value = ''">Add</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span>Words it never uses</span>
+      <div class="chips">
+        @for (a of avoid(); track a) {
+          <button type="button" class="chip chip--on" (click)="removeAvoid(a)">{{ a }} ×</button>
+        }
+      </div>
+      <div class="row">
+        <input class="input" type="text" placeholder="Add a word" #avoidInput (input)="newAvoid.set(avoidInput.value)" />
+        <button type="button" class="pill" (click)="addAvoid(); avoidInput.value = ''">Add</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span>What it must never do</span>
+      <div class="chips">
+        @for (g of guardrails(); track g) {
+          <button type="button" class="chip chip--on" (click)="removeGuardrail(g)">{{ g }} ×</button>
+        }
+      </div>
+      <div class="row">
+        <input class="input" type="text" placeholder="Add a guardrail" #guardInput (input)="newGuardrail.set(guardInput.value)" />
+        <button type="button" class="pill" (click)="addGuardrail(); guardInput.value = ''">Add</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span>When a client needs you</span>
+      <div class="row">
+        <input class="input" type="text" [value]="handoffLabel()" (input)="handoffLabel.set($any($event.target).value)" placeholder="Ask Shefali directly" />
+        <input class="input" type="text" [value]="handoffUrl()" (input)="handoffUrl.set($any($event.target).value)" placeholder="https://calendly.com/you" />
+      </div>
+    </div>
+
+    <div class="row sp">
+      <span class="sm dim">{{ status() ?? '' }}</span>
+      <button type="button" class="pill pill--solid" [disabled]="saving()" (click)="save()">
+        {{ saving() ? 'Saving…' : 'Save the voice' }}
+      </button>
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="row sp">
+      <div class="lab">Your material</div>
+      <span class="sm dim">{{ ready() }} of {{ sources().length }} readable · {{ chunks() }} passages · search: {{ indexMode() }}</span>
+    </div>
+    <p class="dim sm">
+      Frameworks, worksheets, slide decks and transcripts. The AI teaches from these and names the one it used.
+      A link is read once, when you add it.
+    </p>
+
+    <div class="field">
+      <span>Add something</span>
+      <input class="input" type="text" placeholder="Title, e.g. EPICC Module 3 worksheet" [value]="title()" (input)="title.set($any($event.target).value)" />
+      <input class="input mt-s" type="url" placeholder="https://… (a page, a PDF, a Google Doc set to view)" [value]="link()" (input)="link.set($any($event.target).value)" />
+      <textarea class="input mt-s" rows="4" placeholder="…or paste the text here" [value]="pasted()" (input)="pasted.set($any($event.target).value)"></textarea>
+      <button type="button" class="pill pill--solid" [disabled]="adding() || !title().trim()" (click)="addSource()">
+        {{ adding() ? 'Reading…' : 'Read it in' }}
+      </button>
+    </div>
+
+    @for (s of sources(); track s.id) {
+      <div class="row sp source">
+        <div>
+          <span class="b">{{ s.title }}</span>
+          <p class="sm dim">{{ s.kind }} · {{ statusLine(s) }}</p>
+        </div>
+        <button type="button" class="chip" (click)="remove(s.id)">Remove</button>
+      </div>
+    }
+    @if (!sources().length) {
+      <p class="dim sm">Nothing yet. Until you add something, the AI answers from the program's shape only.</p>
+    }
+  </section>
+
+  <p class="sm dim mt">
+    <a routerLink="/coach/setup">Back to the setup studio</a>
+  </p>
+</div>

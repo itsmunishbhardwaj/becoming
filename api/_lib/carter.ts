@@ -9,6 +9,8 @@ import { recallItems } from './memory/recall.js';
 import { classifyItem, validateReady, refineItem, getOpenSession, upsertSession, closeSession } from './memory/refine.js';
 import type { MindItem } from './memory/types.js';
 import { PLAN_TOOLS, PLAN_TOOL_NAMES, PLAN_PROMPT, executePlanTool } from './planner/tools.js';
+import { coachTenantForUser } from './coachContext.js';
+import { citationOf, searchCoachKnowledge } from './knowledge.js';
 
 export function goalSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
@@ -104,6 +106,17 @@ At 3 attempts on the same item, say: "This has come up 3 times. Smaller, a diffe
 // ── Tool definitions ────────────────────────────────────────────────────────
 
 const TOOLS: ChatCompletionTool[] = [
+  // The coach's own material (Becoming for Coaches). Present for every user; it
+  // answers "no coach" when the person has none, so the tool list stays stable.
+  {
+    type: 'function', function: {
+      name: 'search_coach_knowledge',
+      description: "Search the user's coach's own material (their lessons, worksheets, transcripts) and quote what the coach teaches. Use it before answering any question about the coach's framework or program.",
+      parameters: { type: 'object', required: ['query'], properties: {
+        query: { type: 'string', description: 'What to look for, in the words the client used.' },
+      }},
+    },
+  },
   // Goals
   { type: 'function', function: { name: 'list_goals', description: "List the user's active and drift goals.", parameters: { type: 'object', properties: {} } } },
   {
@@ -457,6 +470,16 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   if (PLAN_TOOL_NAMES.has(name)) return executePlanTool(name, input, userId);
 
   const sb = serviceSupabase();
+
+  if (name === 'search_coach_knowledge') {
+    const query = typeof input['query'] === 'string' ? input['query'].trim() : '';
+    if (!query) return 'Error: query is required.';
+    const tenant = await coachTenantForUser(sb, userId);
+    if (!tenant) return 'This user has no coach with their own material. Answer from the app itself and do not invent a lesson.';
+    const hits = await searchCoachKnowledge(sb, tenant.id, query, 5);
+    if (!hits.length) return `${tenant.name || 'The coach'} has no passage that answers that. Say so, and offer to ask them directly.`;
+    return JSON.stringify(hits.map((h) => ({ where: citationOf(h), text: h.content.slice(0, 600) })));
+  }
 
   if (name === 'list_goals') {
     const { data, error } = await sb.from('goals').select('id,name,cat,state,goal_time,ambition,end_date').eq('user_id', userId).in('state', ['active', 'drift']).order('created_at');

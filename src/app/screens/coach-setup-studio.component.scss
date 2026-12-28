@@ -1,0 +1,152 @@
+:host { display: block; }
+
+.top { margin-bottom: 16px; }
+h1 { font-size: 34px; margin-top: 2px; }
+
+.cols {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr) 320px;
+  gap: 32px;
+  align-items: start;
+}
+
+/* ── the step rail ──────────────────────────────────────────────────────── */
+.rail { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 84px; }
+
+.rail__item {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 11px; border-radius: 12px; text-align: left; width: 100%;
+}
+.rail__item:hover { background: #F3F1EC; }
+.rail__item--on { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+
+.n {
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; font-size: 11.5px; font-weight: 600;
+  background: #EBE9E3; color: var(--paper-dim);
+}
+.rail__item--on .n { background: var(--brand); color: #fff; }
+.t { display: flex; flex-direction: column; gap: 1px; }
+.t b { font-size: 13.5px; }
+.t i { font-style: normal; font-size: 11.5px; color: var(--paper-dim); line-height: 1.3; }
+
+/* ── the pane ───────────────────────────────────────────────────────────── */
+.pane { min-width: 0; }
+.card { padding: 18px; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin-top: 12px; }
+.field { display: block; }
+.field--wide { grid-column: 1 / -1; }
+.input {
+  width: 100%; margin-top: 5px; font: inherit; font-size: 14.5px;
+  padding: 9px 12px; border: 1px solid var(--paper-line); border-radius: 10px;
+  background: #fff; color: var(--paper-ink);
+}
+.input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+
+.swatches { gap: 12px; margin-top: 10px; }
+.sw { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; }
+.sw--sel { border-color: var(--paper-ink); box-shadow: 0 0 0 3px #fff inset; }
+
+.seg { gap: 8px; margin-top: 10px; }
+.seg__btn {
+  padding: 8px 13px; border-radius: 999px; border: 1px solid var(--paper-line);
+  background: #fff; font-size: 13.5px;
+}
+.seg__btn--on { border-color: var(--brand); color: var(--brand); font-weight: 600; background: var(--brand-soft); }
+
+.tone-row { gap: 8px; margin-top: 10px; }
+.end { width: 48px; font-size: 12.5px; color: var(--paper-dim); }
+.slider { flex: 1; accent-color: var(--brand); }
+
+.phrases { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.add { gap: 8px; margin-top: 10px; }
+.add .input { margin-top: 0; }
+
+.src, .mod { padding: 10px 0; border-top: 1px solid var(--paper-line); }
+.src:first-of-type, .mod:first-of-type { border-top: 0; }
+.src .x { text-decoration: underline; }
+.mod .n {
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: #EBE9E3; font-size: 11px; font-weight: 600; color: var(--paper-dim); margin-right: 8px;
+}
+
+.setting {
+  display: flex; align-items: center; gap: 12px; justify-content: space-between;
+  padding: 10px 0; border-top: 1px solid var(--paper-line);
+}
+.setting:first-of-type { border-top: 0; }
+.setting .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.switch { width: 44px; height: 26px; border-radius: 999px; background: #DAD8D2; flex: none; padding: 3px; }
+.switch i { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 140ms ease; }
+.switch--on { background: var(--brand); }
+.switch--on i { transform: translateX(18px); }
+
+.actions { gap: 12px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
+.ok { color: #2E6B4F; }
+
+.nav { gap: 10px; margin-top: 14px; justify-content: space-between; }
+.nav .pill[disabled] { opacity: 0.4; cursor: default; }
+
+/* ── the phone preview ──────────────────────────────────────────────────── */
+.preview { position: sticky; top: 84px; }
+.phone {
+  width: 320px; height: 620px; margin: 0 auto;
+  background: var(--paper-bg); border-radius: 40px;
+  box-shadow: 0 0 0 9px #1c1c1c, var(--elev-3); overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.bar { display: flex; justify-content: space-between; padding: 12px 26px 2px; font-size: 12px; font-weight: 600; }
+.bar i { width: 20px; height: 10px; border: 1.5px solid; border-radius: 3px; margin-top: 2px; }
+.scr { flex: 1; overflow: auto; padding: 12px 14px; }
+
+.app { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.mark {
+  width: 26px; height: 26px; border-radius: 8px; color: #fff;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700;
+}
+.app-name { font-family: var(--font-serif, Georgia, serif); font-size: 16px; }
+.app-name--sans { font-family: var(--font-sans, system-ui, sans-serif); font-weight: 600; }
+
+.hello { font-family: var(--font-serif, Georgia, serif); font-size: 19px; margin-bottom: 10px; }
+.msg { background: var(--brand-soft); border-radius: 14px; padding: 11px; }
+.who { gap: 7px; margin-bottom: 6px; }
+.chips { gap: 6px; margin-top: 8px; }
+.mini { border: 1px solid #D2D2D2; background: #fff; border-radius: 999px; padding: 4px 9px; font-size: 11px; }
+.tile {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #fff; border: 1px solid var(--paper-line); border-radius: 12px;
+  padding: 10px 11px; margin-top: 8px;
+}
+.note { margin-top: 10px; text-align: center; }
+
+@media (max-width: 1100px) {
+  .cols { grid-template-columns: 1fr; }
+  .rail { position: static; flex-direction: row; overflow-x: auto; gap: 8px; padding-bottom: 4px; }
+  .rail__item { flex: 0 0 auto; width: auto; }
+  .t i { display: none; }
+  .preview { position: static; }
+}
+
+/* Saving the studio to the coach's own tenant. */
+.save { margin-top: 18px; }
+
+/* ── the material step's real upload ────────────────────────────────────── */
+.drop {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border: 1px dashed #C9C5BC;
+  border-radius: 12px;
+  cursor: pointer;
+  background: #fff;
+}
+.drop:hover { border-color: var(--brand); }
+.drop span { display: flex; flex-direction: column; gap: 2px; }
+.drop b { font-size: 14px; }
+
+.hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.pg { height: 6px; border-radius: 999px; background: #E8E5DE; overflow: hidden; }
+.pg b { display: block; height: 100%; background: var(--brand); border-radius: 999px; transition: width 0.2s; }

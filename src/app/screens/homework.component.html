@@ -1,0 +1,127 @@
+<div class="coach-layer homework" [style.--coach-brand]="coach.brandColor()">
+  <header class="top">
+    <div class="lab">With {{ coach.coachName() }}</div>
+    <h1>Homework</h1>
+    <p class="dim">
+      @if (live()) {
+        {{ toDo() }} to send · {{ waiting() }} waiting on {{ coach.coachName() }}
+      } @else {
+        Work {{ coach.coachName() }} sets between sessions, and what they say back.
+      }
+    </p>
+  </header>
+
+  @if (!live()) {
+    <section class="card empty">
+      <p class="sf">Nothing set yet.</p>
+      <p class="sm dim">
+        When {{ coach.coachName() }} sets homework, it lands here. You can send text, a file or a voice note, and their
+        reply arrives in the same place.
+      </p>
+      <a class="pill pill--light mt" routerLink="/messages">Message {{ coach.coachName() }}</a>
+    </section>
+  } @else {
+    <section class="card">
+      <div class="lab">Set for you</div>
+      <div class="list">
+        @for (h of list(); track h.id) {
+          <button type="button" class="li" [class.li--on]="h.id === current()?.id" (click)="open(h.id)">
+            <span class="chk" [class.chk--on]="h.replied_at">
+              @if (h.replied_at) { <app-coach-icon name="check" [size]="14" /> }
+            </span>
+            <span class="who">
+              <span class="b">{{ h.title }}</span>
+              <span class="sm dim">{{ due(h.due_at) || 'No date' }} · {{ h.turns }} {{ h.turns === 1 ? 'turn' : 'turns' }}</span>
+            </span>
+            <span class="tag" [class.tag--affirm]="h.replied_at" [class.tag--warn]="!h.replied_at && h.turns > 0">
+              {{ h.replied_at ? 'Answered' : h.turns > 0 ? 'Waiting' : 'To send' }}
+            </span>
+          </button>
+        }
+      </div>
+    </section>
+
+    @if (current(); as h) {
+      <section class="card mt">
+        <div class="row sp">
+          <div>
+            <div class="lab">{{ h.kind === 'any' ? 'Text, a file or a voice note' : h.kind }}</div>
+            <div class="sf">{{ h.title }}</div>
+          </div>
+          @if (h.due_at) { <span class="sm dim">{{ due(h.due_at) }}</span> }
+        </div>
+        @if (h.brief) {
+          <p class="sm brief">{{ h.brief }}</p>
+        }
+
+        <div class="thread">
+          @for (entry of thread(); track entry.id) {
+            <div class="turn" [class.turn--coach]="isCoachTurn(entry)">
+              <div class="row sp sm">
+                <span class="b">{{ isCoachTurn(entry) ? coach.coachName() : 'You' }}</span>
+                <span class="dim">{{ when(entry.created_at) }}</span>
+              </div>
+              @if (entry.body) { <p class="sm">{{ entry.body }}</p> }
+              @if (entry.file_path) {
+                <button type="button" class="file" (click)="openFile(entry.file_path!)">
+                  <app-coach-icon name="doc" [size]="16" />
+                  <span class="b">{{ entry.file_name || 'Attachment' }}</span>
+                </button>
+              }
+              @if (entry.voice_path) {
+                <button type="button" class="file" (click)="openFile(entry.voice_path!)">
+                  <app-coach-icon name="play" [size]="16" [filled]="true" />
+                  <span class="b">Voice note{{ entry.voice_seconds ? ' · ' + entry.voice_seconds + 's' : '' }}</span>
+                </button>
+              }
+            </div>
+          }
+          @if (!thread().length) {
+            <p class="sm dim">Nothing sent yet. {{ coach.coachName() }} sees it the moment you send.</p>
+          }
+        </div>
+
+        <div class="composer">
+          <textarea
+            class="body"
+            rows="5"
+            [value]="body()"
+            (input)="onBody($any($event.target).value)"
+            aria-label="What you did"
+            placeholder="What you did, and what you noticed"
+          ></textarea>
+
+          <div class="row sp attach">
+            <span class="row">
+              @if (allowsFile()) {
+                <label class="chip pick">
+                  <app-coach-icon name="doc" [size]="15" />
+                  {{ file()?.name || 'Attach a file' }}
+                  <input type="file" hidden (change)="onFile($event)" />
+                </label>
+                @if (file()) {
+                  <button type="button" class="chip" (click)="clearFile()">Remove</button>
+                }
+              }
+              @if (allowsVoice()) {
+                <button type="button" class="chip" [class.chip--affirm]="recording()" (click)="toggleRecording()">
+                  {{ recording() ? 'Stop recording' : 'Record a voice note' }}
+                </button>
+                @if (voice()) {
+                  <button type="button" class="chip" (click)="clearVoice()">Drop {{ voice()?.seconds }}s</button>
+                }
+              }
+            </span>
+            <button type="button" class="pill" [disabled]="!draftReady || sending()" (click)="send()">
+              {{ sending() ? 'Sending…' : justSent() ? 'Sent' : 'Send' }}
+            </button>
+          </div>
+
+          @if (flow.status(); as line) {
+            <p class="sm dim mt">{{ line }}</p>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

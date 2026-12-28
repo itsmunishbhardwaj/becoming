@@ -1,0 +1,248 @@
+<div class="coach-layer content" [style.--coach-brand]="coach.brandColor()">
+  <header class="row sp head">
+    <div>
+      <h1>Program and content</h1>
+      <p class="dim lead">
+        <span class="b ink">{{ modules().length }} modules, {{ data.lessons().length }} lessons.</span>
+        Your clients see a change the moment you save it.
+      </p>
+    </div>
+    <div class="row actions">
+      <a class="pill pill--light" routerLink="/coach/setup">Setup studio</a>
+    </div>
+  </header>
+
+  @if (!isCoach()) {
+    <section class="card">
+      <div class="lab">Not signed in as a coach</div>
+      <p class="dim mt">
+        This screen edits your own program. Sign in with your coach account, or save your setup first,
+        and your modules, lessons and files will live here.
+      </p>
+      <a class="pill mt" routerLink="/coach/setup">Open the setup studio</a>
+    </section>
+  } @else {
+
+    @if (data.status()) {
+      <p class="note">{{ data.status() }}</p>
+    }
+
+    <div class="cols">
+      <section class="card col-modules">
+        <div class="row sp">
+          <div class="lab">Modules</div>
+          <span class="sm dim">{{ modules().length }}</span>
+        </div>
+
+        <div class="mods">
+          @for (m of modules(); track m.id; let i = $index) {
+            <div class="mod" [class.mod--on]="m.id === selectedModule()">
+              <button type="button" class="mod__pick" (click)="selectModule(m.id)">
+                <span class="n">{{ i + 1 }}</span>
+                <span class="t">
+                  <b>{{ m.title }}</b>
+                  <i>{{ countLessons(m.id) }} lessons</i>
+                </span>
+              </button>
+              <span class="mod__tools">
+                <button type="button" (click)="moveModule(m.id, -1)" aria-label="Move module up">↑</button>
+                <button type="button" (click)="moveModule(m.id, 1)" aria-label="Move module down">↓</button>
+                <button type="button" (click)="removeModule(m.id)" aria-label="Delete module">✕</button>
+              </span>
+            </div>
+          } @empty {
+            <p class="sm dim mt">No modules yet. Add the first one below.</p>
+          }
+        </div>
+
+        <div class="row add mt">
+          <input class="input" type="text" placeholder="New module" [value]="newModule()"
+                 (input)="newModule.set($any($event.target).value)" (keyup.enter)="addModule()" />
+          <button type="button" class="pill pill--light" (click)="addModule()" [disabled]="busy()">Add</button>
+        </div>
+      </section>
+
+      <section class="card col-lessons">
+        <div class="row sp">
+          <div class="lab">Lessons</div>
+          <span class="sm dim">{{ lessons().length }}</span>
+        </div>
+
+        <div class="lessons">
+          @for (l of lessons(); track l.id; let i = $index) {
+            <div class="lesson" [class.lesson--on]="l.id === selectedLesson()">
+              <button type="button" class="lesson__pick" (click)="selectLesson(l.id)">
+                <span class="n">{{ i + 1 }}</span>
+                <span class="t">
+                  <b>{{ l.title }}</b>
+                  <i>
+                    {{ l.kind }}
+                    @if (l.file_name) { · {{ l.file_name }} }
+                    @if (l.unlocks_day !== null && l.unlocks_day !== undefined) { · day {{ l.unlocks_day }} }
+                    @if (l.unlocks_after_lesson) { · after a lesson }
+                  </i>
+                </span>
+              </button>
+              <span class="mod__tools">
+                <button type="button" (click)="moveLesson(l.id, -1)" aria-label="Move lesson up">↑</button>
+                <button type="button" (click)="moveLesson(l.id, 1)" aria-label="Move lesson down">↓</button>
+                <button type="button" (click)="removeLesson(l.id)" aria-label="Delete lesson">✕</button>
+              </span>
+            </div>
+          } @empty {
+            <p class="sm dim mt">This module has no lessons yet.</p>
+          }
+        </div>
+
+        @if (selectedModule()) {
+          <div class="row add mt">
+            <input class="input" type="text" placeholder="New lesson" [value]="newLesson()"
+                   (input)="newLesson.set($any($event.target).value)" (keyup.enter)="addLesson()" />
+            <button type="button" class="pill pill--light" (click)="addLesson()" [disabled]="busy()">Add</button>
+          </div>
+        }
+      </section>
+    </div>
+
+    @if (lesson(); as l) {
+      <section class="card editor mt">
+        <div class="row sp">
+          <div class="lab">Editing lesson</div>
+          <span class="sm dim">{{ dripLine() }}</span>
+        </div>
+
+        <div class="fields">
+          <label class="field field--wide">
+            <span class="lab">Title</span>
+            <input class="input" type="text" [value]="title()" (input)="title.set($any($event.target).value)" />
+          </label>
+
+          <label class="field">
+            <span class="lab">Kind</span>
+            <select class="input" [value]="kind()" (change)="kind.set($any($event.target).value)">
+              <option value="video">Video</option>
+              <option value="reading">Reading</option>
+              <option value="practice">Practice</option>
+              <option value="worksheet">Worksheet</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="lab">Minutes</span>
+            <input class="input" type="number" min="1" max="180" [value]="minutes()"
+                   (input)="minutes.set($any($event.target).value)" />
+          </label>
+
+          <label class="field field--wide">
+            <span class="lab">What the lesson says</span>
+            <textarea class="input area" rows="5" [value]="body()" (input)="body.set($any($event.target).value)"
+                      placeholder="The teaching, in your words. A client reads this under the video."></textarea>
+          </label>
+        </div>
+
+        <div class="filebox mt">
+          <div class="lab">Video, audio or worksheet</div>
+          @if (l.file_name) {
+            <div class="row sp file">
+              <span class="row">
+                <app-coach-icon name="doc" [size]="17" />
+                <span class="b">{{ l.file_name }}</span>
+                <span class="sm dim">{{ fileMeta(l) }}</span>
+              </span>
+              <span class="row">
+                <label class="pill pill--light sm">
+                  Replace
+                  <input type="file" class="hidden" (change)="onLessonFile($event)" />
+                </label>
+                <button type="button" class="sm dim x" (click)="clearLessonFile()">Remove</button>
+              </span>
+            </div>
+          } @else {
+            <label class="drop">
+              <app-coach-icon name="doc" [size]="20" />
+              <span>
+                <b>Choose a file</b>
+                <span class="sm dim">Video, audio, PDF or a worksheet. Stored privately, served by a signed link.</span>
+              </span>
+              <input type="file" class="hidden" (change)="onLessonFile($event)" />
+            </label>
+          }
+          @if (uploadPct() !== null) {
+            <div class="pg mt"><b [style.width.%]="uploadPct()"></b></div>
+            <p class="sm dim">Uploading, {{ uploadPct() }}%</p>
+          }
+        </div>
+
+        <div class="fields mt">
+          <label class="field">
+            <span class="lab">Unlock after days</span>
+            <input class="input" type="number" min="0" max="365" placeholder="No day drip"
+                   [value]="unlocksDay()" (input)="unlocksDay.set($any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span class="lab">Or after another lesson</span>
+            <select class="input" [value]="afterLesson()" (change)="afterLesson.set($any($event.target).value)">
+              <option value="">No lesson gate</option>
+              @for (other of allLessons(); track other.id) {
+                @if (other.id !== l.id) {
+                  <option [value]="other.id">{{ other.title }}</option>
+                }
+              }
+            </select>
+          </label>
+        </div>
+        <p class="sm dim mt">{{ dripLine() }}. A day gate wins over a lesson gate.</p>
+
+        <div class="row actions mt">
+          <button type="button" class="pill" (click)="saveLesson()" [disabled]="busy()">Save lesson</button>
+          <a class="pill pill--light" [routerLink]="['/lesson', l.id]">Open as a client</a>
+        </div>
+      </section>
+    }
+
+    <section class="card mt">
+      <div class="row sp">
+        <div class="lab">Content library</div>
+        <span class="sm dim">{{ data.library().length }} items</span>
+      </div>
+      <p class="sm dim mt">PDFs, worksheets, audio, templates and links. Clients see these on their Library card.</p>
+
+      <div class="lib">
+        @for (item of data.library(); track item.id) {
+          <div class="row sp lib__row">
+            <span class="row">
+              <app-coach-icon name="doc" [size]="17" />
+              <span class="t">
+                <b>{{ item.title }}</b>
+                <i class="sm dim">{{ libraryMeta(item) }}{{ item.link_url ? ' · ' + item.link_url : '' }}</i>
+              </span>
+            </span>
+            <button type="button" class="sm dim x" (click)="removeLibraryItem(item)">Remove</button>
+          </div>
+        } @empty {
+          <p class="sm dim mt">Nothing in the library yet.</p>
+        }
+      </div>
+
+      <div class="fields mt">
+        <label class="field">
+          <span class="lab">Title</span>
+          <input class="input" type="text" placeholder="EPICC worksheet: how I want to be seen"
+                 [value]="libraryTitle()" (input)="libraryTitle.set($any($event.target).value)" />
+        </label>
+        <label class="field">
+          <span class="lab">Link</span>
+          <input class="input" type="url" placeholder="https://" [value]="libraryUrl()"
+                 (input)="libraryUrl.set($any($event.target).value)" />
+        </label>
+      </div>
+      <div class="row actions mt">
+        <button type="button" class="pill pill--light" (click)="addLink()" [disabled]="busy()">Add link</button>
+        <label class="pill pill--light">
+          Upload a file
+          <input type="file" class="hidden" (change)="onLibraryFile($event)" />
+        </label>
+      </div>
+    </section>
+  }
+</div>

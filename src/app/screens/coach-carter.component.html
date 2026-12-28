@@ -49,6 +49,11 @@
             @for (m of chatMessages(); track $index) {
               <div class="chat-msg" [class.chat-msg--user]="m.role === 'user'">
                 <div class="chat-bubble">{{ m.content }}</div>
+                @if (m.citations?.length) {
+                  <div class="chat-cites">
+                    From {{ m.citations?.join(' · ') }}
+                  </div>
+                }
               </div>
             }
             @if (chatBusy()) {

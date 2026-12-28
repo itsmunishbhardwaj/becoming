@@ -109,8 +109,8 @@ export class CoachCarterComponent implements OnInit {
     this.chatBusy.set(true);
     this.scrollChat();
     try {
-      const reply = await this.chat.send(text, this.coach.aiCoachContext());
-      this.chatMessages.update(m => [...m, { role: 'assistant', content: reply }]);
+      const { reply, citations } = await this.chat.sendDetailed(text, this.coach.aiCoachContext());
+      this.chatMessages.update(m => [...m, { role: 'assistant', content: reply, citations }]);
       // Carter may have changed goals or contracts: refresh what this page shows.
       await this.store.loadGoals();
       this.goals.set(this.store.goals());

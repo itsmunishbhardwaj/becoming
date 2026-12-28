@@ -9,6 +9,7 @@ const TABS = [
   { path: '/coach/messages', label: 'Messages', exact: false },
   { path: '/coach/program', label: 'Program', exact: false },
   { path: '/coach/studio', label: 'Make it yours', exact: false },
+  { path: '/coach/setup', label: 'Setup', exact: false },
 ];
 
 /** The coach's own web shell: one header, five screens. */

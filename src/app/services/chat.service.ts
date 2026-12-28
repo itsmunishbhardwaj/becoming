@@ -1,7 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { AuthService } from './auth.service';
 
-export interface ChatMessage { role: 'user' | 'assistant'; content: string; at?: string }
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  at?: string;
+  /** The coach's own lessons or documents the answer was drawn from. */
+  citations?: string[];
+}
 
 /**
  * The human coach, as the chat sends it. Carter is told who leads the client's
@@ -36,10 +42,22 @@ export class ChatService {
   }
 
   async send(message: string, coach?: CoachChatContext | null): Promise<string> {
+    return (await this.sendDetailed(message, coach)).reply;
+  }
+
+  /**
+   * The same call, with the coach's own material the answer was drawn from.
+   * The server names them; the page shows them under the bubble so a client can
+   * see the lesson rather than take the AI's word for it.
+   */
+  async sendDetailed(
+    message: string,
+    coach?: CoachChatContext | null,
+  ): Promise<{ reply: string; citations: string[] }> {
     const payload = coach ? { message, coach } : { message };
     const res = await fetch('/api/chat', { method: 'POST', headers: this.headers(), body: JSON.stringify(payload) });
-    const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+    const body = (await res.json().catch(() => ({}))) as { reply?: string; citations?: string[]; error?: string };
     if (!res.ok || !body.reply) throw new Error(body.error ?? `Request failed (${res.status})`);
-    return body.reply;
+    return { reply: body.reply, citations: Array.isArray(body.citations) ? body.citations : [] };
   }
 }

@@ -28,6 +28,12 @@ export const routes: Routes = [
   { path: 'signin',  component: SignInComponent },
   { path: 'ui-kit',  component: UiKitGalleryComponent },
   { path: 'link',    component: WaLinkComponent },
+  // An invitation link is opened by someone who has no account yet, so this page
+  // is public: it shows who is inviting them before anything is asked for.
+  {
+    path: 'join/:token',
+    loadComponent: () => import('./screens/coach-invite.component').then((m) => m.CoachInviteComponent),
+  },
   // Client onboarding from the coach: a welcome, then connecting calendars.
   {
     path: 'start',
@@ -55,11 +61,20 @@ export const routes: Routes = [
       },
       {
         path: 'program',
-        loadComponent: () => import('./screens/coach-program.component').then((m) => m.CoachProgramComponent),
+        loadComponent: () => import('./screens/coach-content.component').then((m) => m.CoachContentComponent),
       },
       {
         path: 'studio',
         loadComponent: () => import('./screens/coach-studio.component').then((m) => m.CoachStudioComponent),
+      },
+      {
+        path: 'setup',
+        loadComponent: () =>
+          import('./screens/coach-setup-studio.component').then((m) => m.CoachSetupStudioComponent),
+      },
+      {
+        path: 'voice',
+        loadComponent: () => import('./screens/coach-voice.component').then((m) => m.CoachVoiceComponent),
       },
     ],
   },
@@ -90,6 +105,41 @@ export const routes: Routes = [
       { path: 'insights',       component: InsightsComponent },
       { path: 'review',         component: ReviewComponent },
       { path: 'coach-carter',   component: CoachCarterComponent },
+      // The client's own screens from the Becoming for Coaches PRD: Today is the
+      // home, Learn is the content hub, Messages is the coach's inbox on the
+      // client's side, and the rest hang off them.
+      {
+        path: 'today',
+        loadComponent: () => import('./screens/today.component').then((m) => m.TodayComponent),
+      },
+      {
+        path: 'learn',
+        loadComponent: () => import('./screens/learn.component').then((m) => m.LearnComponent),
+      },
+      {
+        path: 'messages',
+        loadComponent: () => import('./screens/inbox.component').then((m) => m.InboxComponent),
+      },
+      {
+        path: 'profile',
+        loadComponent: () => import('./screens/profile.component').then((m) => m.ProfileComponent),
+      },
+      {
+        path: 'coach-profile',
+        loadComponent: () => import('./screens/coach-profile.component').then((m) => m.CoachProfileComponent),
+      },
+      {
+        path: 'homework',
+        loadComponent: () => import('./screens/homework.component').then((m) => m.HomeworkComponent),
+      },
+      {
+        path: 'homework/:id',
+        loadComponent: () => import('./screens/homework.component').then((m) => m.HomeworkComponent),
+      },
+      {
+        path: 'exam',
+        loadComponent: () => import('./screens/mock-exam.component').then((m) => m.MockExamComponent),
+      },
       // Coaching layer screens the client reaches from inside the app.
       // Calendars are connected in Settings now; the old screen is a signpost.
       { path: 'connect', redirectTo: 'settings', pathMatch: 'full' },
@@ -100,6 +150,10 @@ export const routes: Routes = [
       {
         path: 'lesson/:id',
         loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),
+      },
+      {
+        path: 'quiz/:id',
+        loadComponent: () => import('./screens/quiz.component').then((m) => m.QuizComponent),
       },
       {
         path: 'quiz',

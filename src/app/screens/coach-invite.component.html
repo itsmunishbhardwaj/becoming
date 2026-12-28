@@ -1,29 +1,73 @@
 <div class="coach-layer invite" [style.--coach-brand]="coach.color()">
-  @if (invited(); as c) {
+  @if (card(); as c) {
     <h1>{{ c.name }} is your coach</h1>
     <p class="dim lead">
-      This link came from {{ c.name }}. Accepting puts them in front of every screen that speaks to you, and the
-      app's own AI coach stays alongside them.
+      This link came from {{ c.name }}. Accepting puts them in front of every screen that speaks to you, and the app's
+      own AI coach stays alongside them.
     </p>
-
-    <div class="card-holder">
-      <app-human-coach-card [preview]="c" />
+    <div class="card-holder"><app-human-coach-card [preview]="c" /></div>
+    <button type="button" class="pill w accept" (click)="acceptCard()">Use {{ c.name }} as my coach</button>
+    <a class="skip" routerLink="/today">Not now</a>
+  } @else if (checking()) {
+    <p class="dim lead">Opening your invitation…</p>
+  } @else if (valid()) {
+    <div class="row head">
+      <app-coach-avatar [name]="coachName()" [size]="58" />
+      <div>
+        <h1>{{ coachName() }} invited you</h1>
+        <p class="dim lead">{{ programName() }}@if (preview()?.headline) { · {{ preview()?.headline }} }</p>
+      </div>
     </div>
 
-    @if (replacing()) {
-      <p class="sm dim warn">You already have {{ coach.coachName() }} as your coach. Accepting replaces them on this device.</p>
+    @if (preview()?.name) {
+      <p class="sm">This link was made for {{ preview()?.name }}.</p>
+    }
+    @if (preview()?.note) {
+      <div class="card note">
+        <div class="lab">From {{ coachName() }}</div>
+        <p class="sm">{{ preview()?.note }}</p>
+      </div>
     }
 
-    <button type="button" class="pill w accept" (click)="accept()">Use {{ c.name }} as my coach</button>
-    <a class="skip" routerLink="/goals">Not now</a>
-    <a class="other" routerLink="/coach-setup">This is not my coach, or I want to add someone else</a>
-  } @else {
-    <h1>This link is incomplete</h1>
-    <p class="dim lead">
-      The part of the link that carries your coach is missing or damaged, which usually means it was cut short when it was
-      sent. Ask them to copy it again from their coach page.
+    <button type="button" class="pill w accept" [disabled]="joining()" (click)="accept()">
+      @if (joining()) {
+        Joining…
+      } @else if (!signedIn()) {
+        Sign in to join {{ programName() }}
+      } @else {
+        {{ preview()?.already_member ? 'Open my program' : 'Join ' + programName() }}
+      }
+    </button>
+
+    <p class="sm dim">
+      You land on today, with your first lesson ready. {{ coachName() }} sees your progress and what you send them,
+      never your journal.
     </p>
-    <a class="pill w accept" routerLink="/coach-setup">Add your coach another way</a>
-    <a class="skip" routerLink="/goals">Not now</a>
+  } @else if (token()) {
+    <h1>This invitation has closed</h1>
+    <p class="dim lead">
+      It may have been used already, or it has expired. Ask {{ coachName() }} for a fresh link, or use their code below.
+    </p>
+  } @else {
+    <h1>Joining a coach's program</h1>
+    <p class="dim lead">
+      Open the link your coach sent you, or type the code they gave you. Either one puts you on their program.
+    </p>
   }
+
+  @if (!valid()) {
+    <section class="join">
+      <div class="lab">Have a join code?</div>
+      <input class="input" type="text" placeholder="EPICC-2027" [value]="code()"
+             (input)="onCode($any($event.target).value)" />
+      <button type="button" class="pill w mt" [disabled]="!code().trim() || joining()" (click)="joinByCode()">
+        {{ joining() ? 'Joining…' : 'Join this program' }}
+      </button>
+      @if (data.status() || flow.status(); as line) {
+        <p class="sm dim mt">{{ line }}</p>
+      }
+    </section>
+  }
+
+  <a class="skip" routerLink="/today">Not now</a>
 </div>
