@@ -34,6 +34,20 @@ export class TodayComponent {
   readonly data = inject(CoachDataService);
   readonly flow = inject(CoachFlowService);
   readonly self = SELF;
+
+  /**
+   * Whose morning it is.
+   *
+   * A guest who has just joined with a code has no name of their own, and the
+   * screen was greeting them as the sample person ("Good morning, Maya"). With
+   * a live membership the name comes from the coach's own row, and if that is
+   * blank the greeting simply has no name in it.
+   */
+  readonly greetingName = computed(() => {
+    if (!this.data.live()) return this.self.name;
+    const row = this.data.membership();
+    return (row?.name || '').trim();
+  });
   readonly morning = MORNING;
   readonly session = NEXT_SESSION;
 
