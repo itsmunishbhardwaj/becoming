@@ -453,6 +453,35 @@ export async function myMembership(): Promise<{ coach: Tenant; row: ClientRow } 
 }
 
 /** Join a coach's program with their invite code. Returns the tenant id. */
+/**
+ * A code typed on the sign-in screen before there is a session.
+ *
+ * `join_coach` runs as the signed-in person, so a visitor with no session cannot
+ * join yet. The code is kept here and finished as soon as there is a session:
+ * by the sign-in screen itself when it signs a guest in, and otherwise by the
+ * coach data service on the first screen that loads.
+ */
+const JOIN_CODE_KEY = 'becoming.joinCode';
+
+export function stashJoinCode(code: string): void {
+  try {
+    sessionStorage.setItem(JOIN_CODE_KEY, code.trim().toUpperCase());
+  } catch {
+    /* private mode: the join then has to be typed again, which is not an error */
+  }
+}
+
+/** The code waiting to be used, once. */
+export function takeJoinCode(): string | null {
+  try {
+    const code = sessionStorage.getItem(JOIN_CODE_KEY);
+    if (code) sessionStorage.removeItem(JOIN_CODE_KEY);
+    return code;
+  } catch {
+    return null;
+  }
+}
+
 export async function joinByInvite(code: string): Promise<string | null> {
   const { data, error } = await supabase.rpc('join_coach', { invite: code.trim() });
   if (error) return null;

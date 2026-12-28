@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
+import * as api from '../core/coachApi';
 
 @Component({
   selector: 'app-sign-in',
@@ -15,6 +17,7 @@ export class SignInComponent {
   private readonly auth   = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route  = inject(ActivatedRoute);
+  private readonly data   = inject(CoachDataService);
   /** The coach's brand: a white-label app signs in under their name, not ours. */
   readonly coach = inject(CoachService);
 
@@ -51,16 +54,39 @@ export class SignInComponent {
     return wanted;
   }
 
-  /** Join a coach's program with the code they handed out (PRD 5: Sign-in). */
+  /**
+   * Join a coach's program with the code they handed out (PRD 5: Sign-in).
+   *
+   * A visitor with no session cannot check a code - `join_coach` runs as the
+   * signed-in person - so this used to compare the code against the sample
+   * brand's own code and refuse anything else. Now the code is kept, the person
+   * is signed in as a guest, and the join is the server's answer: the same path
+   * an invitation link takes.
+   */
   async onJoin(): Promise<void> {
     const entered = this.code().trim().toUpperCase();
-    const wanted = this.coach.inviteCode().toUpperCase();
-    if (!entered || (wanted && entered !== wanted)) {
-      this.codeErr.set('That code does not match a program. Ask your coach for theirs.');
+    if (!entered) {
+      this.codeErr.set('Enter the code your coach gave you.');
       return;
     }
     this.codeErr.set('');
-    await this.onGuest();
+    this.loading.set(true);
+    api.stashJoinCode(entered);
+    try {
+      await this.auth.signInAsGuest();
+      const tenant = await api.joinByInvite(entered);
+      if (!tenant) {
+        this.codeErr.set('That invite code did not match a program. Ask your coach for theirs.');
+        return;
+      }
+      api.takeJoinCode();
+      await this.data.ensureLoaded(true);
+      await this.router.navigateByUrl('/today');
+    } catch (e: unknown) {
+      this.codeErr.set(e instanceof Error ? e.message : 'Something went wrong.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   toggleMode(): void {

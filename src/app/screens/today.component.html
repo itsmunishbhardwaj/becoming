@@ -1,7 +1,7 @@
 <div class="coach-layer today" [style.--coach-brand]="coach.brandColor()">
   <header class="top">
     <div class="date">{{ date }}</div>
-    <h1>Good morning, {{ self.name }}</h1>
+    <h1>Good morning{{ greetingName() ? ', ' + greetingName() : '' }}</h1>
   </header>
 
   <section class="card morning">

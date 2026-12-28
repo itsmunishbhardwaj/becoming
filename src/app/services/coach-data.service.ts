@@ -131,6 +131,19 @@ export class CoachDataService {
         return;
       }
 
+      // A code typed on the sign-in screen before signing in is finished here,
+      // once there is a session to finish it with. One attempt, then it is gone.
+      const pending = api.takeJoinCode();
+      if (pending) {
+        const joined = await api.joinByInvite(pending);
+        if (joined) {
+          this.status.set('You are in. Your coach\'s program is on Learn.');
+          await this.load();
+          return;
+        }
+        this.status.set('That invite code did not match a program.');
+      }
+
       this.mode.set('sample');
     } finally {
       this.loading.set(false);
