@@ -287,7 +287,9 @@ export class CoachFlowService {
   async submitPaper(assessmentId: string, answers: (number | null)[]): Promise<flow.SubmittedAttempt | null> {
     this.busy.set(true);
     try {
-      const out = await flow.submitAttempt(assessmentId, answers);
+      const paper = this.assessments().find((a) => a.id === assessmentId) ?? null;
+      const positions = paper?.questions.map((q) => q.position) ?? null;
+      const out = await flow.submitAttempt(assessmentId, answers, positions);
       if (!out) {
         this.status.set('The score did not save. Check your connection and send again.');
         return null;

@@ -396,10 +396,15 @@ export async function myAssessments(): Promise<AssessmentRow[]> {
 export async function submitAttempt(
   assessmentId: string,
   answers: (number | null)[],
+  /** Each question's own position, in the order the answers are in. */
+  positions?: number[] | null,
 ): Promise<SubmittedAttempt | null> {
+  // The database marks by question position, so the answers have to be keyed by
+  // it: a paper whose positions are not 0, 1, 2 (a question deleted, say) would
+  // otherwise have its answers land on the wrong questions.
   const keyed: Record<string, number | null> = {};
   answers.forEach((a, i) => {
-    keyed[String(i)] = a;
+    keyed[String(positions?.[i] ?? i)] = a;
   });
   return rpc<SubmittedAttempt>('coach_submit_attempt', { a: assessmentId, answers: keyed });
 }
