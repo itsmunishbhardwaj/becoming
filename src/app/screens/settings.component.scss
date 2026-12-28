@@ -226,3 +226,10 @@ form.settings-card {
   .card__actions { width: 100%; justify-content: flex-start; }
   .seg__btn { padding: 7px 12px; }
 }
+
+// Two rows in one card (profile, export) need air between them.
+.settings-card .card__row + .card__row {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--paper-line);
+}
