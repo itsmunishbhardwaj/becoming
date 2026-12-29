@@ -1,0 +1,27 @@
+:host { display: block; }
+
+.wins {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 14px 20px 28px;
+}
+
+h1 { font-size: 38px; }
+
+.panel {
+  background: var(--coach-brand);
+  color: #fff;
+  border-radius: 20px;
+  padding: 18px 20px;
+  margin-top: 16px;
+}
+
+.head { gap: 10px; }
+
+.question { font-size: 23px; margin-top: 10px; }
+
+.win .head { gap: 10px; }
+
+.body { margin: 9px 0 10px; font-size: 16px; }
+
+.cheer { padding: 5px 11px; }

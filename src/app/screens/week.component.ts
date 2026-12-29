@@ -8,6 +8,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
+import { CoachService } from '../services/coach.service';
+import { CoachIconComponent } from '../coach/coach-icon.component';
+import { SELF, type CoachingEvent } from '../core/coach';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
@@ -51,7 +54,7 @@ function normalizeParam(raw: string): string | null {
 @Component({
   selector: 'app-week',
   standalone: true,
-  imports: [GcFrameComponent, NgStyle],
+  imports: [GcFrameComponent, NgStyle, CoachIconComponent],
   templateUrl: './week.component.html',
   styleUrl: './week.component.scss',
 })
@@ -59,6 +62,8 @@ export class WeekComponent implements OnInit, AfterViewInit {
   private route   = inject(ActivatedRoute);
   private router  = inject(Router);
   private store   = inject(StoreService);
+  readonly coach  = inject(CoachService);
+  readonly self   = SELF;
   private destroy = inject(DestroyRef);
   readonly ui     = inject(CalUiService);
 
@@ -319,5 +324,24 @@ export class WeekComponent implements OnInit, AfterViewInit {
   async deleteEvent(iso: string, event: LogEvent): Promise<void> {
     await this.store.deleteLogEvent(iso, event);
     await this.refresh();
+  }
+
+  // ── Coaching items in the grid ────────────────────────────────────────────
+  /** The coaching items that belong to a column's weekday. */
+  coachEventsFor(iso: string): CoachingEvent[] {
+    const [y, m, d] = iso.split('-').map(Number);
+    return this.coach.eventsForDow(new Date(y, m - 1, d).getDay());
+  }
+
+  coachTop(e: CoachingEvent): number {
+    return e.start * 60;
+  }
+
+  coachHeight(e: CoachingEvent): number {
+    return Math.max(20, e.hours * 60 - 3);
+  }
+
+  coachColor(e: CoachingEvent): string {
+    return `var(--cat-${e.cat})`;
   }
 }

@@ -2,13 +2,16 @@ import {
   Component, inject, signal, computed, OnInit, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { UiCardComponent } from '../ui/card.component';
 import { LogBlobComponent } from '../components/log-blob.component';
 import { LogSheetComponent } from '../components/log-sheet.component';
 import { UiButtonComponent } from '../ui/button.component';
 import { StoreService } from '../services/store.service';
+import { CoachService } from '../services/coach.service';
+import { CoachIconComponent } from '../coach/coach-icon.component';
+import { LESSON } from '../core/coach';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
@@ -23,7 +26,7 @@ function humanDate(iso: string): string {
 @Component({
   selector: 'app-todo',
   standalone: true,
-  imports: [FormsModule, UiCardComponent, UiButtonComponent, LogBlobComponent, LogSheetComponent],
+  imports: [FormsModule, UiCardComponent, UiButtonComponent, LogBlobComponent, LogSheetComponent, RouterLink, CoachIconComponent],
   templateUrl: './todo.component.html',
   styleUrl: './todo.component.scss',
 })
@@ -31,6 +34,8 @@ export class TodoComponent implements OnInit {
   private route   = inject(ActivatedRoute);
   private router  = inject(Router);
   private store   = inject(StoreService);
+  readonly coach  = inject(CoachService);
+  readonly lesson = LESSON;
   private destroy = inject(DestroyRef);
 
   // ── Route → date ─────────────────────────────────────────────────────────

@@ -43,6 +43,40 @@
         }
       </div>
 
+      <!-- Coaching layer: the coach's items for this day, beside the client's own -->
+      <section class="day-coach">
+        <div class="row sp day-coach-head">
+          <span class="row day-coach-who">
+            <app-coach-icon name="chat" [size]="15" />
+            <span class="sm"><b class="b">{{ coach.coachLabel() }}</b> &middot; {{ self.todayLine }}</span>
+          </span>
+          <a class="day-coach-link" routerLink="/lesson">Today's lesson</a>
+        </div>
+        <div class="row day-coach-chips">
+          @for (src of coach.sources(); track src.key) {
+            <button type="button" class="day-coach-chip"
+                    [class.day-coach-chip--off]="!src.shown"
+                    (click)="coach.toggleSource(src.key)"
+                    [attr.aria-pressed]="src.shown">
+              <i [style.background]="src.color"></i>{{ src.label }}
+            </button>
+          }
+        </div>
+        @if (coachEvents().length > 0) {
+          <div class="day-coach-list">
+            @for (ce of coachEvents(); track ce.id) {
+              <div class="day-coach-item">
+                <span class="day-coach-time">{{ coachTime(ce) }}</span>
+                <span class="day-coach-title">{{ ce.title }}</span>
+                @if (ce.detail) {
+                  <span class="sm dim">{{ ce.detail }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
+
       <!-- Lane labels: the schedule area is split Planned | Actual -->
       <div class="tg-laneheads">
         <div class="tg-gutter tg-laneheads-gutter"></div>

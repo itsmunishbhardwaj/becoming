@@ -1,5 +1,8 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { StoreService } from '../services/store.service';
+import { CoachService } from '../services/coach.service';
+import { CoachAvatarComponent } from '../coach/coach-avatar.component';
+import { INSIGHT_NOTE, SINCE_LAST_SESSION, SELF } from '../core/coach';
 import { UiCardComponent } from '../ui/card.component';
 import { UiEmptyStateComponent } from '../ui/empty-state.component';
 import { InsightCardComponent } from '../components/insight-card.component';
@@ -66,12 +69,16 @@ const YEAR = new Date().getFullYear();
 @Component({
   selector: 'app-insights',
   standalone: true,
-  imports: [InsightCardComponent, UiCardComponent, UiEmptyStateComponent],
+  imports: [InsightCardComponent, UiCardComponent, UiEmptyStateComponent, CoachAvatarComponent],
   templateUrl: './insights.component.html',
   styleUrl: './insights.component.scss',
 })
 export class InsightsComponent implements OnInit {
   private store = inject(StoreService);
+  readonly coach = inject(CoachService);
+  readonly coachNote = INSIGHT_NOTE;
+  readonly sinceLast = SINCE_LAST_SESSION;
+  readonly self = SELF;
 
   readonly loading = signal(true);
   readonly evidence = signal<EvidenceItem[]>([]);

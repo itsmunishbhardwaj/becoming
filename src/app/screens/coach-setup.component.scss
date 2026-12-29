@@ -1,0 +1,175 @@
+:host { display: block; }
+
+.setup {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 22px 20px 40px;
+}
+
+h1 { font-size: 30px; }
+
+.lead { margin-top: 6px; font-size: 16px; }
+
+.choices { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  background: var(--paper-card);
+  border: 1px solid var(--paper-line);
+  border-radius: 18px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+
+.choice--on {
+  border: 2px solid var(--coach-brand, #06344F);
+  background: var(--coach-brand-soft, #F3F5F7);
+}
+
+.choice-text { flex: 1; display: flex; flex-direction: column; line-height: 1.35; }
+
+.ini.human {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--paper-panel);
+  color: var(--paper-dim);
+  font-weight: 600;
+  flex: none;
+}
+
+.radio {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #C4C4C4;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.choice--on .radio { border-color: var(--coach-brand, #06344F); }
+
+.choice--on .radio i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--coach-brand, #06344F);
+}
+
+/* ── Ways to add a human coach ─────────────────────────────────────────── */
+
+.ways {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--paper-panel);
+}
+
+.way {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 14px;
+  background: transparent;
+  color: var(--paper-dim);
+  cursor: pointer;
+}
+
+.way--on {
+  background: #fff;
+  color: var(--paper-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.panel { margin-top: 12px; padding: 16px; }
+
+.field { margin-top: 14px; }
+.field:first-child { margin-top: 0; }
+
+.lab {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+.input,
+.invite {
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+  font-size: 16px;
+  padding: 11px 14px;
+  border: 1px solid var(--paper-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--paper-ink);
+}
+
+.invite {
+  resize: vertical;
+  font-size: 13.5px;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.input:focus,
+.invite:focus {
+  outline: 2px solid var(--coach-brand, #06344F);
+  outline-offset: 1px;
+}
+
+.hint { margin-top: 6px; line-height: 1.4; }
+
+.err {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #8A2F2F;
+}
+
+/* ── The coach already added ───────────────────────────────────────────── */
+
+.existing { margin-top: 16px; }
+
+.manage { gap: 14px; margin-top: 12px; align-items: center; }
+
+.linkish {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--paper-dim);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.preview { margin-top: 16px; }
+
+.preview .lab { margin-bottom: 8px; }
+
+.save { margin-top: 20px; border: 0; cursor: pointer; }
+
+.save:disabled { opacity: 0.45; cursor: default; }
+
+.skip {
+  display: block;
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--paper-dim);
+  text-decoration: underline;
+}

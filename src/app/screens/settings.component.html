@@ -1,5 +1,29 @@
 <section class="settings">
   <header class="settings__header">
+    <div class="settings__kicker">Coaching</div>
+    <h1>Who is coaching you</h1>
+    <p>Coach Carter is your AI coach by default. Name a human coach and they take the coach page over: their name, their card, their link.</p>
+  </header>
+
+  <app-ui-card class="settings-card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">{{ coach.coachLabel() }}</div>
+        <div class="card__sub">
+          @if (coach.hasHumanCoach()) {
+            Your human coach. Their details, hours and booking link live on the coach page.
+          } @else {
+            Your AI coach, built in. Nothing to set up.
+          }
+        </div>
+      </div>
+      <div class="card__right">
+        <a class="settings-link" routerLink="/coach-setup">{{ coach.hasHumanCoach() ? 'Change coach' : 'Add a human coach' }}</a>
+      </div>
+    </div>
+  </app-ui-card>
+
+  <header class="settings__header">
     <div class="settings__kicker">Settings</div>
     <h1>Integrations</h1>
     <p>Connect Becoming to the tools you already use. Your data stays in your account; we only write to places you authorize.</p>
@@ -44,7 +68,7 @@
   <header class="settings__header settings__header--sub">
     <div class="settings__kicker">Planning</div>
     <h2>Your day</h2>
-    <p>How Carter plans around your calendar, and when it checks in.</p>
+    <p>How {{ coach.coachName() }} plans around your calendar, and when it checks in.</p>
   </header>
 
   @if (prefsMsg(); as m) {
@@ -117,5 +141,30 @@
       </app-ui-button>
     </div>
   </app-ui-card>
-</section>
+  <header class="settings__header settings__header--sub">
+    <div class="settings__kicker">Privacy</div>
+    <h2>What your coach sees, and your data</h2>
+    <p>You choose what is shared. Journal entries stay private until you turn them on.</p>
+  </header>
 
+  <app-ui-card class="settings-card">
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">Sharing and notifications</div>
+        <div class="card__sub">What {{ coach.coachName() }} can see, and what the app sends you.</div>
+      </div>
+      <div class="card__right">
+        <a class="settings-link" routerLink="/profile">Open</a>
+      </div>
+    </div>
+    <div class="card__row">
+      <div class="card__left">
+        <div class="card__title">Export your data</div>
+        <div class="card__sub">Everything this device holds for you, as one file.</div>
+      </div>
+      <div class="card__right">
+        <a class="settings-link" routerLink="/profile">Export</a>
+      </div>
+    </div>
+  </app-ui-card>
+</section>

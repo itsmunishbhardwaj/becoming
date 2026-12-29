@@ -1,0 +1,60 @@
+:host { display: block; }
+
+.promise {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 14px 20px 28px;
+}
+
+.back { gap: 4px; color: var(--paper-dim); text-decoration: none; }
+
+.sheet {
+  margin-top: 14px;
+  padding: 28px 24px;
+  background: #fff;
+  box-shadow: var(--elev-2);
+  text-align: center;
+}
+
+h1 { font-size: 31px; margin: 16px 0 20px; }
+
+.steps { justify-content: center; gap: 10px; }
+
+.step {
+  width: 92px;
+  border-radius: 14px;
+  padding: 12px 0;
+  background: #EFEFEF;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.step--done { background: var(--paper-affirm); }
+
+.mark { display: grid; place-items: center; height: 26px; }
+
+.signs { margin-top: 66px; gap: 18px; }
+
+.sign {
+  flex: 1;
+  border-top: 1px solid #BDBDBD;
+  padding-top: 8px;
+  position: relative;
+  text-align: left;
+}
+
+.sign-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -40px;
+  font-style: italic;
+  font-size: 27px;
+  color: var(--coach-brand);
+}
+
+.note { gap: 12px; }
+
+.find { margin-top: 16px; text-decoration: none; }

@@ -1,7 +1,7 @@
 {
   "name": "Becoming",
   "short_name": "Becoming",
-  "description": "Track goals, log days, journal, and let Coach Carter plan around your calendar.",
+  "description": "Track goals, log days, journal, and let your coach plan around your calendar.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

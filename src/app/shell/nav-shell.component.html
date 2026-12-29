@@ -1,8 +1,8 @@
 @if (desktop()) {
   <nav class="top-nav">
-    <a routerLink="/year" class="logo">Becoming</a>
+    <a routerLink="/today" class="logo">{{ coach.appName() }}</a>
     <div class="top-tabs">
-      @for (tab of tabs; track tab.path) {
+      @for (tab of tabs(); track tab.path) {
         <a [routerLink]="tab.path" routerLinkActive="top-tab--active" class="top-tab">
           {{ tab.label }}
         </a>
@@ -20,6 +20,11 @@
           } @else {
             <div class="profile-info">{{ auth.session()?.user?.email }}</div>
           }
+          <a routerLink="/profile" class="profile-item" (click)="profileOpen.set(false)">Your profile</a>
+          <a routerLink="/messages" class="profile-item" (click)="profileOpen.set(false)">Messages</a>
+          <a routerLink="/profile" class="profile-item" (click)="profileOpen.set(false)">Your profile</a>
+          <a routerLink="/messages" class="profile-item" (click)="profileOpen.set(false)">Messages</a>
+          <a routerLink="/coach-setup" class="profile-item" (click)="profileOpen.set(false)">Your coach</a>
           <a routerLink="/settings" class="profile-item" (click)="profileOpen.set(false)">Settings</a>
           <button class="profile-item profile-item--danger" (click)="signOut()">Sign out</button>
         </div>
@@ -35,11 +40,15 @@
     <router-outlet />
   </main>
   <nav class="bottom-nav">
-    @for (tab of tabs; track tab.path) {
+    @for (tab of tabs(); track tab.path) {
       <a [routerLink]="tab.path" routerLinkActive="bottom-tab--active" class="bottom-tab">
         <svg class="bottom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           @switch (tab.path) {
+            @case ('/today') {
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>
+            }
             @case ('/calendar') {
               <rect x="3" y="4.5" width="18" height="16" rx="2.5"/>
               <path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>
@@ -84,6 +93,11 @@
           } @else {
             <div class="profile-info">{{ auth.session()?.user?.email }}</div>
           }
+          <a routerLink="/profile" class="profile-item" (click)="profileOpen.set(false)">Your profile</a>
+          <a routerLink="/messages" class="profile-item" (click)="profileOpen.set(false)">Messages</a>
+          <a routerLink="/profile" class="profile-item" (click)="profileOpen.set(false)">Your profile</a>
+          <a routerLink="/messages" class="profile-item" (click)="profileOpen.set(false)">Messages</a>
+          <a routerLink="/coach-setup" class="profile-item" (click)="profileOpen.set(false)">Your coach</a>
           <a routerLink="/settings" class="profile-item" (click)="profileOpen.set(false)">Settings</a>
           <button class="profile-item profile-item--danger" (click)="signOut()">Sign out</button>
         </div>

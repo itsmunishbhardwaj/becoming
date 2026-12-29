@@ -1,0 +1,156 @@
+:host { display: block; }
+
+h1 { font-size: 38px; }
+
+.lead { font-size: 16px; margin-top: 2px; }
+
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 330px;
+  gap: 56px;
+  margin-top: 18px;
+  align-items: start;
+}
+
+.identity { gap: 18px; padding: 14px 18px; }
+
+.name { font-size: 25px; margin-top: 3px; }
+
+.pair { align-items: stretch; gap: 18px; margin-top: 16px; }
+
+.color-card, .tone-card { flex: 1; }
+
+.swatches { gap: 14px; margin: 14px 0 6px 3px; }
+
+.tone-row { gap: 8px; margin-top: 9px; }
+
+.end { width: 46px; }
+
+.slider {
+  flex: 1;
+  accent-color: var(--coach-brand);
+}
+
+.phrases { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+.learned-lab { margin-bottom: 4px; }
+
+.learned { padding: 9px 0; border-top: 1px solid var(--paper-line); }
+
+.learned--first { border-top: 0; }
+
+.disclaimer { margin-top: 12px; }
+
+/* ── phone preview ─────────────────────────────────────────────────────── */
+.preview { position: sticky; top: 80px; }
+
+.phone {
+  width: 330px;
+  height: 660px;
+  background: var(--paper-bg);
+  border-radius: 44px;
+  box-shadow: 0 0 0 10px #1c1c1c, var(--elev-3);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
+}
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 28px 2px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.stat i {
+  width: 22px;
+  height: 11px;
+  border: 1.5px solid;
+  border-radius: 4px;
+  margin-top: 3px;
+}
+
+.scr { flex: 1; overflow: auto; padding: 12px 16px 16px; }
+
+.chat-head { padding-bottom: 10px; border-bottom: 1px solid var(--paper-line); }
+
+.chat-who { gap: 9px; }
+
+.chat-name { font-size: 19px; font-family: var(--font-serif, 'Fraunces', Georgia, serif); }
+
+.chat-icons { gap: 12px; }
+
+.nav {
+  display: flex;
+  border-top: 1px solid var(--paper-line);
+  background: var(--paper-card);
+  padding: 9px 4px 16px;
+}
+
+.nav span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--paper-faint);
+}
+
+.nav .on { color: var(--paper-ink); font-weight: 600; }
+
+@media (max-width: 1000px) {
+  .cols { grid-template-columns: 1fr; }
+  .pair { flex-direction: column; }
+  .preview { position: static; }
+}
+
+.kind { margin-top: 2px; }
+
+.change { margin-left: auto; text-decoration: none; padding: 8px 16px; }
+
+/* ── Your details and your invite link ─────────────────────────────────── */
+
+.details-head { margin-bottom: 2px; }
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+  margin-top: 12px;
+}
+
+.field { display: block; }
+
+.field--wide { grid-column: 1 / -1; }
+
+.input {
+  width: 100%;
+  margin-top: 5px;
+  font: inherit;
+  font-size: 14.5px;
+  padding: 9px 12px;
+  border: 1px solid var(--paper-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--paper-ink);
+}
+
+.input:focus {
+  outline: 2px solid var(--coach-brand);
+  outline-offset: 1px;
+}
+
+.link { margin-top: 10px; font-size: 12.5px; }
+
+.ok { margin: 12px 0 0; color: #2E6B4F; }
+
+.invite-lead { margin-top: 6px; max-width: 46ch; }
+
+.invite-row { gap: 12px; margin-top: 12px; align-items: center; }
+
+.client-card { margin-bottom: 18px; }
+
+.client-card .lab { margin-bottom: 8px; }

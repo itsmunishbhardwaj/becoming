@@ -1,0 +1,98 @@
+<div class="coach-layer lesson" [style.--coach-brand]="coach.brandColor()">
+  <a class="row back" routerLink="/learn">
+    <app-coach-icon name="left" [size]="18" />{{ live() ? moduleName() : sample.module }}
+  </a>
+
+  @if (live(); as l) {
+    @if (src(); as url) {
+      @switch (kind()) {
+        @case ('video') {
+          <video class="player" controls playsinline preload="metadata" [src]="url"
+                 (loadedmetadata)="onLoaded($event)" (timeupdate)="onTime($event)"
+                 (pause)="onPause($event)" (ended)="onEnded()"></video>
+        }
+        @case ('audio') {
+          <div class="audio">
+            <div class="lab">Audio lesson</div>
+            <audio controls preload="metadata" [src]="url"
+                   (loadedmetadata)="onLoaded($event)" (timeupdate)="onTime($event)"
+                   (pause)="onPause($event)" (ended)="onEnded()"></audio>
+          </div>
+        }
+        @case ('pdf') {
+          <iframe class="doc" [src]="safeSrc()" title="Worksheet" (load)="openFile()"></iframe>
+        }
+        @case ('image') {
+          <img class="doc" [src]="url" alt="" (load)="openFile()" />
+        }
+        @default {
+          <div class="card filecard">
+            <div class="lab">Your file</div>
+            <p class="b mt">{{ l.file_name }}</p>
+            <a class="pill mt" [href]="url" target="_blank" rel="noopener" (click)="openFile()">Open the file</a>
+          </div>
+        }
+      }
+    } @else if (failed()) {
+      <div class="card filecard">
+        <div class="lab">This file did not load</div>
+        <p class="sm dim mt">The link has expired or the file was removed. Open the lesson again, or ask your coach.</p>
+      </div>
+    }
+
+    <div class="row sp progrow">
+      <span class="track"><b [style.width.%]="progress()"></b></span>
+      <span class="sm dim">{{ progress() }}% watched</span>
+    </div>
+
+    <h1>{{ l.title }}</h1>
+    <p class="dim">{{ meta() }}</p>
+
+    @if (l.body) {
+      <article class="reading">{{ l.body }}</article>
+    }
+
+    <div class="row actions">
+      @if (progress() < 100) {
+        <button type="button" class="pill" (click)="markDone()">Mark this lesson done</button>
+      } @else {
+        <span class="chip chip--on">Done</span>
+      }
+      @if (saved()) { <span class="sm dim">{{ saved() }}</span> }
+    </div>
+
+    @if (siblings().length > 1) {
+      <div class="lab lab--space">In this module</div>
+      <div class="card list">
+        @for (item of siblings(); track item.id) {
+          <a class="li" [routerLink]="['/lesson', item.id]">
+            <span class="chk" [class.chk--on]="(data.progress()[item.id] ?? 0) >= 100">
+              @if ((data.progress()[item.id] ?? 0) >= 100) { <app-coach-icon name="check" [size]="14" /> }
+            </span>
+            <span class="name" [class.b]="item.id === l.id">{{ item.title }}</span>
+            <span class="sm dim">{{ item.duration_min ? item.duration_min + ' min' : item.kind }}</span>
+          </a>
+        }
+      </div>
+    }
+  } @else {
+    <div class="video" role="img" [attr.aria-label]="sample.title">
+      <span class="play"><app-coach-icon name="play" [size]="26" [filled]="true" /></span>
+      <span class="track"><b [style.width.%]="sample.progress"></b></span>
+    </div>
+
+    <h1>{{ sample.title }}</h1>
+    <p class="dim">{{ sample.meta }}</p>
+
+    <div class="lab lab--space">In this module</div>
+    <div class="card list">
+      @for (item of sample.items; track item.title) {
+        <div class="li" [class.done]="item.watched">
+          <span class="chk"><app-coach-icon name="check" [size]="15" /></span>
+          <span class="name">{{ item.title }}</span>
+          <span class="sm dim">{{ item.meta }}</span>
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -7,6 +7,15 @@
       <span class="reset-link-sub">Thirteen questions to fix your life in one day →</span>
     </a>
 
+    <!-- ── The coach's prompt for today ──────────────────────────────────── -->
+    <div class="coach-prompt">
+      <div class="row coach-prompt-who">
+        <app-coach-avatar [name]="coach.coachName()" [size]="36" />
+        <span class="b">{{ coach.coachName() }} asks</span>
+      </div>
+      <h2 class="coach-prompt-q">{{ coachPrompt }}</h2>
+    </div>
+
     <!-- ── Composer ──────────────────────────────────────────────────────── -->
     <app-ui-card [level]="2" class="composer-card">
 
@@ -72,6 +81,24 @@
         <span class="save-hint">⌘ + Enter to save</span>
       </div>
 
+    </app-ui-card>
+
+    <!-- ── Share with the coach: off unless the client turns it on ───────── -->
+    <app-ui-card [level]="2" class="share-card">
+      <div class="share-row">
+        <div>
+          <div class="share-title">Share with {{ coach.coachName() }}</div>
+          <span class="share-sub">Off unless you turn it on</span>
+        </div>
+        <button
+          type="button"
+          class="share-switch"
+          [class.share-switch--on]="coach.sharedWithCoach()"
+          [attr.aria-pressed]="coach.sharedWithCoach()"
+          aria-label="Share this entry with the coach"
+          (click)="coach.toggleShare()"
+        ><i></i></button>
+      </div>
     </app-ui-card>
 
     <!-- ── Heat strip: last 5 weeks, tap a day to filter ────────────────── -->

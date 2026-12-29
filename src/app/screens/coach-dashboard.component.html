@@ -1,0 +1,132 @@
+<div class="dash">
+  <section class="hero">
+    <span class="blob blob--a"></span>
+    <span class="blob blob--b"></span>
+    <div class="row hero-inner">
+      <app-coach-avatar [name]="coach.coachName()" [size]="66" color="#FFFFFF" />
+      <div>
+        <h1>Good morning, {{ coach.coachName() }}</h1>
+        @if (live() && total()) {
+          <p class="sub">
+            {{ waiting() }} {{ waiting() === 1 ? 'person has' : 'people have' }} written to you, {{ unmarked() }} homework
+            {{ unmarked() === 1 ? 'is' : 'are' }} waiting on a reply.
+          </p>
+        } @else {
+          <p class="sub">Your program is ready. Invite your first client and this page fills up with them.</p>
+        }
+      </div>
+    </div>
+    <a class="pill hero-cta" routerLink="/coach/messages">Message someone</a>
+  </section>
+
+  @if (live()) {
+    <section class="stats">
+      @for (stat of stats(); track stat.label) {
+        <div class="stat" [style.background]="stat.tint">
+          <div class="sf stat-value">{{ stat.value }}</div>
+          <div class="sm">{{ stat.label }}</div>
+        </div>
+      }
+    </section>
+
+    <section class="card mt">
+      <div class="row sp">
+        <h2>Who needs you first</h2>
+        <a class="sm dim link" routerLink="/coach/messages">All messages</a>
+      </div>
+      @if (!people().length) {
+        <p class="sm dim">Nobody yet. Invite someone with the link below.</p>
+      }
+      @for (p of people(); track p.row_id) {
+        <a class="li" [routerLink]="p.client_id ? ['/coach/clients', p.client_id] : null">
+          <span class="ini">{{ initial(p.name) }}</span>
+          <span class="who">
+            <span class="b">{{ p.name }}</span>
+            <span class="sm dim">
+              {{ p.status === 'invited' ? 'Invited, not joined yet' : (p.module || 'Between modules') }}
+              @if (p.status === 'active') {
+                · {{ p.lessons_done }} of {{ p.lessons_total }} lessons
+                · {{ quietLine(p.quiet_days) }}
+              }
+            </span>
+          </span>
+          @if (p.unread_from_client > 0) {
+            <span class="tag tag--warn">{{ p.unread_from_client }} new</span>
+          } @else if (p.awaiting_feedback > 0) {
+            <span class="tag tag--warn">{{ p.awaiting_feedback }} to mark</span>
+          } @else if (p.best_score !== null) {
+            <span class="tag tag--affirm">{{ p.best_score }}%</span>
+          } @else {
+            <span class="tag">On track</span>
+          }
+        </a>
+      }
+    </section>
+
+    <section class="row-2">
+      <div class="card">
+        <h2>Invite a client</h2>
+        <p class="sm dim">Their link carries your name and program. They land on their first lesson.</p>
+        <div class="row invite-fields">
+          <input class="input" type="text" placeholder="Their name" [value]="inviteName()"
+                 (input)="onName($any($event.target).value)" />
+          <input class="input" type="email" placeholder="Their email" [value]="inviteEmail()"
+                 (input)="onEmail($any($event.target).value)" />
+          <button type="button" class="pill" (click)="invite()">Make the link</button>
+        </div>
+        @if (invitedLink(); as link) {
+          <div class="made">
+            <p class="sm b">The link is ready.</p>
+            <code class="link-code">{{ link }}</code>
+            <button type="button" class="chip" (click)="copy(link)">{{ copied() ? 'Copied' : 'Copy the link' }}</button>
+          </div>
+        }
+        <div class="code-line">
+          <span class="sm dim">Or they can type your code</span>
+          <span class="b code">{{ code() }}</span>
+          <button type="button" class="chip" (click)="copy(code())">Copy</button>
+        </div>
+        @if (openInvites().length) {
+          <div class="lab mt">Waiting to join</div>
+          @for (i of openInvites(); track i.id) {
+            <div class="row sp sm invite-row">
+              <span>{{ i.name || i.email || 'Someone' }}</span>
+              <button type="button" class="chip" (click)="copy(flow.link(i.token))">Copy link</button>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="card">
+        <h2>Write to a group</h2>
+        <div class="row chips">
+          <button type="button" class="chip" [class.chip--affirm]="audience() === 'all'" (click)="pickAudience('all')">Everyone</button>
+          <button type="button" class="chip" [class.chip--affirm]="audience() === 'behind'" (click)="pickAudience('behind')">Who is behind</button>
+          <button type="button" class="chip" [class.chip--affirm]="audience() === 'invited'" (click)="pickAudience('invited')">Not joined yet</button>
+        </div>
+        <p class="sm dim">{{ reach() ?? 0 }} {{ (reach() ?? 0) === 1 ? 'person' : 'people' }} would get this.</p>
+        <textarea class="body" rows="5" [value]="message()" (input)="onMessage($any($event.target).value)"
+                  aria-label="Message to send" placeholder="One line that lands in their app"></textarea>
+        <div class="row sp foot">
+          @if (sentTo() !== null) {
+            <span class="sm dim">Sent to {{ sentTo() }}.</span>
+          } @else {
+            <span class="sm dim">It arrives in each person's own thread.</span>
+          }
+          <button type="button" class="pill" [disabled]="!message().trim()" (click)="send()">Send</button>
+        </div>
+        @if (flow.status(); as line) {
+          <p class="sm dim mt">{{ line }}</p>
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="card">
+      <h2>Your studio is not saved yet</h2>
+      <p class="sm dim">
+        Fill in the setup studio once and your program, clients, messages and scores all live here.
+      </p>
+      <a class="pill pill--light mt" routerLink="/coach/setup">Open the setup studio</a>
+    </section>
+  }
+</div>

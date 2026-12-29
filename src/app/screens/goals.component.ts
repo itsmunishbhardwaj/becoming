@@ -1,6 +1,9 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StoreService } from '../services/store.service';
+import { CoachService } from '../services/coach.service';
+import { CoachIconComponent } from '../coach/coach-icon.component';
+import { SELF, catColor, COACH_CATS, moduleStatus } from '../core/coach';
 import { advanceGoal } from '../core/rounds';
 import { getStreaks } from '../core/streaks';
 import { momentum } from '../core/adherence';
@@ -23,12 +26,17 @@ const YEAR = new Date().getFullYear();
 @Component({
   selector: 'app-goals',
   standalone: true,
-  imports: [RouterLink, GoalCardComponent, InsightCardComponent, LogBlobComponent, LogSheetComponent, MiniYearGridComponent, UiCardComponent, UiButtonComponent, UiEmptyStateComponent],
+  imports: [RouterLink, GoalCardComponent, InsightCardComponent, LogBlobComponent, LogSheetComponent, MiniYearGridComponent, UiCardComponent, UiButtonComponent, UiEmptyStateComponent, CoachIconComponent],
   templateUrl: './goals.component.html',
   styleUrl: './goals.component.scss',
 })
 export class GoalsComponent implements OnInit {
   readonly store = inject(StoreService);
+  readonly coach = inject(CoachService);
+  readonly self = SELF;
+  readonly catColor = catColor;
+  readonly COACH_CATS = COACH_CATS;
+  readonly moduleStatus = moduleStatus;
 
   readonly loaded       = this.store.goalsLoaded;
   readonly rawLogs      = signal<Log[]>([]);

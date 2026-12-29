@@ -1,0 +1,72 @@
+:host { display: block; }
+
+.homework {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 16px 24px;
+
+  .top { margin-bottom: 14px; }
+  h1 { font-size: 27px; margin: 2px 0 4px; }
+
+  .empty {
+    p { margin: 0 0 8px; }
+  }
+
+  .list { margin-top: 6px; }
+  .li {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 10px 0; border-top: 1px solid var(--paper-line);
+    background: none; border-left: 0; border-right: 0; border-bottom: 0;
+    text-align: left; color: inherit; font: inherit; cursor: pointer;
+  }
+  .li:first-child { border-top: 0; }
+  .li--on { background: var(--brand-soft); border-radius: 10px; padding-left: 8px; padding-right: 8px; }
+  .who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .who .b { font-size: 14.5px; }
+
+  .chk {
+    width: 20px; height: 20px; border-radius: 6px; flex: none;
+    display: grid; place-items: center;
+    box-shadow: inset 0 0 0 1.5px #D6D2C8;
+  }
+  .chk--on { background: var(--brand); box-shadow: none; color: #fff; }
+
+  .tag {
+    font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+    background: #F2F0EB; color: var(--paper-dim); flex: none;
+  }
+  .tag--affirm { background: #DCEAE2; color: #1F5B3C; }
+  .tag--warn { background: #F8E5D3; color: #7A4A17; }
+
+  .brief { margin: 8px 0 0; line-height: 1.55; }
+
+  .thread { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .turn {
+    padding: 12px 14px; border-radius: 12px; background: #F7F5F0;
+    p { margin: 6px 0 0; line-height: 1.55; white-space: pre-wrap; }
+  }
+  .turn--coach { background: var(--brand-soft); }
+
+  .file {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 8px;
+    padding: 7px 11px; border-radius: 999px; background: #fff;
+    border: 1px solid var(--paper-line); font: inherit; cursor: pointer; color: inherit;
+  }
+
+  .composer { margin-top: 16px; }
+
+  .body {
+    width: 100%;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--paper-line);
+    background: #fff;
+    resize: vertical;
+  }
+
+  .attach { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
+  .pick { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+}

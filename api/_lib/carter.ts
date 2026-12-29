@@ -9,6 +9,8 @@ import { recallItems } from './memory/recall.js';
 import { classifyItem, validateReady, refineItem, getOpenSession, upsertSession, closeSession } from './memory/refine.js';
 import type { MindItem } from './memory/types.js';
 import { PLAN_TOOLS, PLAN_TOOL_NAMES, PLAN_PROMPT, executePlanTool } from './planner/tools.js';
+import { coachTenantForUser } from './coachContext.js';
+import { citationOf, searchCoachKnowledge } from './knowledge.js';
 
 export function goalSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
@@ -20,6 +22,8 @@ export const MAX_ROUNDS = 10;
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const GOAL_CATS = ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'];
+/** The rungs of the life ladder, top to bottom. A rung hangs off the rung above it. */
+export const GOAL_LEVELS = ['vision', 'year', 'month', 'lever', 'constraint'];
 export const GOAL_STATES = ['active', 'drift', 'dormant', 'completed', 'retired'];
 
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
@@ -104,6 +108,17 @@ At 3 attempts on the same item, say: "This has come up 3 times. Smaller, a diffe
 // ── Tool definitions ────────────────────────────────────────────────────────
 
 const TOOLS: ChatCompletionTool[] = [
+  // The coach's own material (Becoming for Coaches). Present for every user; it
+  // answers "no coach" when the person has none, so the tool list stays stable.
+  {
+    type: 'function', function: {
+      name: 'search_coach_knowledge',
+      description: "Search the user's coach's own material (their lessons, worksheets, transcripts) and quote what the coach teaches. Use it before answering any question about the coach's framework or program.",
+      parameters: { type: 'object', required: ['query'], properties: {
+        query: { type: 'string', description: 'What to look for, in the words the client used.' },
+      }},
+    },
+  },
   // Goals
   { type: 'function', function: { name: 'list_goals', description: "List the user's active and drift goals.", parameters: { type: 'object', properties: {} } } },
   {
@@ -134,6 +149,8 @@ const TOOLS: ChatCompletionTool[] = [
         cat: { type: 'string', enum: ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'], description: "Use 'career' for work/job goals, 'creativity' for creative goals, 'reading' for learning/books." },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
         goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
+        level: { type: 'string', enum: GOAL_LEVELS, description: 'The rung this goal sits on: vision, year, month, lever or constraint. Omit for a plain goal.' },
+        parent_goal_id: { type: 'string', description: 'The goal id of the rung directly above it: a month project hangs off a year goal, a lever off a month project, a constraint off a lever.' },
       }},
     },
   },
@@ -147,6 +164,8 @@ const TOOLS: ChatCompletionTool[] = [
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
         goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
         color: { type: 'string', description: 'Hex color string, e.g. #84A8BA.' },
+        level: { type: 'string', enum: GOAL_LEVELS, description: 'The rung this goal sits on. Empty string clears it.' },
+        parent_goal_id: { type: 'string', description: 'The goal id of the rung above it. Empty string clears it.' },
       }},
     },
   },
@@ -458,6 +477,16 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
 
   const sb = serviceSupabase();
 
+  if (name === 'search_coach_knowledge') {
+    const query = typeof input['query'] === 'string' ? input['query'].trim() : '';
+    if (!query) return 'Error: query is required.';
+    const tenant = await coachTenantForUser(sb, userId);
+    if (!tenant) return 'This user has no coach with their own material. Answer from the app itself and do not invent a lesson.';
+    const hits = await searchCoachKnowledge(sb, tenant.id, query, 5);
+    if (!hits.length) return `${tenant.name || 'The coach'} has no passage that answers that. Say so, and offer to ask them directly.`;
+    return JSON.stringify(hits.map((h) => ({ where: citationOf(h), text: h.content.slice(0, 600) })));
+  }
+
   if (name === 'list_goals') {
     const { data, error } = await sb.from('goals').select('id,name,cat,state,goal_time,ambition,end_date').eq('user_id', userId).in('state', ['active', 'drift']).order('created_at');
     if (error) throw error;
@@ -476,6 +505,12 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const goalTimeRaw = input['goal_time'];
     if (goalTimeRaw !== undefined && goalTimeRaw !== '' && !HHMM_RE.test(String(goalTimeRaw))) return 'Error: goal_time must be HH:MM (24h).';
     const goalTime = goalTimeRaw ? String(goalTimeRaw) : null;
+    const levelRaw = input['level'];
+    const level = levelRaw ? String(levelRaw) : null;
+    if (level && !GOAL_LEVELS.includes(level)) return 'Error: level must be one of ' + GOAL_LEVELS.join(', ') + '.';
+    const parentRaw = input['parent_goal_id'];
+    const parentGoalId = parentRaw ? String(parentRaw) : null;
+    if (parentGoalId && !(await goalExists(sb, userId, parentGoalId))) return goalNotFound(parentGoalId);
 
     // No-overwrite: check for existing goal first
     const { data: existing } = await sb.from('goals').select('id').eq('user_id', userId).eq('id', id).maybeSingle();
@@ -490,6 +525,8 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       rounds: [], how_we_get_there: '',
       indicators: { right: [], wrong: [], stall: [] },
       goal_time: goalTime ?? null,
+      level: level ?? null,
+      parent_goal_id: parentGoalId ?? null,
     });
     if (error) throw error;
     return `Goal created: "${goalName}" (id: ${id}).`;
@@ -507,6 +544,16 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       const gt = String(input['goal_time']);
       if (gt !== '' && !HHMM_RE.test(gt)) return 'Error: goal_time must be HH:MM (24h).';
       patch['goal_time'] = gt || null;
+    }
+    if (input['level'] !== undefined) {
+      const lv = String(input['level']);
+      if (lv !== '' && !GOAL_LEVELS.includes(lv)) return 'Error: level must be one of ' + GOAL_LEVELS.join(', ') + '.';
+      patch['level'] = lv || null;
+    }
+    if (input['parent_goal_id'] !== undefined) {
+      const pg = String(input['parent_goal_id']);
+      if (pg !== '' && !(await goalExists(sb, userId, pg))) return goalNotFound(pg);
+      patch['parent_goal_id'] = pg || null;
     }
     if (!Object.keys(patch).length) return 'No fields to update.';
     const { error } = await sb.from('goals').update(patch).eq('user_id', userId).eq('id', goalId);
@@ -1080,6 +1127,8 @@ export async function runCarter(
   userId: string,
   history: CarterMessage[],
   userMessage: string,
+  /** What Carter is told about a human coach, from humanCoachNote(). */
+  coachNote = '',
 ): Promise<string> {
   const apiKey = process.env['CARTER_LLM_API_KEY'];
   if (!apiKey) throw new Error('Missing CARTER_LLM_API_KEY');
@@ -1101,7 +1150,7 @@ export async function runCarter(
 
   const trimmed = trimHistoryForBudget(history);
   const messages: ChatCompletionMessageParam[] = [
-    { role: 'system', content: `${SYSTEM_PROMPT}${systemSuffix}\nToday's date: ${today}` },
+    { role: 'system', content: `${SYSTEM_PROMPT}${coachNote ? `\n\n${coachNote}` : ''}${systemSuffix}\nToday's date: ${today}` },
     ...trimmed.map((m) => ({ role: m.role, content: m.content }) as ChatCompletionMessageParam),
     { role: 'user', content: userMessage },
   ];

@@ -1,0 +1,36 @@
+.me {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 16px 24px;
+
+  .hero { text-align: center; padding: 10px 0 16px; }
+  .hero app-coach-avatar { display: flex; justify-content: center; }
+  .hero h1 { font-size: 27px; margin: 10px 0 2px; }
+
+  .pg { height: 7px; border-radius: 999px; background: #EDEBE6; overflow: hidden; margin-top: 8px; }
+  .pg b { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+  .link { text-decoration: none; color: var(--brand); }
+
+  .badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .badge { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px; background: #F6F4EF; }
+  .badge--off { opacity: 0.55; }
+  .mark {
+    width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--brand); color: #fff; margin-bottom: 4px;
+  }
+  .badge--off .mark { background: #D8D6D0; }
+
+  .setting {
+    display: flex; align-items: center; gap: 12px; justify-content: space-between;
+    padding: 10px 0; border-top: 1px solid var(--paper-line);
+  }
+  .setting:first-of-type { border-top: 0; }
+  .setting .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .switch {
+    width: 44px; height: 26px; border-radius: 999px; background: #DAD8D2; flex: none;
+    padding: 3px; transition: background 140ms ease;
+  }
+  .switch i { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 140ms ease; }
+  .switch--on { background: var(--brand); }
+  .switch--on i { transform: translateX(18px); }
+}

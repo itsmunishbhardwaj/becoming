@@ -1,0 +1,170 @@
+<div class="brief">
+  <header class="row sp head">
+    <div class="row who">
+      <span class="ini big" [style.background]="color()">{{ initials() }}</span>
+      <div>
+        <h1>{{ when() ? name() + ', ' + when() : name() }}</h1>
+        <p class="dim">{{ subtitle() }}</p>
+      </div>
+    </div>
+    <a class="pill" routerLink="/coach/messages">Send a note</a>
+  </header>
+
+  @if (id() && !brief() && !failed()) {
+    <div class="card">
+      <div class="lab">Reading</div>
+      <p class="sm dim">Reading {{ name() }}'s page. The facts and the written paragraph come from their last two weeks.</p>
+    </div>
+  }
+
+  @if (failed()) {
+    <div class="card">
+      <div class="lab">Not loaded</div>
+      <p class="sm dim">
+        This client's page did not load, so nothing is shown here. It is not a sample and it is not another client's details.
+      </p>
+      <button type="button" class="pill" [disabled]="loading()" (click)="retry()">
+        {{ loading() ? 'Reading…' : 'Try again' }}
+      </button>
+    </div>
+  }
+
+  @if (live() && atRisk()) {
+    <p class="flag">Gone quiet: {{ quietLine() }} Worth a message before the session.</p>
+  }
+
+  <div class="cols">
+    <div>
+      @if (live() && summary()) {
+        <div class="card start summary">
+          <div class="lab">What changed</div>
+          <p class="sf">{{ summary() }}</p>
+          <button type="button" class="chip" [disabled]="loading()" (click)="regenerate()">
+            {{ loading() ? 'Reading…' : 'Write it again' }}
+          </button>
+        </div>
+      }
+
+      @if (rows().length) {
+        <div class="card rows">
+          <div class="lab rows-lab">Since you last met</div>
+          @for (row of rows(); track row.label) {
+            <div class="row row--top data-row">
+              <span class="b label">{{ row.label }}</span>
+              <span class="text">{{ row.text }}</span>
+            </div>
+          }
+        </div>
+      }
+
+      @if (question()) {
+        <div class="card start">
+          <div class="lab">A place to start</div>
+          <p class="sf question">{{ question() }}</p>
+        </div>
+      }
+
+      @if (live()) {
+        <div class="card mt">
+          <div class="lab">Set homework</div>
+          <p class="sm dim">It appears on {{ name() }}'s Homework screen. They answer with text, a file or a voice note.</p>
+          <div class="hw-form">
+            <input class="input" type="text" placeholder="What you are asking for" [value]="hwTitle()"
+                   (input)="onTitle($any($event.target).value)" aria-label="Homework title" />
+            <textarea class="body" rows="3" placeholder="What to do, and what to notice" [value]="hwBrief()"
+                      (input)="onBrief($any($event.target).value)" aria-label="Homework brief"></textarea>
+            <div class="row hw-row">
+              <select class="input" [value]="hwModule()" (change)="onModule($any($event.target).value)" aria-label="Module">
+                <option value="">Any module</option>
+                @for (m of moduleOptions(); track m.id) {
+                  <option [value]="m.id">{{ m.title }}</option>
+                }
+              </select>
+              <input class="input" type="date" [value]="hwDue()" (input)="onDue($any($event.target).value)" aria-label="Due" />
+              <button type="button" class="pill" [disabled]="!hwTitle().trim() || hwBusy()" (click)="setHomework()">
+                {{ hwBusy() ? 'Setting…' : hwSaved() ? 'Set' : 'Set it' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt">
+          <div class="row sp">
+            <div class="lab">Homework</div>
+            @if (waiting()) {
+              <span class="tag tag--warn">{{ waiting() }} to mark</span>
+            }
+          </div>
+          @if (!homework().length) {
+            <p class="sm dim">Nothing set for this client yet.</p>
+          }
+          @for (h of homework(); track h.id) {
+            <div class="hw">
+              <button type="button" class="row sp hw-head" (click)="open(h.id)">
+                <span class="b">{{ h.title }}</span>
+                <span class="tag" [class.tag--warn]="h.last_role === 'submission'">
+                  {{ h.last_role === 'submission' ? 'Needs a reply' : h.last_role === 'feedback' ? 'Answered' : 'Not sent yet' }}
+                </span>
+              </button>
+              @if (openHomework() === h.id) {
+                <div class="thread">
+                  @for (entry of thread(); track entry.id) {
+                    <div class="turn" [class.turn--coach]="isMine(entry)">
+                      <div class="row sp sm">
+                        <span class="b">{{ isMine(entry) ? 'You' : name() }}</span>
+                        <span class="dim">{{ whenText(entry.created_at) }}</span>
+                      </div>
+                      @if (entry.body) { <p class="sm">{{ entry.body }}</p> }
+                      @if (entry.file_path) { <p class="sm dim">Attached: {{ entry.file_name || 'file' }}</p> }
+                      @if (entry.voice_path) {
+                        <p class="sm dim">Voice note{{ entry.voice_seconds ? ' · ' + entry.voice_seconds + 's' : '' }}</p>
+                      }
+                    </div>
+                  }
+                  @if (!thread().length) {
+                    <p class="sm dim">Nothing sent yet.</p>
+                  }
+                </div>
+                <div class="reply">
+                  <textarea class="body" rows="3" [value]="reply()" (input)="onReply($any($event.target).value)"
+                            aria-label="Your reply" placeholder="What you noticed, and what to do next"></textarea>
+                  <button type="button" class="pill" [disabled]="!reply().trim() || saving()" (click)="send()">
+                    {{ saving() ? 'Sending…' : 'Reply' }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    @if (checkins().length || programModules().length) {
+    <div class="card side">
+      <div class="lab">Two weeks of check-ins</div>
+      <div class="checks">
+        @for (day of checkins(); track $index) {
+          <div [class.done]="day === 1">
+            <span class="chk box">
+              <app-coach-icon name="check" [size]="19" />
+            </span>
+          </div>
+        }
+      </div>
+
+      <div class="lab program-lab">Program</div>
+      @for (m of programModules(); track m.name; let i = $index) {
+        <div class="prog">
+          <div class="row sp sm">
+            <span>{{ m.name }}</span>
+            <span class="b">{{ m.percent }}%</span>
+          </div>
+          <div class="pg bar"><b [style.width.%]="m.percent" [style.background]="moduleColor(i)"></b></div>
+        </div>
+      }
+
+      @if (privacy()) { <p class="sm dim privacy">{{ privacy() }}</p> }
+    </div>
+    }
+  </div>
+</div>

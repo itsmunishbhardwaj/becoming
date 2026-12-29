@@ -1,0 +1,45 @@
+:host { display: block; }
+
+.invite {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 22px 20px 40px;
+}
+
+h1 { font-size: 30px; }
+
+.lead { margin-top: 6px; font-size: 16px; line-height: 1.45; }
+
+.card-holder { margin-top: 18px; }
+
+.warn { margin-top: 12px; }
+
+.accept {
+  margin-top: 20px;
+  border: 0;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+}
+
+.skip {
+  display: block;
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--paper-dim);
+  text-decoration: underline;
+}
+
+.other {
+  display: block;
+  margin-top: 22px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--paper-dim);
+  text-decoration: underline;
+}
+
+/* Joining a coach's program with the code they gave you. */
+.join { margin-top: 22px; text-align: left; }
+.join .input { width: 100%; margin-top: 6px; }

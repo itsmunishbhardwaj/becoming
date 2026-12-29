@@ -1,0 +1,60 @@
+<div class="coach-layer me" [style.--coach-brand]="coach.brandColor()">
+  <header class="hero">
+    <app-coach-avatar [name]="self.name" [size]="76" />
+    <h1>{{ self.name }}</h1>
+    <p class="dim">{{ self.role }}</p>
+    <p class="sm dim">{{ coach.programName() }} · week {{ self.week }} of {{ self.ofWeeks }}</p>
+  </header>
+
+  <section class="card">
+    <div class="row sp"><div class="lab">Your program</div><span class="sm dim">{{ percent() }}% done</span></div>
+    <div class="pg"><b [style.width.%]="percent()"></b></div>
+    <div class="row sp mt">
+      <a class="sm link" routerLink="/goals">Your goals</a>
+      <a class="sm link" routerLink="/learn">Your lessons</a>
+      <a class="sm link" routerLink="/messages">Messages</a>
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="row sp"><div class="lab">Badges</div><span class="sm dim">{{ earned() }} of {{ badges.length }}</span></div>
+    <div class="badges">
+      @for (b of badges; track b.label) {
+        <div class="badge" [class.badge--off]="!b.earned">
+          <span class="mark">@if (b.earned) { <app-coach-icon name="check" [size]="13" /> }</span>
+          <span class="b sm">{{ b.label }}</span>
+          <span class="sm dim">{{ b.meta }}</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="lab">What {{ coach.appName() }} sends you</div>
+    @for (t of notices(); track t.key) {
+      <div class="setting">
+        <div class="text"><span class="b">{{ t.label }}</span><span class="sm dim">{{ t.sub }}</span></div>
+        <button type="button" class="switch" [class.switch--on]="t.on" [attr.aria-pressed]="t.on"
+                [attr.aria-label]="t.label" (click)="toggle('notices', t.key)"><i></i></button>
+      </div>
+    }
+  </section>
+
+  <section class="card mt">
+    <div class="lab">What your coach can see</div>
+    <p class="sm dim">You decide. Journal entries stay private unless you turn them on.</p>
+    @for (t of privacy(); track t.key) {
+      <div class="setting">
+        <div class="text"><span class="b">{{ t.label }}</span><span class="sm dim">{{ t.sub }}</span></div>
+        <button type="button" class="switch" [class.switch--on]="t.on" [attr.aria-pressed]="t.on"
+                [attr.aria-label]="t.label" (click)="toggle('privacy', t.key)"><i></i></button>
+      </div>
+    }
+  </section>
+
+  <section class="card mt">
+    <div class="lab">Your data</div>
+    <p class="sm dim">Everything this device holds for you, as one file.</p>
+    <button type="button" class="pill pill--light mt" (click)="exportData()">Export my data</button>
+  </section>
+</div>

@@ -1,0 +1,39 @@
+:host { display: block; }
+
+.practice {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 14px 20px 28px;
+}
+
+.back { gap: 4px; color: var(--paper-dim); text-decoration: none; }
+
+.panel {
+  background: var(--coach-brand);
+  color: #fff;
+  border-radius: 20px;
+  padding: 20px;
+  margin-top: 12px;
+}
+
+.kicker { opacity: 0.8; }
+
+h1 { font-size: 27px; margin-top: 4px; }
+
+.chips { margin-top: 14px; gap: 8px; flex-wrap: wrap; }
+
+.chip-tag {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 99px;
+  padding: 6px 12px;
+}
+
+.feedback { margin-top: 18px; }
+
+.head { gap: 10px; }
+
+.score { margin-top: 11px; }
+
+.score .track { margin-top: 4px; background: #fff; }
+
+.again { margin-top: 16px; }

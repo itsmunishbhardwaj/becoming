@@ -1,0 +1,36 @@
+<div class="coach-layer welcome" [style.--coach-brand]="coach.color()">
+  <header class="hero">
+    <span class="blob blob--a"></span>
+    <span class="blob blob--b"></span>
+    <span class="blob blob--c"></span>
+    <div class="hero-inner">
+      <app-coach-avatar [name]="coach.coachName()" [size]="128" color="#FFFFFF" />
+      <h1>Hi {{ self.name }}, I'm {{ coach.coachName() }}</h1>
+    </div>
+  </header>
+
+  <p class="lead">
+    For the next {{ self.ofWeeks }} weeks we'll get you seen for the leader you already are.
+    I'll be here on the days between our calls, too.
+  </p>
+
+  <div class="card steps">
+    <div class="li done">
+      <span class="chk"><app-coach-icon name="check" [size]="15" /></span>
+      <span class="step-name">Say hello</span>
+      <span class="sm dim">Done</span>
+    </div>
+    <a class="li" routerLink="/connect">
+      <span class="chk"></span>
+      <span class="step-name">Connect your calendar</span>
+      <span class="sm dim">1 minute</span>
+    </a>
+    <a class="li" routerLink="/goals">
+      <span class="chk"></span>
+      <span class="step-name">Choose your first commitment</span>
+      <span class="sm dim">2 minutes</span>
+    </a>
+  </div>
+
+  <a class="pill w" routerLink="/connect">Connect my calendar</a>
+</div>
