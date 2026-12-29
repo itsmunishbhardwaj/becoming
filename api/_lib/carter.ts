@@ -21,7 +21,9 @@ const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const MAX_ROUNDS = 10;
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export const GOAL_CATS = ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'];
+export const GOAL_CATS = ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'];export const GOAL_CATS = ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'];
+/** The rungs of the life ladder, top to bottom. A rung hangs off the rung above it. */
+export const GOAL_LEVELS = ['vision', 'year', 'month', 'lever', 'constraint'];
 export const GOAL_STATES = ['active', 'drift', 'dormant', 'completed', 'retired'];
 
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
@@ -146,7 +148,9 @@ const TOOLS: ChatCompletionTool[] = [
         ambition: { type: 'string', description: "Why this matters, in the user's own words." },
         cat: { type: 'string', enum: ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'], description: "Use 'career' for work/job goals, 'creativity' for creative goals, 'reading' for learning/books." },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
-        goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
+        goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },        goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
+        level: { type: 'string', enum: GOAL_LEVELS, description: 'The rung this goal sits on: vision, year, month, lever or constraint. Omit for a plain goal.' },
+        parent_goal_id: { type: 'string', description: 'The goal id of the rung directly above it: a month project hangs off a year goal, a lever off a month project, a constraint off a lever.' },
       }},
     },
   },
@@ -159,7 +163,9 @@ const TOOLS: ChatCompletionTool[] = [
         ambition: { type: 'string', description: "Why this matters." },
         end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
         goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
-        color: { type: 'string', description: 'Hex color string, e.g. #84A8BA.' },
+        color: { type: 'string', description: 'Hex color string, e.g. #84A8BA.' },        color: { type: 'string', description: 'Hex color string, e.g. #84A8BA.' },
+        level: { type: 'string', enum: GOAL_LEVELS, description: 'The rung this goal sits on. Empty string clears it.' },
+        parent_goal_id: { type: 'string', description: 'The goal id of the rung above it. Empty string clears it.' },
       }},
     },
   },
@@ -498,7 +504,13 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const id = goalSlug(goalName);
     const goalTimeRaw = input['goal_time'];
     if (goalTimeRaw !== undefined && goalTimeRaw !== '' && !HHMM_RE.test(String(goalTimeRaw))) return 'Error: goal_time must be HH:MM (24h).';
-    const goalTime = goalTimeRaw ? String(goalTimeRaw) : null;
+    const goalTime = goalTimeRaw ? String(goalTimeRaw) : null;    const goalTime = goalTimeRaw ? String(goalTimeRaw) : null;
+    const levelRaw = input['level'];
+    const level = levelRaw ? String(levelRaw) : null;
+    if (level && !GOAL_LEVELS.includes(level)) return 'Error: level must be one of ' + GOAL_LEVELS.join(', ') + '.';
+    const parentRaw = input['parent_goal_id'];
+    const parentGoalId = parentRaw ? String(parentRaw) : null;
+    if (parentGoalId && !(await goalExists(sb, userId, parentGoalId))) return goalNotFound(parentGoalId);
 
     // No-overwrite: check for existing goal first
     const { data: existing } = await sb.from('goals').select('id').eq('user_id', userId).eq('id', id).maybeSingle();
@@ -512,7 +524,9 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       created_at: today, ambition,
       rounds: [], how_we_get_there: '',
       indicators: { right: [], wrong: [], stall: [] },
-      goal_time: goalTime ?? null,
+      goal_time: goalTime ?? null,      goal_time: goalTime ?? null,
+      level: level ?? null,
+      parent_goal_id: parentGoalId ?? null,
     });
     if (error) throw error;
     return `Goal created: "${goalName}" (id: ${id}).`;
@@ -529,7 +543,17 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     if (input['goal_time'] !== undefined) {
       const gt = String(input['goal_time']);
       if (gt !== '' && !HHMM_RE.test(gt)) return 'Error: goal_time must be HH:MM (24h).';
-      patch['goal_time'] = gt || null;
+      patch['goal_time'] = gt || null;      patch['goal_time'] = gt || null;
+    }
+    if (input['level'] !== undefined) {
+      const lv = String(input['level']);
+      if (lv !== '' && !GOAL_LEVELS.includes(lv)) return 'Error: level must be one of ' + GOAL_LEVELS.join(', ') + '.';
+      patch['level'] = lv || null;
+    }
+    if (input['parent_goal_id'] !== undefined) {
+      const pg = String(input['parent_goal_id']);
+      if (pg !== '' && !(await goalExists(sb, userId, pg))) return goalNotFound(pg);
+      patch['parent_goal_id'] = pg || null;
     }
     if (!Object.keys(patch).length) return 'No fields to update.';
     const { error } = await sb.from('goals').update(patch).eq('user_id', userId).eq('id', goalId);
