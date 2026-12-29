@@ -2,13 +2,14 @@ import {
   Component, inject, signal, computed, OnInit, DestroyRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
 import { todayLocalISO } from '../core/date';
 import { goalColor } from '../core/goalColor';
-import type { Log } from '../core/types';
+import { goalPlanYear, isPlanned, startMonthIndex, nextYearOf, PLAN_MONTHS } from '../core/planYear';
+import type { Goal, Log } from '../core/types';
 
 const MONTHS_FULL = [
   'January','February','March','April','May','June',
@@ -39,7 +40,7 @@ function pad(n: number): string {
 @Component({
   selector: 'app-calendar',
   standalone: true,
-  imports: [GcFrameComponent],
+  imports: [GcFrameComponent, RouterLink],
   templateUrl: './calendar.component.html',
   styleUrl: './calendar.component.scss',
 })
@@ -120,6 +121,38 @@ export class CalendarComponent implements OnInit {
       from: `${y}-01-01`,
       to: `${y}-12-31`,
     }));
+  }
+
+  // ── The plan for this year ─────────────────────────────────────────────
+  readonly thisYear = Number(this.todayISO.slice(0, 4));
+
+  /** Goals written down for the year on screen, none of which has started yet. */
+  readonly plannedHere = computed<Goal[]>(() =>
+    this.goals().filter((g) => goalPlanYear(g) === +this.year() && isPlanned(g, this.todayISO)),
+  );
+
+  /** Planned goals by the month they start in. */
+  readonly plannedByMonth = computed<Record<number, Goal[]>>(() => {
+    const out: Record<number, Goal[]> = {};
+    for (const g of this.plannedHere()) {
+      const m = startMonthIndex(g);
+      (out[m] ??= []).push(g);
+    }
+    return out;
+  });
+
+  readonly nextYear = computed(() => +this.year() + 1);
+
+  /** On the current year, point at next year before it is on the calendar. */
+  readonly planPrompt = computed(() => {
+    if (this.plannedHere().length > 0) return null;
+    if (+this.year() !== this.thisYear) return null;
+    return nextYearOf(this.todayISO);
+  });
+
+  monthLabel(monthIdx: number): string {
+    const first = (this.plannedByMonth()[monthIdx] ?? [])[0];
+    return first ? `${PLAN_MONTHS[monthIdx].slice(0, 3)} · ${first.name}` : '';
   }
 
   openMonth(monthIdx: number): void {

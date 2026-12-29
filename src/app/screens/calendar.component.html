@@ -3,12 +3,43 @@
 } @else {
   <app-gc-frame view="year" [anchorISO]="anchorISO()" [goals]="goals()">
     <div class="y">
+      <div class="y-planbar">
+        @if (plannedHere().length > 0) {
+          <span class="y-plan-kicker">{{ year() }} plan</span>
+          <span class="y-plan-text">
+            {{ plannedHere().length }} written down, none started yet
+          </span>
+          <a class="y-plan-link" [routerLink]="['/planning', year()]">Open the plan →</a>
+        } @else if (planPrompt(); as py) {
+          <span class="y-plan-kicker">{{ py }}</span>
+          <span class="y-plan-text">Next year is not on the calendar yet.</span>
+          <a class="y-plan-link" [routerLink]="['/planning', py]">Plan {{ py }} →</a>
+        } @else {
+          <span class="y-plan-text y-plan-text--quiet">Nothing written down for {{ year() }}.</span>
+          <a class="y-plan-link" [routerLink]="['/planning', year()]">Open the plan →</a>
+        }
+      </div>
+
       <div class="y-grid">
         @for (month of months(); track month.idx) {
           <section class="y-month">
-            <button type="button" class="y-name" (click)="openMonth(month.idx)">
-              {{ month.name }}
-            </button>
+            <div class="y-month-head">
+              <button type="button" class="y-name" (click)="openMonth(month.idx)">
+                {{ month.name }}
+              </button>
+              @if (plannedByMonth()[month.idx]?.length) {
+                <span class="y-month-plan"
+                      [style.border-color]="plannedByMonth()[month.idx][0].color || 'var(--paper-line)'"
+                      [title]="monthLabel(month.idx)">
+                  <span class="y-month-plan-dot"
+                        [style.background]="plannedByMonth()[month.idx][0].color || 'var(--paper-faint)'"></span>
+                  <span class="y-month-plan-name">{{ plannedByMonth()[month.idx][0].name }}</span>
+                  @if (plannedByMonth()[month.idx].length > 1) {
+                    <span class="y-month-plan-more">+{{ plannedByMonth()[month.idx].length - 1 }}</span>
+                  }
+                </span>
+              }
+            </div>
             <div class="y-dows">
               @for (d of dowShort; track $index) {
                 <span class="y-dow">{{ d }}</span>

@@ -15,6 +15,10 @@ export const DEMO_MODE =
 export const DEMO_DIDPROMPT =
   DEMO_MODE && new URLSearchParams(window.location.search).has('didprompt');
 
+/** Screenshot aid: ?demo=1&addform=1 opens the first planning form. */
+export const DEMO_ADD_FORM =
+  DEMO_MODE && new URLSearchParams(window.location.search).has('addform');
+
 function demoGoal(partial: Partial<Goal> & { id: string; name: string; cat: string }): Goal {
   return {
     type: 'habit',
@@ -43,6 +47,27 @@ export const DEMO_GOALS: Goal[] = [
   demoGoal({ id: 'demo-month', name: 'Close the beta in March', cat: 'career', level: 'month', parentGoalId: 'demo-year' }),
   demoGoal({ id: 'demo-lever', name: 'No phone before deep work', cat: 'career', level: 'constraint', parentGoalId: 'demo-deep' }),
 ];
+// Written down for 2027 while 2026 is still running: nothing started yet.
+const PLANNED_2027: Goal[] = [
+  demoGoal({
+    id: 'demo-therapy-2027', name: 'Therapy, every month', cat: 'health',
+    level: 'year', state: 'planned', endDate: '2027-12-31', goalTime: 'allday',
+    rounds: [{ n: 1, targetValue: null, startDate: '2027-02-01', endDate: '2027-12-31' }],
+  }),
+  demoGoal({
+    id: 'demo-therapy-fund', name: 'Set aside the therapy money', cat: 'finance',
+    level: 'month', parentGoalId: 'demo-therapy-2027', state: 'planned',
+    endDate: '2027-12-31',
+    rounds: [{ n: 1, targetValue: null, startDate: '2027-02-01', endDate: '2027-12-31' }],
+  }),
+  demoGoal({
+    id: 'demo-2027-vision', name: 'A year that holds together', cat: 'creativity',
+    level: 'vision', state: 'planned', endDate: '2027-12-31',
+    rounds: [{ n: 1, targetValue: null, startDate: '2027-01-01', endDate: '2027-12-31' }],
+  }),
+];
+DEMO_GOALS.push(...PLANNED_2027);
+
 DEMO_GOALS.find((g) => g.id === 'demo-vision')!.level = 'vision';
 DEMO_GOALS.find((g) => g.id === 'demo-deep')!.level = 'lever';
 DEMO_GOALS.find((g) => g.id === 'demo-deep')!.parentGoalId = 'demo-month';
@@ -73,6 +98,8 @@ const demoStore = new Map<string, Log>();
 export function demoReadLog(date: string): Log {
   const existing = demoStore.get(date);
   if (existing) return existing;
+  // A day that has not happened yet holds nothing.
+  if (date > todayLocalISO()) return { date, events: [], notes: {} };
   if (DEMO_DIDPROMPT && date === todayLocalISO()) {
     // Gym done as planned (solid both lanes); Deep work planned but never logged (dashed grey).
     const log: Log = { date, events: [{ verb: 'session', goalId: 'demo-gym', time: '07:00', durationMin: 60 }], notes: {} };
