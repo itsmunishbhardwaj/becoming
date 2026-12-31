@@ -593,6 +593,8 @@ export async function addPrompt(coachId: string, text: string): Promise<PromptRo
 export async function removePrompt(id: string): Promise<boolean> {
   const { error } = await supabase.from('coach_prompts').update({ active: false }).eq('id', id);
   return !error;
+}
+
 // ── Message templates and scheduled sends (migration 048) ──────────────────
 
 export interface TemplateRow {
@@ -661,6 +663,7 @@ export async function sendDue(): Promise<number> {
   const n = await rpc<number>('coach_send_due', {});
   return typeof n === 'number' ? n : 0;
 }
+
 // ── What clients say (migration 049) ───────────────────────────────────────
 
 export interface TestimonialRow {
@@ -728,6 +731,8 @@ export async function disconnectPayments(): Promise<boolean> {
   const ok = await rpc<boolean>('coach_disconnect_payments', {});
 
   return ok === true;
+}
+
 // ── Contracts the coach co-signs (migration 052) ───────────────────────────
 
 export interface ContractRow {
@@ -800,6 +805,9 @@ export async function saveSession(input: {
     p_notes: input.notes ?? '',
     p_actions: input.actions ?? [],
     p_replay: input.replay ?? '',
+  });
+}
+
 // ── The coach's journal prompt and signature exercise (migration 054) ──────
 
 export interface JournalPrompt {
@@ -820,6 +828,9 @@ export async function saveResetExercise(title: string, intro: string) {
   return rpc<{ title: string; intro: string }>('coach_save_reset_exercise', {
     p_title: title,
     p_intro: intro,
+  });
+}
+
 // ── The client's own profile (migration 055) ───────────────────────────────
 
 export interface ClientProfile {
