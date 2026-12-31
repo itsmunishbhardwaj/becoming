@@ -500,3 +500,72 @@ export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
+
+// ── Message templates and scheduled sends (migration 048) ──────────────────
+
+export interface TemplateRow {
+  id: string;
+  title: string;
+  body: string;
+  position: number;
+}
+
+export interface ScheduledRow {
+  id: string;
+  body: string;
+  audience: Audience;
+  send_at: string;
+  sent_at: string | null;
+  sent_count: number | null;
+}
+
+/** The coach's saved messages, in their order. */
+export async function listTemplates(coachId: string): Promise<TemplateRow[]> {
+  const { data, error } = await supabase
+    .from('coach_templates')
+    .select('*')
+    .eq('coach_id', coachId)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as TemplateRow[];
+}
+
+export async function saveTemplate(title: string, body: string): Promise<TemplateRow | null> {
+  return rpc<TemplateRow>('coach_save_template', { p_title: title, p_body: body });
+}
+
+export async function deleteTemplate(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_delete_template', { p_id: id });
+  return ok === true;
+}
+
+/** Leave a message for later; the audience works the same as sending now. */
+export async function scheduleMessage(
+  body: string,
+  audience: Audience,
+  sendAt: string,
+  ref: string | null = null,
+): Promise<ScheduledRow | null> {
+  return rpc<ScheduledRow>('coach_schedule', {
+    p_body: body,
+    p_audience: audience,
+    p_ref: ref,
+    p_send_at: sendAt,
+  });
+}
+
+export async function cancelScheduled(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_cancel_scheduled', { p_id: id });
+  return ok === true;
+}
+
+export async function scheduledList(coachId: string): Promise<ScheduledRow[]> {
+  const rows = await rpc<ScheduledRow[]>('coach_scheduled_list', { c: coachId });
+  return rows ?? [];
+}
+
+/** Send anything that has come due. Returns how many went. */
+export async function sendDue(): Promise<number> {
+  const n = await rpc<number>('coach_send_due', {});
+  return typeof n === 'number' ? n : 0;
+}
