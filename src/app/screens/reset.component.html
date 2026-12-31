@@ -5,7 +5,11 @@
       <!-- Intro -->
       <app-ui-card [level]="2" class="intro-card">
         <div class="eyebrow">One-Day Reset</div>
-        <h1 class="intro-title">Fix your life in one day.</h1>
+        @if (exercise(); as ex) {
+          <h1 class="intro-title">{{ ex.title }}</h1>
+        } @else {
+          <h1 class="intro-title">Fix your life in one day.</h1>
+        }
         <p class="intro-line">
           Thirteen questions, three blocks. Write honestly; nobody else reads this.
           Everything you write lands in your journal, and your anti-vision, vision,

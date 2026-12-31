@@ -9,6 +9,7 @@ import { UiButtonComponent } from '../ui/button.component';
 import { UiEmptyStateComponent } from '../ui/empty-state.component';
 import { StoreService } from '../services/store.service';
 import { CoachService } from '../services/coach.service';
+import * as flowApi from '../core/coachClient';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { JOURNAL_PROMPT } from '../core/coach';
 import { goalColor } from '../core/goalColor';
@@ -55,6 +56,17 @@ export class JournalComponent implements OnInit {
   // ── Composer state ────────────────────────────────────────────────────────
   readonly text        = signal('');
   readonly activePrompt = signal<string | null>(null);
+
+  /**
+   * The coach's prompt for today (migration 054). Null when there is no coach
+   * or they have written none, and the screen is exactly as it was.
+   */
+  readonly coachAsk = signal<flowApi.JournalPrompt | null>(null);
+
+  async loadCoachPrompt(): Promise<void> {
+    this.coachAsk.set(await flowApi.myJournalPrompt());
+  }
+
   readonly date        = signal(todayLocalISO());
   readonly goalIds     = signal<string[]>([]);
   readonly saving      = signal(false);
@@ -117,6 +129,7 @@ export class JournalComponent implements OnInit {
   // ── Lifecycle ─────────────────────────────────────────────────────────────
 
   async ngOnInit(): Promise<void> {
+    void this.loadCoachPrompt();
     if (!this.goalsLoaded()) await this.store.loadGoals();
 
     this.route.queryParams

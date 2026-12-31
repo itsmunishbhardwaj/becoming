@@ -500,3 +500,26 @@ export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
+
+// ── The coach's journal prompt and signature exercise (migration 054) ──────
+
+export interface JournalPrompt {
+  id: string;
+  text: string;
+}
+
+/** Today's prompt from the client's coach, or null when they wrote none. */
+export async function myJournalPrompt(): Promise<JournalPrompt | null> {
+  return rpc<JournalPrompt>('my_journal_prompt', {});
+}
+
+export async function myResetExercise(): Promise<{ title: string; intro: string } | null> {
+  return rpc<{ title: string; intro: string }>('my_reset_exercise', {});
+}
+
+export async function saveResetExercise(title: string, intro: string) {
+  return rpc<{ title: string; intro: string }>('coach_save_reset_exercise', {
+    p_title: title,
+    p_intro: intro,
+  });
+}
