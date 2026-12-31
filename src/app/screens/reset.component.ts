@@ -7,6 +7,7 @@ import { StoreService } from '../services/store.service';
 import { todayLocalISO } from '../core/date';
 import type { IdentityKind } from '../core/store';
 import { CoachService } from '../services/coach.service';
+import * as flowApi from '../core/coachClient';
 
 interface ResetStep {
   id: string;
@@ -73,7 +74,14 @@ export class ResetComponent implements OnInit {
 
   currentAnswer = '';
 
+  /**
+   * The coach's own signature exercise, in the slot the One-Day Reset uses
+   * (PRD 5, Journal: "One-Day Reset becomes a coach 'signature exercise' slot").
+   */
+  readonly exercise = signal<{ title: string; intro: string } | null>(null);
+
   ngOnInit(): void {
+    void flowApi.myResetExercise().then((ex) => this.exercise.set(ex));
     this.prefillIdentityDocs();
     // Demo/screenshot deep link: ?step=3 jumps straight into the flow.
     const step = Number(this.route.snapshot.queryParamMap.get('step'));
