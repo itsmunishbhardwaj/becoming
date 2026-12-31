@@ -8,6 +8,7 @@ import { GoogleSyncService } from '../services/google-sync.service';
 import { PlannerService, type PlanPrefs } from '../services/planner.service';
 import { ApiKeysService, type ApiKeyRow, type CreatedApiKey } from '../services/api-keys.service';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 
 const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: string }> = {
   connected: { tone: 'success', text: 'Google Calendar connected. A "Becoming" calendar is now in your Google account.' },
@@ -28,6 +29,16 @@ const CALLBACK_MESSAGES: Record<string, { tone: 'success' | 'error'; text: strin
 export class SettingsComponent implements OnInit {
   readonly sync = inject(GoogleSyncService);
   readonly coach = inject(CoachService);
+  private readonly coachData = inject(CoachDataService);
+
+  /**
+   * API keys are the owner's own door into the app, not a client's.
+   *
+   * PRD §5, Settings: "Hide API keys for clients". A client on a coach's
+   * program has no use for a key that acts as them, and handing one out widens
+   * what the coach's tenant has to defend.
+   */
+  readonly showsApiKeys = computed(() => !this.coachData.isClient());
   private readonly route = inject(ActivatedRoute);
   private readonly planner = inject(PlannerService);
   private readonly apiKeys = inject(ApiKeysService);
