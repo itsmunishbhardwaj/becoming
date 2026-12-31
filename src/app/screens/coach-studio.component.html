@@ -134,6 +134,32 @@
       </div>
 
       <div class="card mt">
+        <div class="lab">The question you ask every morning</div>
+        <p class="sm dim">
+          One of these reaches every client each day, in the order you write them. With none here, the app asks its
+          own.
+        </p>
+        @for (q of questions(); track q.id) {
+          <div class="row sp">
+            <span class="sm">{{ q.text }}</span>
+            <button type="button" class="link sm dim" (click)="removeQuestion(q.id)">Remove</button>
+          </div>
+        } @empty {
+          <p class="sm dim">No questions of your own yet.</p>
+        }
+        <div class="row">
+          <input
+            class="input"
+            type="text"
+            [value]="draftPrompt()"
+            (input)="draftPrompt.set($any($event.target).value)"
+            placeholder="Where were you seen this week?"
+            aria-label="A question to ask every morning" />
+          <button type="button" class="pill" (click)="addQuestion()">Add</button>
+        </div>
+      </div>
+
+      <div class="card mt">
         <div class="lab learned-lab">What it has learned from you</div>
         @for (l of coach.learned(); track l.label; let i = $index) {
           <div class="row sp learned" [class.learned--first]="i === 0">
