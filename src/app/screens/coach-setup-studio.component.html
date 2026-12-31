@@ -106,10 +106,42 @@
                 <input class="input" type="text" [value]="details().note" placeholder="Bring me the story"
                        (input)="onField('note', $any($event.target).value)" />
               </label>
+              <label class="field field--wide">
+                <span class="lab">Your credentials (comma separated)</span>
+                <input class="input" type="text" [value]="credentialsText()" placeholder="ICF PCC, EPICC certified"
+                       (change)="setCredentials($any($event.target).value)" />
+              </label>
             </div>
             <div class="row actions">
               <button type="button" class="pill" (click)="saveDetails()">Save my profile</button>
               @if (saved()) { <span class="sm ok">Saved. Your clients pick this up.</span> }
+            </div>
+
+            <div class="lab mt">What clients say</div>
+            <p class="sm dim">Only what you add here appears on your page. Nothing is written for you.</p>
+            @for (t of coach.testimonials(); track t.id) {
+              <div class="row sp">
+                <span class="sm">"{{ t.quote }}" @if (t.who) { <span class="dim">— {{ t.who }}</span> }</span>
+                <button type="button" class="link sm dim" (click)="removeQuote(t.id)">Remove</button>
+              </div>
+            } @empty {
+              <p class="sm dim">Nothing yet.</p>
+            }
+            <div class="fields">
+              <label class="field field--wide">
+                <span class="lab">A quote</span>
+                <input class="input" type="text" [value]="quoteDraft()"
+                       (input)="quoteDraft.set($any($event.target).value)" placeholder="I stopped rehearsing." />
+              </label>
+              <label class="field">
+                <span class="lab">Who said it</span>
+                <input class="input" type="text" [value]="whoDraft()"
+                       (input)="whoDraft.set($any($event.target).value)" placeholder="VP, retail" />
+              </label>
+            </div>
+            <div class="row actions">
+              <button type="button" class="chip" [disabled]="!quoteDraft().trim()" (click)="addQuote()">Add the quote</button>
+              @if (quoteNote(); as note) { <span class="sm dim">{{ note }}</span> }
             </div>
           </section>
         }

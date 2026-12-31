@@ -195,6 +195,23 @@ export class CoachService {
 
   readonly brand = signal<Brand>(CoachService.readStoredBrand());
 
+  /**
+   * What the coach claims about themselves: credentials on their page, and what
+   * their clients say. Both are the coach's own rows (the tenant's credentials
+   * column and coach_testimonials), empty until they fill them in, so a new
+   * coach's page does not arrive with invented qualifications and quotes.
+   */
+  readonly credentials = signal<string[]>([]);
+  readonly testimonials = signal<{ id: string; quote: string; who: string; position: number }[]>([]);
+
+  setCredentials(list: string[]): void {
+    this.credentials.set(list.map((c) => c.trim()).filter(Boolean).slice(0, 8));
+  }
+
+  setTestimonials(list: { id: string; quote: string; who: string; position: number }[]): void {
+    this.testimonials.set(list);
+  }
+
   readonly appName = computed(() => this.brand().appName.trim() || 'Becoming');
   readonly monogram = computed(() => {
     const mark = this.brand().monogram.trim();

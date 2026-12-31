@@ -7,6 +7,7 @@ import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRAND_COLORS, MORNING, WIDGETS, widgetCount } from '../core/brand';
 import { PROGRAM, SELF } from '../core/coach';
 import * as api from '../core/coachApi';
+import * as flowApi from '../core/coachClient';
 import { fileSizeLabel } from '../core/coachContent';
 import { normalizeCoach, type HumanCoach } from '../core/humanCoach';
 
@@ -62,6 +63,43 @@ export class CoachSetupStudioComponent {
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
   readonly steps = STEPS;
+
+  /**
+   * What the coach claims about themselves: credentials and client quotes.
+   * Both are their own rows, so a new coach's page has none of either until
+   * they add them (PRD 3C, Coach profile).
+   */
+  readonly credentialsText = computed(() => this.coach.credentials().join(', '));
+  readonly quoteDraft = signal('');
+  readonly whoDraft = signal('');
+  readonly quoteNote = signal<string | null>(null);
+
+  setCredentials(value: string): void {
+    this.coach.setCredentials(value.split(','));
+  }
+
+  async addQuote(): Promise<void> {
+    const quote = this.quoteDraft().trim();
+    if (!quote) return;
+    if (!this.data.activeTenant()?.id) {
+      this.quoteNote.set('Save your setup first, then add quotes.');
+      return;
+    }
+    const row = await flowApi.addTestimonial(quote, this.whoDraft().trim());
+    if (!row) {
+      this.quoteNote.set('That did not save.');
+      return;
+    }
+    this.coach.setTestimonials([...this.coach.testimonials(), row]);
+    this.quoteDraft.set('');
+    this.whoDraft.set('');
+    this.quoteNote.set(null);
+  }
+
+  async removeQuote(id: string): Promise<void> {
+    const ok = await flowApi.deleteTestimonial(id);
+    if (ok) this.coach.setTestimonials(this.coach.testimonials().filter((t) => t.id !== id));
+  }
   readonly colors = BRAND_COLORS;
   readonly widgetList = WIDGETS;
   readonly program = PROGRAM;

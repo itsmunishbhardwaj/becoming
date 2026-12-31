@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
-import { COACH_CREDENTIALS, TESTIMONIALS } from '../core/brand';
+
 
 /**
  * Meet your coach — the coach's own page (PRD 3C: coach profile).
@@ -22,6 +22,7 @@ import { COACH_CREDENTIALS, TESTIMONIALS } from '../core/brand';
 })
 export class CoachProfileComponent {
   readonly coach = inject(CoachService);
-  readonly credentials = COACH_CREDENTIALS;
-  readonly testimonials = TESTIMONIALS;
+  /** The coach's own claims, empty until they add them. */
+  readonly credentials = this.coach.credentials;
+  readonly testimonials = this.coach.testimonials;
 }

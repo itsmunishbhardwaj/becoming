@@ -500,3 +500,32 @@ export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
+
+// ── What clients say (migration 049) ───────────────────────────────────────
+
+export interface TestimonialRow {
+  id: string;
+  quote: string;
+  who: string;
+  position: number;
+}
+
+/** The coach's testimonials, in their order. Empty for a new coach. */
+export async function listTestimonials(coachId: string): Promise<TestimonialRow[]> {
+  const { data, error } = await supabase
+    .from('coach_testimonials')
+    .select('*')
+    .eq('coach_id', coachId)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as TestimonialRow[];
+}
+
+export async function addTestimonial(quote: string, who: string): Promise<TestimonialRow | null> {
+  return rpc<TestimonialRow>('coach_add_testimonial', { p_quote: quote, p_who: who });
+}
+
+export async function deleteTestimonial(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_delete_testimonial', { p_id: id });
+  return ok === true;
+}
