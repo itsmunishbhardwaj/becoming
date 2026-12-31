@@ -235,6 +235,8 @@ declare
   due record;
   sent jsonb;
   n    int := 0;
+  out jsonb;
+  n   int := 0;
 begin
   for due in
     select * from public.coach_scheduled
@@ -250,6 +252,10 @@ begin
     update public.coach_scheduled
        set sent_at = now(),
            sent_count = coalesce((sent ->> 'sent')::int, 0)
+    out := public.coach_send_as(c, due.body, due.audience, due.audience_ref, due.created_by);
+    update public.coach_scheduled
+       set sent_at = now(),
+           sent_count = coalesce((out ->> 'sent')::int, 0)
      where id = due.id;
     n := n + 1;
   end loop;

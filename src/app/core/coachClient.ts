@@ -661,3 +661,71 @@ export async function sendDue(): Promise<number> {
   const n = await rpc<number>('coach_send_due', {});
   return typeof n === 'number' ? n : 0;
 }
+// ── What clients say (migration 049) ───────────────────────────────────────
+
+export interface TestimonialRow {
+  id: string;
+  quote: string;
+  who: string;
+  position: number;
+}
+
+/** The coach's testimonials, in their order. Empty for a new coach. */
+export async function listTestimonials(coachId: string): Promise<TestimonialRow[]> {
+  const { data, error } = await supabase
+    .from('coach_testimonials')
+    .select('*')
+    .eq('coach_id', coachId)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as TestimonialRow[];
+}
+
+export async function addTestimonial(quote: string, who: string): Promise<TestimonialRow | null> {
+  return rpc<TestimonialRow>('coach_add_testimonial', { p_quote: quote, p_who: who });
+}
+
+export async function deleteTestimonial(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_delete_testimonial', { p_id: id });
+  return ok === true;
+}
+
+// ── The coach's own payments (migration 050) ───────────────────────────────
+//
+// The secret key is write-only: it goes up through coach_save_payments and
+// never comes back. The screen only ever learns whether one is set.
+
+export interface PaymentStatus {
+  publishable_key: string;
+  has_secret: boolean;
+  currency: string;
+  price_cents: number | null;
+  price_label: string;
+  connected_at: string | null;
+}
+
+export async function paymentStatus(): Promise<PaymentStatus | null> {
+  return rpc<PaymentStatus>('coach_payment_status', {});
+}
+
+export async function savePayments(input: {
+  publishable: string;
+  secret?: string;
+  priceCents?: number | null;
+  priceLabel?: string;
+  currency?: string;
+}): Promise<PaymentStatus | null> {
+  return rpc<PaymentStatus>('coach_save_payments', {
+    p_publishable: input.publishable,
+    p_secret: input.secret ?? null,
+    p_price_cents: input.priceCents ?? null,
+    p_price_label: input.priceLabel ?? '',
+    p_currency: input.currency ?? 'usd',
+  });
+}
+
+export async function disconnectPayments(): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_disconnect_payments', {});
+
+  return ok === true;
+}
