@@ -728,4 +728,39 @@ export async function disconnectPayments(): Promise<boolean> {
   const ok = await rpc<boolean>('coach_disconnect_payments', {});
 
   return ok === true;
+// ── Contracts the coach co-signs (migration 052) ───────────────────────────
+
+export interface ContractRow {
+  id: string;
+  goal_id: string;
+  change: string;
+  terms: string;
+  signed_at: string | null;
+  coach_signed_at: string | null;
+  coach_signature: string | null;
+}
+
+/** One client's signed commitments, with whether the coach has co-signed. */
+export async function clientContracts(coachId: string, clientId: string): Promise<ContractRow[]> {
+  const rows = await rpc<ContractRow[]>('coach_client_contracts', { c: coachId, client: clientId });
+  return rows ?? [];
+}
+
+export async function signContract(contractId: string, signature: string | null = null) {
+  return rpc<{ contract_id: string; signed_at: string }>('coach_sign_contract', {
+    p_contract: contractId,
+    p_signature: signature,
+  });
+}
+
+export async function saveContractTemplate(title: string, body: string) {
+  return rpc<{ id: string; title: string; body: string }>('coach_save_contract_template', {
+    p_title: title,
+    p_body: body,
+  });
+}
+
+/** The coach's own contract text, for the client's promise screen. */
+export async function contractTemplate() {
+  return rpc<{ id: string; title: string; body: string }>('coach_contract_template', {});
 }

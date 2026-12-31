@@ -6,7 +6,8 @@ import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRIEF, MODULES, PEOPLE, catColor, COACH_CATS } from '../core/coach';
 import * as api from '../core/coachApi';
-import type { ClientPage, HomeworkEntry } from '../core/coachClient';
+import type { ClientPage, ContractRow, HomeworkEntry } from '../core/coachClient';
+import * as flow from '../core/coachClient';
 
 /**
  * Client brief — one page before each session (PRD §3D, §3E admin screen 2).
@@ -46,11 +47,36 @@ export class CoachBriefComponent implements OnInit {
   readonly reply = signal('');
   readonly saving = signal(false);
 
+  /**
+   * The client's commitments and whether this coach has co-signed them
+   * (PRD 5, Contracts: coach co-signature). Read for one client only.
+   */
+  readonly contracts = signal<ContractRow[]>([]);
+  readonly signing = signal<string | null>(null);
+
+  async loadContracts(): Promise<void> {
+    const coachId = this.data.activeTenant()?.id ?? null;
+    const clientId = this.id();
+    if (!coachId || !clientId) return;
+    this.contracts.set(await flow.clientContracts(coachId, clientId));
+  }
+
+  async coSign(contractId: string): Promise<void> {
+    this.signing.set(contractId);
+    try {
+      const ok = await flow.signContract(contractId);
+      if (ok) await this.loadContracts();
+    } finally {
+      this.signing.set(null);
+    }
+  }
+
   async ngOnInit(): Promise<void> {
     // The id arrives with the route, so the read happens here and once: the
     // constructor used to fire a second copy of the same ten-second request.
     await this.flow.ensureLoaded();
     await this.load();
+    await this.loadContracts();
   }
 
   /** A real client is one the signed-in coach actually has. */
@@ -94,6 +120,7 @@ export class CoachBriefComponent implements OnInit {
   async retry(): Promise<void> {
     this.tried.set(false);
     await this.load();
+    await this.loadContracts();
   }
 
   readonly person = computed(() => PEOPLE.find((p) => p.id === this.id()) ?? PEOPLE[2]);
@@ -227,6 +254,7 @@ export class CoachBriefComponent implements OnInit {
         this.hwBrief.set('');
         this.hwDue.set('');
         await this.load();
+    await this.loadContracts();
       }
     } finally {
       this.hwBusy.set(false);
