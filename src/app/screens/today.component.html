@@ -10,9 +10,18 @@
       <span class="b">Coach {{ coach.coachName() }}</span>
       <span class="sm dim">{{ morning.time }}</span>
     </div>
-    <p class="sf msg">{{ morning.text }}</p>
+    <p class="sf msg">{{ question() }}</p>
 
-    @if (!reply()) {
+    @if (answered(); as given) {
+      <div class="said">
+        <div class="row sp sm"><span class="b">You</span><span class="dim">{{ given.on_date }}</span></div>
+        <p class="sm">{{ given.answer }}</p>
+      </div>
+      <div class="back-msg">
+        <p class="sm">{{ morning.reply }}</p>
+      </div>
+      <a class="pill w mt" routerLink="/coach-carter">Talk it through</a>
+    } @else if (!reply()) {
       <div class="chips">
         @for (chip of morning.chips; track chip) {
           <button type="button" class="chip" (click)="pick(chip)">{{ chip }}</button>
@@ -66,7 +75,7 @@
   <section class="card">
     <div class="row sp">
       <div class="lab">Today's levers</div>
-      <span class="sm dim">{{ leversDone() }} of {{ coach.commitments().length }} · {{ self.streak }} day streak</span>
+      <span class="sm dim">{{ leversDone() }} of {{ coach.commitments().length }} · {{ streakDays() }} day streak</span>
     </div>
     @for (c of coach.commitments(); track c.id) {
       <button type="button" class="lever" [class.lever--done]="c.done" (click)="coach.toggleCommitment(c.id)">

@@ -500,3 +500,97 @@ export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
+
+// ── The daily check-in (migration 047) ─────────────────────────────────────
+//
+// The coach writes the questions, the client answers one a day, and the coach's
+// home reads the days back. The question of the day is chosen in
+// src/app/core/checkin.ts; it is passed to the database so the rule lives once.
+
+export interface CheckinRow {
+  on_date: string;
+  question: string;
+  answer: string;
+  mood: number | null;
+}
+
+export interface CheckinPersonRow {
+  client_id: string;
+  name: string;
+  joined: string;
+  dates: string[];
+}
+
+export interface PromptRow {
+  id: string;
+  coach_id: string;
+  text: string;
+  position: number;
+  active: boolean;
+}
+
+/** Today's answer, if it has been given. */
+export async function myCheckin(onDate?: string): Promise<CheckinRow | null> {
+  return rpc<CheckinRow>('my_checkin', { p_on: onDate ?? null });
+}
+
+/** Save (or change) one day's answer. */
+export async function saveCheckin(
+  question: string,
+  answer: string,
+  mood: number | null = null,
+  onDate?: string,
+): Promise<CheckinRow | null> {
+  return rpc<CheckinRow>('coach_save_checkin', {
+    p_question: question,
+    p_answer: answer,
+    p_mood: mood,
+    p_on: onDate ?? null,
+  });
+}
+
+/** The days this client has answered, newest first. */
+export async function myCheckinDays(): Promise<string[]> {
+  const days = await rpc<string[]>('my_checkin_days', {});
+  return Array.isArray(days) ? days : [];
+}
+
+/** Every client's answered days, for the coach's numbers. */
+export async function coachCheckinDays(coachId: string): Promise<CheckinPersonRow[]> {
+  const rows = await rpc<CheckinPersonRow[]>('coach_checkin_days', { c: coachId });
+  return rows ?? [];
+}
+
+/** The coach's own questions, in their order. */
+export async function listPrompts(coachId: string): Promise<PromptRow[]> {
+  const { data, error } = await supabase
+    .from('coach_prompts')
+    .select('*')
+    .eq('coach_id', coachId)
+    .eq('active', true)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as PromptRow[];
+}
+
+/** A client reads the questions of the coach they belong to. */
+export async function promptsForClient(coachId: string): Promise<PromptRow[]> {
+  return listPrompts(coachId);
+}
+
+export async function addPrompt(coachId: string, text: string): Promise<PromptRow | null> {
+  const clean = text.trim();
+  if (!clean) return null;
+  const { data, error } = await supabase
+    .from('coach_prompts')
+    .insert({ coach_id: coachId, text: clean, position: Date.now() % 100000 })
+    .select('*')
+    .single();
+  if (error) return null;
+  return data as PromptRow;
+}
+
+export async function removePrompt(id: string): Promise<boolean> {
+  const { error } = await supabase.from('coach_prompts').update({ active: false }).eq('id', id);
+  return !error;
+}
