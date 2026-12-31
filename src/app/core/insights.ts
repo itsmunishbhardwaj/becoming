@@ -59,7 +59,12 @@ export function generateInsights({
   for (const goal of goals) {
     if (goal.state !== 'active') continue;
     const last7 = eventsInRange(goal.id, logs, from7, today);
-    if (last7 === 0) drifts.push(driftQuestion(goal, today));
+    // A goal written minutes ago has not had a week to be quiet. Ask the
+    // question only once the goal itself is a week old, or when an older goal
+    // carries no creation date at all.
+    const created = (goal.createdAt ?? '').slice(0, 10);
+    const oldEnough = created === '' || created <= from7;
+    if (last7 === 0 && oldEnough) drifts.push(driftQuestion(goal, today));
     if (goal.indicators?.wrong?.length > 0) {
       const per = dailyAdherence({ goal, logs, from: from7, to: today });
       let count = 0;

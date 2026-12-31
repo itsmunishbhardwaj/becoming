@@ -51,7 +51,7 @@
 
     @if (!loaded()) {
       <p class="state-msg">Reading your vault…</p>
-    } @else if (enriched().length === 0) {
+    } @else if (!hasAnyGoal()) {
       <app-ui-card class="empty-card">
         <app-ui-empty-state
           kicker="No goals yet"
