@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
+import * as flowApi from '../core/coachClient';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BADGES } from '../core/brand';
@@ -30,6 +31,33 @@ interface Toggle {
 })
 export class ProfileComponent {
   readonly coach = inject(CoachService);
+
+  /**
+   * The client's own details and what they share (PRD 5, Client profile).
+   * Empty until they fill it in: no invented role, and notifications default to
+   * email on, WhatsApp off, journal private.
+   */
+  readonly me = signal<flowApi.ClientProfile | null>(null);
+  readonly savedNote = signal<string | null>(null);
+
+  constructor() {
+    void flowApi.myClientProfile().then((p) => this.me.set(p));
+  }
+
+  async saveProfile(patch: Partial<flowApi.ClientProfile>): Promise<void> {
+    const row = await flowApi.saveClientProfile(patch);
+    if (!row) {
+      this.savedNote.set('That did not save.');
+      return;
+    }
+    this.me.set(row);
+    this.savedNote.set('Saved.');
+  }
+
+  togglePref(key: 'share_journal' | 'notify_email' | 'notify_whatsapp'): void {
+    const now = this.me()?.[key] ?? false;
+    void this.saveProfile({ [key]: !now } as Partial<flowApi.ClientProfile>);
+  }
   readonly self = SELF;
   readonly badges = BADGES;
   readonly modules = MODULES;
