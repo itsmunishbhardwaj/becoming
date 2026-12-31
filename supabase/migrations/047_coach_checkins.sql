@@ -104,7 +104,7 @@ declare
   me  uuid := auth.uid();
   t   uuid;
   day date := coalesce(p_on, current_date);
-  row public.coach_checkins;
+  rec public.coach_checkins;
 begin
   if me is null then return null; end if;
   t := public.my_coach();
@@ -117,10 +117,10 @@ begin
         question   = excluded.question,
         mood       = coalesce(excluded.mood, public.coach_checkins.mood),
         updated_at = now()
-  returning * into row;
+  returning * into rec;
 
   return jsonb_build_object(
-    'on_date', row.on_date, 'question', row.question, 'answer', row.answer, 'mood', row.mood);
+    'on_date', rec.on_date, 'question', rec.question, 'answer', rec.answer, 'mood', rec.mood);
 end $$;
 
 -- ── Reading one's own ──────────────────────────────────────────────────────
