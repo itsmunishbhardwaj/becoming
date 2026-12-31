@@ -65,7 +65,6 @@ create or replace function public.coach_save_template(p_title text, p_body text)
 as $$
 declare
   c   uuid := public.coach_tenant_id(auth.uid());
-  row public.coach_templates;
   rec public.coach_templates;
 begin
   if c is null then return null; end if;
@@ -74,9 +73,6 @@ begin
   insert into public.coach_templates (coach_id, title, body, position)
   values (c, coalesce(p_title, ''), btrim(p_body),
           coalesce((select max(t.position) + 1 from public.coach_templates t where t.coach_id = c), 0))
-  returning * into row;
-
-  return jsonb_build_object('id', row.id, 'title', row.title, 'body', row.body, 'position', row.position);
   returning * into rec;
 
   return jsonb_build_object('id', rec.id, 'title', rec.title, 'body', rec.body, 'position', rec.position);
@@ -105,7 +101,6 @@ create or replace function public.coach_schedule(
 as $$
 declare
   c   uuid := public.coach_tenant_id(auth.uid());
-  row public.coach_scheduled;
   rec public.coach_scheduled;
 begin
   if c is null then return null; end if;
@@ -114,10 +109,6 @@ begin
 
   insert into public.coach_scheduled (coach_id, body, audience, audience_ref, send_at, created_by)
   values (c, btrim(p_body), coalesce(p_audience, 'all'), p_ref, p_send_at, auth.uid())
-  returning * into row;
-
-  return jsonb_build_object('id', row.id, 'body', row.body, 'audience', row.audience,
-                            'send_at', row.send_at, 'sent_at', row.sent_at, 'sent_count', row.sent_count);
   returning * into rec;
 
   return jsonb_build_object('id', rec.id, 'body', rec.body, 'audience', rec.audience,
@@ -153,23 +144,6 @@ begin
 end $$;
 
 /**
- * Send everything that is due for this coach.
- *
- * Called when the coach opens Messages and from the cron endpoint, so a
- * scheduled message does not need a worker of its own. A row is claimed before
- * it is sent, so two open tabs cannot send the same message twice.
- */
-create or replace function public.coach_send_due() returns int
-  language plpgsql security definer set search_path = public
-as $$
-declare
-  c     uuid := public.coach_tenant_id(auth.uid());
-  due   record;
-  out   jsonb;
-  n     int := 0;
-begin
-  if c is null then return 0; end if;
-
  * The same send as coach_send(), but for a named coach and with an optional
  * sender, so the scheduler can send without a person signed in.
  *
@@ -235,8 +209,6 @@ declare
   due record;
   sent jsonb;
   n    int := 0;
-  out jsonb;
-  n   int := 0;
 begin
   for due in
     select * from public.coach_scheduled
@@ -244,18 +216,10 @@ begin
      order by send_at
      for update skip locked
   loop
-    out := public.coach_send(due.body, due.audience, due.audience_ref);
-    update public.coach_scheduled
-       set sent_at = now(),
-           sent_count = coalesce((out ->> 'sent')::int, 0)
     sent := public.coach_send_as(c, due.body, due.audience, due.audience_ref, due.created_by);
     update public.coach_scheduled
        set sent_at = now(),
            sent_count = coalesce((sent ->> 'sent')::int, 0)
-    out := public.coach_send_as(c, due.body, due.audience, due.audience_ref, due.created_by);
-    update public.coach_scheduled
-       set sent_at = now(),
-           sent_count = coalesce((out ->> 'sent')::int, 0)
      where id = due.id;
     n := n + 1;
   end loop;
