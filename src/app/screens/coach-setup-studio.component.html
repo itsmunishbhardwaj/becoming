@@ -58,6 +58,38 @@
               <button type="button" class="seg__btn" [class.seg__btn--on]="coach.brand().font === 'serif'" (click)="setFont('serif')">Serif headings</button>
               <button type="button" class="seg__btn" [class.seg__btn--on]="coach.brand().font === 'sans'" (click)="setFont('sans')">Sans headings</button>
             </div>
+
+            <div class="lab mt">Your words</div>
+            <p class="sm dim">
+              The app speaks in your vocabulary: what you call a round, the five rungs of your ladder, and your
+              framework as the categories a goal can belong to.
+            </p>
+            <div class="fields">
+              <label class="field">
+                <span class="lab">A round is called</span>
+                <input class="input" type="text" [value]="coach.words().round" placeholder="Round"
+                       (change)="setRound($any($event.target).value)" />
+              </label>
+              <label class="field">
+                <span class="lab">More than one</span>
+                <input class="input" type="text" [value]="coach.words().roundPlural" placeholder="Rounds"
+                       (change)="setRoundPlural($any($event.target).value)" />
+              </label>
+              <label class="field field--wide">
+                <span class="lab">Your framework, as categories (comma separated)</span>
+                <input class="input" type="text" [value]="wordsCategories()" placeholder="Exposure, Performance, Image"
+                       (change)="setCategories($any($event.target).value)" />
+              </label>
+            </div>
+            <div class="fields">
+              @for (r of rungs; track r.key) {
+                <label class="field">
+                  <span class="lab">{{ r.fallback }}</span>
+                  <input class="input" type="text" [value]="coach.words().rungs[r.key]"
+                         (change)="setRung(r.key, $any($event.target).value)" />
+                </label>
+              }
+            </div>
           </section>
         }
 
