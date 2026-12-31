@@ -265,6 +265,54 @@
           </section>
         }
 
+        @case ('money') {
+          <section class="card">
+            <div class="lab">Your own web address</div>
+            <p class="sm dim">
+              The domain your clients open. Point a CNAME at the app in your DNS provider, then write it here; nothing
+              is charged for it and it is yours, not ours.
+            </p>
+            <div class="fields">
+              <label class="field field--wide">
+                <span class="lab">Domain</span>
+                <input class="input" type="text" [value]="coach.brand().domain" placeholder="epicc.shefali.com"
+                       (input)="setBrand('domain', $any($event.target).value)" />
+              </label>
+            </div>
+
+            <div class="lab mt">Your payments</div>
+            <p class="sm dim">
+              You take the money, in your own Stripe account. We never see your keys: the secret is saved and never
+              shown again, and the app only reports whether one is on file.
+            </p>
+            <div class="fields">
+              <label class="field field--wide">
+                <span class="lab">Stripe publishable key</span>
+                <input class="input" type="text" [value]="payPub()"
+                       (input)="payPub.set($any($event.target).value)" placeholder="pk_live_…" />
+              </label>
+              <label class="field field--wide">
+                <span class="lab">Stripe secret key{{ payments()?.has_secret ? ' (saved — leave blank to keep)' : '' }}</span>
+                <input class="input" type="password" [value]="paySecret()"
+                       (input)="paySecret.set($any($event.target).value)" placeholder="sk_live_…" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span class="lab">What you charge a client, per month</span>
+                <input class="input" type="text" [value]="payPrice()"
+                       (input)="payPrice.set($any($event.target).value)" placeholder="49.00" />
+              </label>
+            </div>
+            <div class="row actions">
+              <button type="button" class="pill" (click)="savePayments()">Save payments</button>
+              @if (payments()?.has_secret) {
+                <button type="button" class="chip" (click)="disconnectPayments()">Disconnect</button>
+                <span class="sm ok">Connected{{ payments()?.connected_at ? ' since ' + payments()?.connected_at : '' }}</span>
+              }
+              @if (payNote(); as note) { <span class="sm dim">{{ note }}</span> }
+            </div>
+          </section>
+        }
+
         @case ('invite') {
           <section class="card">
             <div class="lab">Invite clients</div>

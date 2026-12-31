@@ -25,6 +25,7 @@ const STEPS: Step[] = [
   { key: 'program',   label: 'Your program',   hint: 'Modules, lessons and order' },
   { key: 'widgets',   label: 'Widgets',        hint: 'What your clients get' },
   { key: 'invite',    label: 'Invite clients', hint: 'The code and the link' },
+  { key: 'money',     label: 'Payments and domain', hint: 'Your own Stripe, your own web address' },
 ];
 
 interface DraftDetails {
@@ -69,6 +70,18 @@ export class CoachSetupStudioComponent {
    * Both are their own rows, so a new coach's page has none of either until
    * they add them (PRD 3C, Coach profile).
    */
+  /**
+   * The coach's own payments (migration 050). Nothing here needs an S3L
+   * account: the coach pastes their own Stripe keys and takes the money
+   * themselves. The secret is write-only, so this screen can only ever say
+   * whether one is saved.
+   */
+  readonly payments = signal<flowApi.PaymentStatus | null>(null);
+  readonly payPub = signal('');
+  readonly paySecret = signal('');
+  readonly payPrice = signal('');
+  readonly payNote = signal<string | null>(null);
+
   readonly credentialsText = computed(() => this.coach.credentials().join(', '));
   readonly quoteDraft = signal('');
   readonly whoDraft = signal('');
@@ -76,6 +89,49 @@ export class CoachSetupStudioComponent {
 
   setCredentials(value: string): void {
     this.coach.setCredentials(value.split(','));
+  }
+
+  async loadPayments(): Promise<void> {
+    if (!this.data.activeTenant()?.id) return;
+    const status = await flowApi.paymentStatus();
+    this.payments.set(status);
+    if (status) {
+      this.payPub.set(status.publishable_key);
+      this.payPrice.set(status.price_cents ? (status.price_cents / 100).toFixed(2) : '');
+    }
+  }
+
+  async savePayments(): Promise<void> {
+    if (!this.data.activeTenant()?.id) {
+      this.payNote.set('Save your setup first, then connect payments.');
+      return;
+    }
+    const cents = this.payPrice().trim() ? Math.round(Number(this.payPrice()) * 100) : null;
+    if (cents !== null && (!Number.isFinite(cents) || cents < 0)) {
+      this.payNote.set('That price did not read back as a number.');
+      return;
+    }
+    const status = await flowApi.savePayments({
+      publishable: this.payPub(),
+      secret: this.paySecret(),
+      priceCents: cents,
+      priceLabel: this.payPrice(),
+      currency: 'usd',
+    });
+    if (!status) {
+      this.payNote.set('That did not save.');
+      return;
+    }
+    this.payments.set(status);
+    this.paySecret.set('');
+    this.payNote.set('Saved. Payments go to your own Stripe account.');
+  }
+
+  async disconnectPayments(): Promise<void> {
+    const ok = await flowApi.disconnectPayments();
+    if (!ok) return;
+    this.payNote.set('Disconnected. Your price is kept for next time.');
+    await this.loadPayments();
   }
 
   async addQuote(): Promise<void> {
@@ -113,7 +169,7 @@ export class CoachSetupStudioComponent {
   constructor() {
     // A coach who already has a tenant sees their saved brand here, not the
     // sample one: the studio opens on what is actually in their account.
-    void this.data.ensureLoaded();
+    void this.data.ensureLoaded().then(() => this.loadPayments());
   }
 
   /** Write the studio to the coach's tenant: brand, profile, program, exam. */
