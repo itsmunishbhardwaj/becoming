@@ -2,9 +2,38 @@
   <header class="hero">
     <app-coach-avatar [name]="self.name" [size]="76" />
     <h1>{{ self.name }}</h1>
-    <p class="dim">{{ self.role }}</p>
+    <p class="dim">{{ me()?.role || self.role }}</p>
     <p class="sm dim">{{ coach.programName() }} · week {{ self.week }} of {{ self.ofWeeks }}</p>
   </header>
+
+  <section class="card">
+    <div class="lab">Your details</div>
+    <div class="row sp">
+      <span class="sm">What you do</span>
+      <input class="input" type="text" [value]="me()?.role ?? ''"
+             (change)="saveProfile({ role: $any($event.target).value })" placeholder="Director, operations" />
+    </div>
+    <div class="row sp">
+      <span class="sm">Share my journal with {{ coach.coachName() }}</span>
+      <button type="button" class="chip" (click)="togglePref('share_journal')">
+        {{ me()?.share_journal ? 'Shared' : 'Private' }}
+      </button>
+    </div>
+    <div class="row sp">
+      <span class="sm">Email me</span>
+      <button type="button" class="chip" (click)="togglePref('notify_email')">
+        {{ me()?.notify_email ? 'On' : 'Off' }}
+      </button>
+    </div>
+    <div class="row sp">
+      <span class="sm">WhatsApp me</span>
+      <button type="button" class="chip" (click)="togglePref('notify_whatsapp')">
+        {{ me()?.notify_whatsapp ? 'On' : 'Off' }}
+      </button>
+    </div>
+    @if (savedNote(); as note) { <p class="sm dim">{{ note }}</p> }
+    <p class="sm dim">Your photo is not here yet: uploads need the storage bucket switched on for your program.</p>
+  </section>
 
   <section class="card">
     <div class="row sp"><div class="lab">Your program</div><span class="sm dim">{{ percent() }}% done</span></div>

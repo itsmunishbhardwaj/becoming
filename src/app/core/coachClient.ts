@@ -500,3 +500,27 @@ export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
+
+// ── The client's own profile (migration 055) ───────────────────────────────
+
+export interface ClientProfile {
+  role: string;
+  photo_url: string;
+  share_journal: boolean;
+  notify_email: boolean;
+  notify_whatsapp: boolean;
+}
+
+export async function myClientProfile(): Promise<ClientProfile | null> {
+  return rpc<ClientProfile>('my_client_profile', {});
+}
+
+export async function saveClientProfile(patch: Partial<ClientProfile>): Promise<ClientProfile | null> {
+  return rpc<ClientProfile>('save_client_profile', {
+    p_role: patch.role ?? null,
+    p_photo: patch.photo_url ?? null,
+    p_share_journal: patch.share_journal ?? null,
+    p_notify_email: patch.notify_email ?? null,
+    p_notify_whatsapp: patch.notify_whatsapp ?? null,
+  });
+}
