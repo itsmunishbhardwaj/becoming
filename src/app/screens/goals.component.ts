@@ -50,6 +50,16 @@ export class GoalsComponent implements OnInit {
   readonly yearFrom     = `${YEAR}-01-01`;
   readonly currentMonth = this.todayISO.slice(0, 7);
 
+  /**
+   * Does this person have any goal at all?
+   *
+   * `enriched` is deliberately only the running list: ladder goals and goals
+   * planned for a later year are drawn elsewhere on the page. The empty state
+   * was keyed to `enriched`, so someone whose only goal sits on the ladder was
+   * told "No goals yet" directly above their goal.
+   */
+  readonly hasAnyGoal = computed(() => this.store.goals().length > 0);
+
   readonly enriched = computed<EnrichedGoal[]>(() => {
     const logs = this.rawLogs();
     // Ladder goals live in the ladder section, and goals written down for a

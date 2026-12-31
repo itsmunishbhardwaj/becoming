@@ -17,6 +17,17 @@ describe('generateInsights — drift', () => {
     expect(drift!.text).toContain('Wake at 6:00 AM');
   });
 
+  it('does not ask a goal created today why it has been quiet for a week', () => {
+    const fresh = { ...goal, createdAt: '2026-08-15T09:12:00.000Z' } as unknown as Goal;
+    const insights = generateInsights({ goals: [fresh], logs: [], today: '2026-08-15' });
+    expect(insights.find((i) => i.id.startsWith('drift-'))).toBeFalsy();
+  });
+
+  it('still asks an older goal with no creation date', () => {
+    const insights = generateInsights({ goals: [goal], logs: [], today: '2026-08-15' });
+    expect(insights.find((i) => i.id.startsWith('drift-'))).toBeTruthy();
+  });
+
   it('does not emit drift when there is a log in the last 7 days', () => {
     const logs: Log[] = [{ date: '2026-08-13', events: [{ verb: 'wake', time: '07:30', goalId: 'wake-6am' }], notes: {} }];
     const insights = generateInsights({ goals: [goal], logs, today: '2026-08-15' });
