@@ -51,6 +51,13 @@ export class TodayComponent {
   readonly morning = MORNING;
   readonly session = NEXT_SESSION;
 
+  /** The coach's question for today, or the app's own until they write one. */
+  readonly question = computed(() => this.flow.question() || MORNING.text);
+  /** Today's answer, once it has been given — it survives a reload now. */
+  readonly answered = computed(() => this.flow.todayCheckin());
+  /** Days answered in a row, from the stored check-ins. */
+  readonly streakDays = computed(() => this.flow.myStats().streak);
+  readonly saving = signal(false);
   readonly reply = signal<string | null>(null);
   readonly widgetsOn = computed(() => WIDGETS.filter((w) => this.coach.widgetOn(w.key)));
 
@@ -155,8 +162,21 @@ export class TodayComponent {
 
   readonly leversDone = this.coach.commitmentsDone;
 
+  /** A tap on a quick reply is an answer: it is saved, not just shown. */
   pick(chip: string): void {
     this.reply.set(chip);
+    void this.save(chip);
+  }
+
+  /** A typed answer, saved the same way. */
+  async save(text: string): Promise<void> {
+    if (!text.trim() || this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.flow.saveCheckin(text, this.question());
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   /** The coach's own name, or Carter when there is no human coach yet. */

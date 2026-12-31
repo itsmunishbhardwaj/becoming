@@ -4,6 +4,7 @@ import { CoachDataService } from './coach-data.service';
 import * as flow from '../core/coachClient';
 import { lessonUnlock, moduleOpensAt, moduleUnlocked, opensLabel, programUnlock, type UnlockState } from '../core/drip';
 import { markPaper, type Marked } from '../core/scoring';
+import { coachKpis, dayKey, questionFor, statsFor, type CoachKpis, type CheckinStats } from '../core/checkin';
 
 /**
  * The client-side half of the coaching layer, against real rows.
@@ -35,9 +36,81 @@ export class CoachFlowService {
   readonly unlock = signal<Record<string, UnlockState>>({});
   readonly joinedAt = signal<Date | null>(null);
 
+  // ── The daily check-in (migration 047) ───────────────────────────────────
+  /** The coach's own questions, in their order. */
+  readonly prompts = signal<flow.PromptRow[]>([]);
+  /** The days this client has answered. */
+  readonly myDates = signal<string[]>([]);
+  /** Today's answer, once it is given. */
+  readonly todayCheckin = signal<flow.CheckinRow | null>(null);
+  /** Every client's answered days, as the coach. */
+  readonly checkinPeople = signal<flow.CheckinPersonRow[]>([]);
+
   readonly tenantId = computed(() => this.data.activeTenant()?.id ?? null);
   readonly isCoach = computed(() => this.data.isCoach());
   readonly isClient = computed(() => this.data.isClient());
+
+  /** The question the coach's app asks this client today. */
+  readonly question = computed(() =>
+    questionFor(this.prompts().map((p) => p.text), dayKey(new Date())),
+  );
+
+  /** This client's streak and rate, from the days they answered. */
+  readonly myStats = computed<CheckinStats>(() =>
+    statsFor(this.myDates(), dayKey(new Date()), this.joinedDay()),
+  );
+
+  /** The day this client joined, as a key the check-in maths understands. */
+  joinedDay(): string {
+    return dayKey(this.joinedAt() ?? new Date());
+  }
+
+  /**
+   * Save today's answer and keep the local streak in step with it.
+   *
+   * The row is written by `coach_save_checkin`, which takes the coach from the
+   * client's own membership, so a client can never write into another tenant.
+   */
+  async saveCheckin(answer: string, question: string, mood: number | null = null): Promise<boolean> {
+    const clean = answer.trim();
+    if (!clean) return false;
+    const row = await flow.saveCheckin(question, clean, mood);
+    if (!row) return false;
+    const today = dayKey(new Date());
+    this.todayCheckin.set(row);
+    this.myDates.update((dates) => (dates.includes(today) ? dates : [today, ...dates]));
+    return true;
+  }
+
+  /** The coach writes a question of their own. */
+  async addPrompt(text: string): Promise<boolean> {
+    const id = this.tenantId();
+    if (!id) return false;
+    const row = await flow.addPrompt(id, text);
+    if (!row) return false;
+    this.prompts.update((list) => [...list, row]);
+    return true;
+  }
+
+  /** Take one out of the rotation, keeping the answers it already collected. */
+  async removePrompt(id: string): Promise<boolean> {
+    const ok = await flow.removePrompt(id);
+    if (ok) this.prompts.update((list) => list.filter((p) => p.id !== id));
+    return ok;
+  }
+
+  /** The coach's numbers, from the same rows the client pages use. */
+  readonly kpis = computed<CoachKpis>(() =>
+    coachKpis(
+      this.checkinPeople().map((p) => ({
+        client_id: p.client_id,
+        name: p.name,
+        joined: p.joined,
+        dates: p.dates ?? [],
+      })),
+      dayKey(new Date()),
+    ),
+  );
 
   /** The client's quizzes, in program order. */
   readonly quizzes = computed(() => this.assessments().filter((a) => a.kind === 'quiz'));
@@ -62,18 +135,22 @@ export class CoachFlowService {
     if (!id) return;
     this.busy.set(true);
     try {
-      const [pulse, homework, invites, unread, results] = await Promise.all([
+      const [pulse, homework, invites, unread, results, checkinPeople, prompts] = await Promise.all([
         flow.coachPulse(id),
         flow.listHomework(id),
         flow.invitesFor(id),
         flow.coachUnread(),
         flow.coachResults(id),
+        flow.coachCheckinDays(id),
+        flow.listPrompts(id),
       ]);
       this.pulse.set(pulse);
       this.homework.set(homework);
       this.invites.set(invites);
       this.unread.set(unread);
       this.results.set(results);
+      this.checkinPeople.set(checkinPeople);
+      this.prompts.set(prompts);
     } finally {
       this.busy.set(false);
     }
@@ -84,15 +161,21 @@ export class CoachFlowService {
     if (!coachId) return;
     this.busy.set(true);
     try {
-      const [homework, assessments, joined, serverState] = await Promise.all([
+      const [homework, assessments, joined, serverState, prompts, dates, today] = await Promise.all([
         flow.myHomework(),
         flow.myAssessments(),
         flow.myJoinedAt(),
         flow.programState(coachId),
+        flow.promptsForClient(coachId),
+        flow.myCheckinDays(),
+        flow.myCheckin(),
       ]);
       this.myHomework.set(homework);
       this.assessments.set(assessments);
       this.joinedAt.set(joined);
+      this.prompts.set(prompts);
+      this.myDates.set(dates);
+      this.todayCheckin.set(today);
       // The server's verdict is authoritative; the local calculation fills in
       // any lesson the function did not return.
       const local = programUnlock(
