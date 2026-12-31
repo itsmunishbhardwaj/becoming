@@ -93,6 +93,7 @@
       </div>
     </form>
   }
+  @if (showsApiKeys()) {
   <header class="settings__header settings__header--sub">
     <div class="settings__kicker">API access</div>
     <h2>LLM clients</h2>
@@ -141,6 +142,7 @@
       </app-ui-button>
     </div>
   </app-ui-card>
+  }
   <header class="settings__header settings__header--sub">
     <div class="settings__kicker">Privacy</div>
     <h2>What your coach sees, and your data</h2>
