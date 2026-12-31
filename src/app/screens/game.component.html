@@ -2,9 +2,15 @@
   <div class="game-container">
 
     <header class="game-header">
-      <div class="eyebrow">The game</div>
-      <h1 class="game-title">Your life as a game board.</h1>
-      <p class="game-line">Everything on one ladder. Every rung either feeds the one above it or it doesn't belong here.</p>
+      @if (programView()) {
+        <div class="eyebrow">Your program</div>
+        <h1 class="game-title">Program map.</h1>
+        <p class="game-line">Every rung on one map: what is done, what is open, and what comes next.</p>
+      } @else {
+        <div class="eyebrow">The game</div>
+        <h1 class="game-title">Your life as a game board.</h1>
+        <p class="game-line">Everything on one ladder. Every rung either feeds the one above it or it doesn't belong here.</p>
+      }
     </header>
 
     @if (!loaded()) {

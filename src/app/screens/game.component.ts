@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { UiCardComponent } from '../ui/card.component';
 import { UiButtonComponent } from '../ui/button.component';
 import { StoreService } from '../services/store.service';
+import { CoachDataService } from '../services/coach-data.service';
 import type { Goal, GoalLevel } from '../core/types';
 
 interface Rung {
@@ -21,6 +22,14 @@ interface Rung {
   styleUrl: './game.component.scss',
 })
 export class GameComponent implements OnInit {
+  private readonly coachData = inject(CoachDataService);
+
+  /**
+   * On a coach's program this screen is the program map (PRD 5, Game board:
+   * "Renamed 'Program map' with module states"); on your own it stays the game
+   * board the base app has always called it.
+   */
+  readonly programView = computed(() => this.coachData.isClient() || this.coachData.isCoach());
   private store = inject(StoreService);
 
   readonly loaded  = signal(false);
