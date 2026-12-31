@@ -90,6 +90,64 @@
 
         <div class="card mt">
           <div class="row sp">
+<<<<<<< Updated upstream
+=======
+            <div class="lab">Next session</div>
+            @if (nextSession(); as s) {
+              <span class="sm dim">{{ whenLabel(s.starts_at) }}</span>
+            }
+          </div>
+          <div class="fields">
+            <label class="field">
+              <span class="lab">When</span>
+              <input class="input" type="datetime-local" [value]="sessionAt()"
+                     (input)="sessionAt.set($any($event.target).value)" />
+            </label>
+            <label class="field field--wide">
+              <span class="lab">What it is about</span>
+              <input class="input" type="text" [value]="sessionNotes()"
+                     (input)="sessionNotes.set($any($event.target).value)"
+                     placeholder="Where the work actually is" />
+            </label>
+          </div>
+          <div class="row actions">
+            <button type="button" class="chip" [disabled]="!sessionAt()" (click)="saveSession()">Save the session</button>
+            @if (sessionNote(); as note) { <span class="sm dim">{{ note }}</span> }
+          </div>
+        </div>
+
+        <div class="card mt">
+          <div class="row sp">
+            <div class="lab">What they promised</div>
+            @if (contracts().length) {
+              <span class="sm dim">{{ contracts().length }} signed</span>
+            }
+          </div>
+          @if (!contracts().length) {
+            <p class="sm dim">No commitments signed yet.</p>
+          }
+          @for (k of contracts(); track k.id) {
+            <div class="row sp">
+              <span class="sm">
+                <span class="b">{{ k.change || k.terms || 'A commitment' }}</span>
+                @if (k.coach_signed_at) {
+                  <span class="dim"> · you signed it</span>
+                } @else {
+                  <span class="dim"> · waiting on your signature</span>
+                }
+              </span>
+              @if (!k.coach_signed_at) {
+                <button type="button" class="chip" [disabled]="signing() === k.id" (click)="coSign(k.id)">
+                  {{ signing() === k.id ? 'Signing…' : 'Sign' }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="card mt">
+          <div class="row sp">
+>>>>>>> Stashed changes
             <div class="lab">Homework</div>
             @if (waiting()) {
               <span class="tag tag--warn">{{ waiting() }} to mark</span>

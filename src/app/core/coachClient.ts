@@ -500,3 +500,78 @@ export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
+
+// ── Contracts the coach co-signs (migration 052) ───────────────────────────
+
+export interface ContractRow {
+  id: string;
+  goal_id: string;
+  change: string;
+  terms: string;
+  signed_at: string | null;
+  coach_signed_at: string | null;
+  coach_signature: string | null;
+}
+
+/** One client's signed commitments, with whether the coach has co-signed. */
+export async function clientContracts(coachId: string, clientId: string): Promise<ContractRow[]> {
+  const rows = await rpc<ContractRow[]>('coach_client_contracts', { c: coachId, client: clientId });
+  return rows ?? [];
+}
+
+export async function signContract(contractId: string, signature: string | null = null) {
+  return rpc<{ contract_id: string; signed_at: string }>('coach_sign_contract', {
+    p_contract: contractId,
+    p_signature: signature,
+  });
+}
+
+export async function saveContractTemplate(title: string, body: string) {
+  return rpc<{ id: string; title: string; body: string }>('coach_save_contract_template', {
+    p_title: title,
+    p_body: body,
+  });
+}
+
+/** The coach's own contract text, for the client's promise screen. */
+export async function contractTemplate() {
+  return rpc<{ id: string; title: string; body: string }>('coach_contract_template', {});
+}
+
+// ── Sessions (migration 053) ───────────────────────────────────────────────
+
+export interface SessionRow {
+  id: string;
+  starts_at: string;
+  minutes: number;
+  notes: string;
+  actions: string[];
+  replay_url: string;
+}
+
+/** The client's own next session, with the coach's notes for it. */
+export async function myNextSession(): Promise<SessionRow | null> {
+  return rpc<SessionRow>('my_next_session', {});
+}
+
+export async function nextSessionFor(coachId: string, clientId: string): Promise<SessionRow | null> {
+  return rpc<SessionRow>('coach_next_session', { c: coachId, client: clientId });
+}
+
+export async function saveSession(input: {
+  clientId: string;
+  startsAt: string;
+  minutes?: number;
+  notes?: string;
+  actions?: string[];
+  replay?: string;
+}): Promise<{ id: string; starts_at: string } | null> {
+  return rpc('coach_save_session', {
+    p_client: input.clientId,
+    p_starts: input.startsAt,
+    p_minutes: input.minutes ?? 60,
+    p_notes: input.notes ?? '',
+    p_actions: input.actions ?? [],
+    p_replay: input.replay ?? '',
+  });
+}
