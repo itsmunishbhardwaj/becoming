@@ -16,6 +16,8 @@ import {
   type Brand,
   type WidgetKey,
 } from '../core/brand';
+import { normaliseWords, roundCount, type Words } from '../core/words';
+import type { GoalLevel } from '../core/types';
 import {
   CAL_SOURCES,
   DEFAULT_COACH_NAME,
@@ -208,6 +210,25 @@ export class CoachService {
 
   widgetOn(key: WidgetKey): boolean {
     return this.brand().widgets[key];
+  }
+
+  /** The coach's own vocabulary, with every field guaranteed to have a value. */
+  readonly words = computed<Words>(() => normaliseWords(this.brand().words));
+
+  /** What this coach calls a rung of the ladder. */
+  rungLabel(level: GoalLevel): string {
+    return this.words().rungs[level];
+  }
+
+  /** "3 Sprints" in the coach's word for a round. */
+  roundCount(n: number): string {
+    return roundCount(this.words(), n);
+  }
+
+  /** Save the coach's words. Anything blank falls back rather than blanking a screen. */
+  setWords(patch: Partial<Words>): void {
+    const next = normaliseWords({ ...this.words(), ...patch });
+    this.setBrand({ words: next });
   }
 
   setBrand(patch: Partial<Brand>): void {

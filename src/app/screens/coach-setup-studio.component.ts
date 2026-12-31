@@ -6,6 +6,8 @@ import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRAND_COLORS, MORNING, WIDGETS, widgetCount } from '../core/brand';
 import { PROGRAM, SELF } from '../core/coach';
+import { DEFAULT_WORDS, RUNG_ORDER } from '../core/words';
+import type { GoalLevel } from '../core/types';
 import * as api from '../core/coachApi';
 import { fileSizeLabel } from '../core/coachContent';
 import { normalizeCoach, type HumanCoach } from '../core/humanCoach';
@@ -121,6 +123,37 @@ export class CoachSetupStudioComponent {
   }
 
   // ── Brand ────────────────────────────────────────────────────────────────
+  /**
+   * The coach's own words (PRD 5: categories and rung names; Rounds: rename).
+   *
+   * These are written on blur rather than on every keystroke: the value shown is
+   * the normalised one, so saving as you type would fight the person clearing
+   * the field.
+   */
+  readonly rungs = RUNG_ORDER.map((key) => ({ key, fallback: DEFAULT_WORDS.rungs[key] }));
+  readonly wordsCategories = computed(() => this.coach.words().categories.join(', '));
+
+  setRound(value: string): void {
+    if (!value.trim()) return;
+    this.coach.setWords({ round: value });
+  }
+
+  setRoundPlural(value: string): void {
+    if (!value.trim()) return;
+    this.coach.setWords({ roundPlural: value });
+  }
+
+  setRung(key: GoalLevel, value: string): void {
+    if (!value.trim()) return;
+    this.coach.setWords({ rungs: { ...this.coach.words().rungs, [key]: value } });
+  }
+
+  setCategories(value: string): void {
+    const list = value.split(',').map((c) => c.trim()).filter(Boolean);
+    if (!list.length) return;
+    this.coach.setWords({ categories: list });
+  }
+
   setBrand(field: 'appName' | 'monogram' | 'domain' | 'senderName', value: string): void {
     this.coach.setBrand({ [field]: value });
     this.saved.set(false);

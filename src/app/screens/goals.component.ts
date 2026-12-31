@@ -75,18 +75,19 @@ export class GoalsComponent implements OnInit {
     }));
   });
 
-  // Ladder rungs in game order, top-down. Only rungs with goals render.
-  readonly LADDER: { key: GoalLevel; label: string }[] = [
-    { key: 'vision',     label: 'Vision' },
-    { key: 'year',       label: '1-Year Goals' },
-    { key: 'month',      label: '1-Month Projects' },
-    { key: 'lever',      label: 'Daily Levers' },
-    { key: 'constraint', label: 'Constraints' },
-  ];
+  // Ladder rungs in game order, top-down, named in the coach's own words
+  // (Brand.words.rungs). Only rungs with goals render.
+  readonly LADDER = computed<{ key: GoalLevel; label: string }[]>(() => [
+    { key: 'vision',     label: this.coach.rungLabel('vision') },
+    { key: 'year',       label: this.coach.rungLabel('year') },
+    { key: 'month',      label: this.coach.rungLabel('month') },
+    { key: 'lever',      label: this.coach.rungLabel('lever') },
+    { key: 'constraint', label: this.coach.rungLabel('constraint') },
+  ]);
 
   readonly ladder = computed(() => {
     const goals = this.store.goals();
-    return this.LADDER
+    return this.LADDER()
       .map((rung) => ({
         ...rung,
         goals: goals

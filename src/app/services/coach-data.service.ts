@@ -3,6 +3,7 @@ import { CoachService } from './coach.service';
 import * as api from '../core/coachApi';
 import { COACH_CATS, type CoachCat, type Module } from '../core/coach';
 import type { Brand } from '../core/brand';
+import { normaliseWords } from '../core/words';
 
 export type CoachMode = 'sample' | 'coach' | 'client';
 
@@ -198,6 +199,7 @@ export class CoachDataService {
         senderName: brand.senderName,
         inviteCode: tenant.invite_code || brand.inviteCode,
         widgets: brand.widgets,
+        words: normaliseWords(brand.words),
       });
     }
     if (tenant.name) this.coach.setCoachName(tenant.name);
