@@ -39,14 +39,24 @@
     }
   </section>
 
-  <a class="card session row sp" routerLink="/messages">
-    <div>
-      <div class="lab">Next session</div>
-      <div class="sf when">{{ session.when }}</div>
-      <div class="sm dim">{{ session.brief }}</div>
+  @if (session(); as next) {
+    <a class="card session row sp" routerLink="/messages">
+      <div>
+        <div class="lab">Next session</div>
+        <div class="sf when">{{ next.when }}</div>
+        <div class="sm dim">{{ next.brief }}</div>
+      </div>
+      <div class="count"><b>{{ next.inDays }}</b><span>days</span></div>
+    </a>
+  } @else {
+    <div class="card session row sp">
+      <div>
+        <div class="lab">Next session</div>
+        <div class="sf when">Nothing booked yet</div>
+        <div class="sm dim">{{ coach.coachName() }} books the next one and it will appear here.</div>
+      </div>
     </div>
-    <div class="count"><b>{{ session.inDays }}</b><span>days</span></div>
-  </a>
+  }
 
   <a class="card lesson" [routerLink]="lessonHref()">
     <div class="row sp">
