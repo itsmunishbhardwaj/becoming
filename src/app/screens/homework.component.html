@@ -34,7 +34,7 @@
               <span class="sm dim">{{ due(h.due_at) || 'No date' }} · {{ h.turns }} {{ h.turns === 1 ? 'turn' : 'turns' }}</span>
             </span>
             <span class="tag" [class.tag--affirm]="h.replied_at" [class.tag--warn]="!h.replied_at && h.turns > 0">
-              {{ h.replied_at ? 'Answered' : h.turns > 0 ? 'Waiting' : 'To send' }}
+              {{ h.replied_at ? 'Your coach replied' : h.turns > 0 ? 'Waiting on your coach' : 'To send' }}
             </span>
           </button>
         }
