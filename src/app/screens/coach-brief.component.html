@@ -118,7 +118,7 @@
           <div class="row sp">
             <div class="lab">What they promised</div>
             @if (contracts().length) {
-              <span class="sm dim">{{ contracts().length }} signed</span>
+              <span class="sm dim">{{ signedCount() }} of {{ contracts().length }} signed</span>
             }
           </div>
           @if (!contracts().length) {
@@ -130,8 +130,10 @@
                 <span class="b">{{ k.change || k.terms || 'A commitment' }}</span>
                 @if (k.coach_signed_at) {
                   <span class="dim"> · you signed it</span>
+                } @else if (k.signed_at) {
+                  <span class="dim"> · they signed it, waiting on you</span>
                 } @else {
-                  <span class="dim"> · waiting on your signature</span>
+                  <span class="dim"> · sent, waiting on them</span>
                 }
               </span>
               @if (!k.coach_signed_at) {
@@ -139,6 +141,33 @@
                   {{ signing() === k.id ? 'Signing…' : 'Sign' }}
                 </button>
               }
+            </div>
+          }
+
+          @if (!contractForm()) {
+            <button type="button" class="chip mt" (click)="openContractForm()">Send a contract</button>
+          } @else {
+            <div class="mt">
+              <label class="field">
+                <span class="lab">What it is called</span>
+                <input class="input" type="text" [value]="contractTitle()"
+                       (input)="contractTitle.set($any($event.target).value)"
+                       placeholder="The agreement for the next twelve weeks" />
+              </label>
+              <label class="field mt">
+                <span class="lab">What they are committing to</span>
+                <textarea class="input" rows="5" [value]="contractBody()"
+                          (input)="contractBody.set($any($event.target).value)"
+                          placeholder="The promise, in their words and yours."></textarea>
+              </label>
+              <div class="row mt">
+                <button type="button" class="chip" [disabled]="contractBusy()" (click)="saveTemplate()">Save as my template</button>
+                <button type="button" class="pill" [disabled]="contractBusy() || !contractBody().trim()" (click)="sendTheContract()">
+                  {{ contractBusy() ? 'Sending…' : 'Send for signature' }}
+                </button>
+                <button type="button" class="chip" (click)="contractForm.set(false)">Cancel</button>
+              </div>
+              @if (contractMsg()) { <p class="sm dim mt">{{ contractMsg() }}</p> }
             </div>
           }
         </div>
@@ -158,7 +187,7 @@
               <button type="button" class="row sp hw-head" (click)="open(h.id)">
                 <span class="b">{{ h.title }}</span>
                 <span class="tag" [class.tag--warn]="h.last_role === 'submission'">
-                  {{ h.last_role === 'submission' ? 'Needs a reply' : h.last_role === 'feedback' ? 'Answered' : 'Not sent yet' }}
+                  {{ h.last_role === 'submission' ? 'Needs a reply' : h.last_role === 'feedback' ? 'Sent, waiting on them' : 'Not sent yet' }}
                 </span>
               </button>
               @if (openHomework() === h.id) {

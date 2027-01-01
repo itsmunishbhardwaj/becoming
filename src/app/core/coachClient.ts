@@ -770,6 +770,41 @@ export async function contractTemplate() {
   return rpc<{ id: string; title: string; body: string }>('coach_contract_template', {});
 }
 
+/** Send one client a contract to sign (migration 056). */
+export async function sendContract(clientId: string, title: string, body: string) {
+  return rpc<{ id: string; title: string; body: string; created_at: string }>('coach_send_contract', {
+    p_client: clientId,
+    p_title: title,
+    p_body: body,
+  });
+}
+
+/** A contract on the client's own account, as the promise screen shows it. */
+export interface ClientContract {
+  id: string;
+  title: string;
+  body: string;
+  signed_at: string | null;
+  signature: string | null;
+  created_at: string;
+  coach_name: string | null;
+  coach_signed_at: string | null;
+}
+
+/** Everything the client has signed or been sent, newest first (migration 056). */
+export async function myContracts(): Promise<ClientContract[]> {
+  const rows = await rpc<ClientContract[]>('my_contracts', {});
+  return rows ?? [];
+}
+
+/** The client signs the contract their coach sent. */
+export async function signMyContract(contractId: string, signature: string) {
+  return rpc<{ id: string; signed_at: string }>('my_sign_contract', {
+    p_contract: contractId,
+    p_signature: signature,
+  });
+}
+
 // ── Sessions (migration 053) ───────────────────────────────────────────────
 
 export interface SessionRow {
@@ -806,6 +841,31 @@ export async function saveSession(input: {
     p_actions: input.actions ?? [],
     p_replay: input.replay ?? '',
   });
+}
+
+// ── The coach's journal prompts (migrations 054 and 057) ──────────────────
+
+export interface JournalPromptRow {
+  id: string;
+  text: string;
+  weekday: number | null;
+  position: number;
+}
+
+/** What the coach has written for their clients' journal. */
+export async function journalPrompts(): Promise<JournalPromptRow[]> {
+  const rows = await rpc<JournalPromptRow[]>('coach_journal_prompts', {});
+  return rows ?? [];
+}
+
+/** Write one prompt; `weekday` pins it to a day, null puts it in the rotation. */
+export async function saveJournalPrompt(text: string, weekday: number | null = null) {
+  return rpc<JournalPromptRow>('coach_save_journal_prompt', { p_text: text, p_weekday: weekday });
+}
+
+export async function deleteJournalPrompt(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_delete_journal_prompt', { p_id: id });
+  return ok === true;
 }
 
 // ── The coach's journal prompt and signature exercise (migration 054) ──────

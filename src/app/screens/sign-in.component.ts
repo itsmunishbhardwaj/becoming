@@ -100,7 +100,11 @@ export class SignInComponent {
     this.loading.set(true);
     try {
       if (this.mode() === 'signup') {
-        await this.auth.signUpWithEmail(this.email(), this.password());
+        const signedIn = await this.auth.signUpWithEmail(this.email(), this.password());
+        if (signedIn) {
+          await this.router.navigateByUrl(this.next());
+          return;
+        }
         this.confirm.set(true);
       } else {
         await this.auth.signInWithEmail(this.email(), this.password());

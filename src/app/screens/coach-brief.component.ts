@@ -77,7 +77,9 @@ export class CoachBriefComponent implements OnInit {
     this.nextSession.set(s);
     if (s) {
       this.sessionAt.set(s.starts_at.slice(0, 16));
-      this.sessionNotes.set(s.notes);
+      // Only fill the box from the read. Writing the empty string back used to
+      // wipe what the coach had just typed and saved.
+      if (s.notes) this.sessionNotes.set(s.notes);
     }
   }
 
@@ -102,11 +104,65 @@ export class CoachBriefComponent implements OnInit {
     if (row) await this.loadSession();
   }
 
+  /** How many of this client's contracts are fully signed. */
+  readonly signedCount = computed(() => this.contracts().filter((k) => !!k.coach_signed_at).length);
+
   async loadContracts(): Promise<void> {
     const coachId = this.data.activeTenant()?.id ?? null;
     const clientId = this.id();
     if (!coachId || !clientId) return;
     this.contracts.set(await flow.clientContracts(coachId, clientId));
+  }
+
+  // ── Writing and sending a contract (migration 056) ───────────────────────
+  readonly contractForm = signal(false);
+  readonly contractTitle = signal('');
+  readonly contractBody = signal('');
+  readonly contractMsg = signal('');
+  readonly contractBusy = signal(false);
+
+  /** Open the form, prefilled with the coach's own template if they have one. */
+  async openContractForm(): Promise<void> {
+    this.contractMsg.set('');
+    this.contractForm.set(true);
+    if (this.contractBody().trim()) return;
+    const t = await flow.contractTemplate();
+    if (t) {
+      this.contractTitle.set(t.title || '');
+      this.contractBody.set(t.body || '');
+    }
+  }
+
+  async saveTemplate(): Promise<void> {
+    const body = this.contractBody().trim();
+    if (!body || this.contractBusy()) return;
+    this.contractBusy.set(true);
+    try {
+      const saved = await flow.saveContractTemplate(this.contractTitle().trim(), body);
+      this.contractMsg.set(saved ? 'Saved as your template.' : 'That template did not save.');
+    } finally {
+      this.contractBusy.set(false);
+    }
+  }
+
+  /** Send it to this client: it lands on their promise screen to sign. */
+  async sendTheContract(): Promise<void> {
+    const clientId = this.id();
+    const body = this.contractBody().trim();
+    if (!clientId || !body || this.contractBusy()) return;
+    this.contractBusy.set(true);
+    try {
+      const sent = await flow.sendContract(clientId, this.contractTitle().trim(), body);
+      if (!sent) {
+        this.contractMsg.set('That did not send.');
+        return;
+      }
+      this.contractMsg.set('Sent. It is on their promise screen, waiting for their signature.');
+      this.contractForm.set(false);
+      await this.loadContracts();
+    } finally {
+      this.contractBusy.set(false);
+    }
   }
 
   async coSign(contractId: string): Promise<void> {
@@ -287,7 +343,8 @@ export class CoachBriefComponent implements OnInit {
   /** Write a piece of homework: it lands on this client's Homework screen. */
   async setHomework(): Promise<void> {
     const title = this.hwTitle().trim();
-    if (!title || this.hwBusy()) return;
+    const clientId = this.id();
+    if (!title || !clientId || this.hwBusy()) return;
     this.hwBusy.set(true);
     try {
       const due = this.hwDue().trim();
@@ -303,9 +360,10 @@ export class CoachBriefComponent implements OnInit {
         this.hwTitle.set('');
         this.hwBrief.set('');
         this.hwDue.set('');
-        await this.load();
-    await this.loadContracts();
-    await this.loadSession();
+        // Read the client's page back at once. `load()` also asks for the
+        // written brief, which takes several seconds, and waiting behind it
+        // meant the homework you had just set was not in the list yet.
+        this.page.set(await this.flow.clientPage(clientId));
       }
     } finally {
       this.hwBusy.set(false);
