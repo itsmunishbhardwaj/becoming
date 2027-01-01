@@ -186,6 +186,21 @@ export async function clientBrief(sb: any, coachId: string, clientId: string): P
     messageDays = fromClient.map((r) => isoDay(r.created_at)).filter((d): d is string => !!d);
   }
 
+  // Check-ins (047) are the coach's own daily question answered by the client.
+  // They are read here because the "Check-ins" line used to be built out of
+  // lesson, quiz, message and win days, which meant a client who only checked
+  // in read as "0 active days" on the coach's page.
+  const { data: checkinRows } = await sb
+    .from('coach_checkins')
+    .select('on_date,created_at')
+    .eq('coach_id', coachId)
+    .eq('client_id', clientId)
+    .order('on_date', { ascending: false })
+    .limit(120);
+  const checkinDays = ((checkinRows ?? []) as { on_date: string | null; created_at: string }[])
+    .map((k) => (k.on_date ? String(k.on_date).slice(0, 10) : isoDay(k.created_at)))
+    .filter((d): d is string => !!d);
+
   const { data: winRows } = await sb
     .from('coach_wins')
     .select('body,created_at')
@@ -210,8 +225,11 @@ export async function clientBrief(sb: any, coachId: string, clientId: string): P
     ...progress.map((p) => isoDay(p.updated_at)),
     ...attempts.map((a) => isoDay(a.at)),
     ...messageDays,
+    ...checkinDays,
     ...wins.map((w) => isoDay(w.created_at)),
   ].filter((d): d is string => !!d);
+  // The line is labelled "Check-ins", so it counts check-ins and nothing else.
+  const checkinLast14 = new Set(checkinDays.filter((d) => (now.getTime() - new Date(d).getTime()) / DAY < 14));
   const last14 = new Set(activityDays.filter((d) => (now.getTime() - new Date(d).getTime()) / DAY < 14));
   const lastActive = activityDays.sort().at(-1) ?? null;
   const quietDays = daysBetween(lastActive, now);
@@ -231,7 +249,7 @@ export async function clientBrief(sb: any, coachId: string, clientId: string): P
     },
     {
       label: 'Check-ins',
-      text: `${last14.size} active day${last14.size === 1 ? '' : 's'} in the last two weeks.`,
+      text: `${checkinLast14.size} active day${checkinLast14.size === 1 ? '' : 's'} in the last two weeks.`,
     },
     {
       label: 'Messages',
@@ -278,7 +296,7 @@ export async function clientBrief(sb: any, coachId: string, clientId: string): P
       percent: lessons.length ? Math.round((done / lessons.length) * 100) : 0,
     },
     activity: {
-      days: [...last14].sort(),
+      days: [...checkinLast14].sort(),
       last_active_at: lastActive,
       quiet_days: quietDays,
       at_risk: quietDays !== null && quietDays >= 3,
