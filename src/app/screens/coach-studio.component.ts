@@ -7,6 +7,7 @@ import { CoachIconComponent } from '../coach/coach-icon.component';
 import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
 import { SELF } from '../core/coach';
 import { normalizeCoach, type HumanCoach } from '../core/humanCoach';
+import * as api from '../core/coachClient';
 
 interface DraftDetails {
   name: string;
@@ -46,6 +47,7 @@ export class CoachStudioComponent {
 
   constructor() {
     void this.flow.ensureLoaded();
+    void this.loadJournalPrompts();
   }
 
   async addQuestion(): Promise<void> {
@@ -59,6 +61,33 @@ export class CoachStudioComponent {
 
   async removeQuestion(id: string): Promise<void> {
     await this.flow.removePrompt(id);
+  }
+
+  // ── The journal prompt (migrations 054 and 057) ───────────────────────────
+  readonly journalPrompts = signal<api.JournalPromptRow[]>([]);
+  readonly draftJournal = signal('');
+  readonly journalMsg = signal('');
+
+  async loadJournalPrompts(): Promise<void> {
+    this.journalPrompts.set(await api.journalPrompts());
+  }
+
+  async addJournalPrompt(): Promise<void> {
+    const text = this.draftJournal().trim();
+    if (!text) return;
+    const row = await api.saveJournalPrompt(text);
+    if (!row) {
+      this.journalMsg.set('That prompt did not save.');
+      return;
+    }
+    this.draftJournal.set('');
+    this.journalMsg.set('');
+    await this.loadJournalPrompts();
+  }
+
+  async removeJournalPrompt(id: string): Promise<void> {
+    await api.deleteJournalPrompt(id);
+    await this.loadJournalPrompts();
   }
 
   readonly details = signal<DraftDetails>(this.toDraft(this.coach.profile()));
