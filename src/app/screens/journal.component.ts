@@ -11,7 +11,6 @@ import { StoreService } from '../services/store.service';
 import { CoachService } from '../services/coach.service';
 import * as flowApi from '../core/coachClient';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
-import { JOURNAL_PROMPT } from '../core/coach';
 import { goalColor } from '../core/goalColor';
 import { textOn } from '../cal/color.util';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
@@ -48,7 +47,6 @@ export class JournalComponent implements OnInit {
   private route   = inject(ActivatedRoute);
   private store   = inject(StoreService);
   readonly coach  = inject(CoachService);
-  readonly coachPrompt = JOURNAL_PROMPT;
   private destroy = inject(DestroyRef);
 
   readonly PROMPTS = PROMPTS;
