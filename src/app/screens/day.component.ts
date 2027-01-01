@@ -719,7 +719,7 @@ export class DayComponent implements OnInit, AfterViewInit {
    * The sample week is demo material. A real account gets its own coach's
    * items or nothing, never a made-up practice session with a named role.
    */
-  readonly showCoachSample = computed(() => this.coachData.ready() && !this.coachData.live());
+  readonly showCoachSample = computed(() => this.coachData.ready() && !this.coachData.me());
 
   /** Nothing printed until the account is known, so no invented item flashes up. */
   readonly coachStripReady = computed(() => this.coachData.ready());

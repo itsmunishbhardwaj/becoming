@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
+import { AuthService } from '../services/auth.service';
 import { CoachFlowService } from '../services/coach-flow.service';
 import * as flowApi from '../core/coachClient';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
@@ -33,6 +34,7 @@ import { LESSON, MODULES, SELF, moduleStatus } from '../core/coach';
 export class TodayComponent {
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
+  private auth = inject(AuthService);
   readonly flow = inject(CoachFlowService);
   readonly self = SELF;
 
@@ -45,10 +47,40 @@ export class TodayComponent {
    * blank the greeting simply has no name in it.
    */
   readonly greetingName = computed(() => {
-    if (!this.data.live()) return this.self.name;
-    const row = this.data.membership();
-    return (row?.name || '').trim();
+    if (this.data.live()) {
+      const row = this.data.membership();
+      const name = (row?.name || '').trim();
+      if (name) return name;
+    }
+    // A signed-in account is greeted by its own name, never the sample person.
+    const user = this.auth.session()?.user;
+    const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+    const full = String(meta['full_name'] ?? meta['name'] ?? '').trim();
+    if (full) return full.split(' ')[0];
+    const email = String(user?.email ?? '').trim();
+    if (email) {
+      // No profile name: the address, spaced out rather than raw.
+      return email
+        .split('@')[0]
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .map((w) => w[0].toUpperCase() + w.slice(1))
+        .join(' ');
+    }
+    return this.isDemo() ? this.self.name : '';
   });
+
+  /** Sample content is for a guest looking at the demo, never for a signed-in account. */
+  readonly isDemo = computed(() => this.data.ready() && !this.data.me());
+
+  /** A real coach program behind this account: the only case that draws the program cards. */
+  readonly hasProgram = computed(() => this.data.isClient() && this.data.modules().length > 0);
+
+  /**
+   * A signed-in account with no program behind it — his own account. The coach
+   * program, the sample lesson and the Week 6 of 12 strip do not belong here.
+   */
+  readonly isOwnDay = computed(() => this.data.ready() && !!this.data.me() && !this.hasProgram());
   readonly morning = MORNING;
   readonly sampleSession = NEXT_SESSION;
 

@@ -334,7 +334,7 @@ export class WeekComponent implements OnInit, AfterViewInit {
    * The sample week is demo material: a real account never sees a made-up
    * practice session in its grid, only its own coach's items.
    */
-  readonly showCoachSample = computed(() => this.coachData.ready() && !this.coachData.live());
+  readonly showCoachSample = computed(() => this.coachData.ready() && !this.coachData.me());
 
   /** The coaching items that belong to a column's weekday. */
   coachEventsFor(iso: string): CoachingEvent[] {
