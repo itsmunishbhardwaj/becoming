@@ -36,6 +36,12 @@ export class PromiseComponent implements OnInit {
   readonly signName = signal('');
   readonly message = signal('');
 
+  /** The client's own name, from their membership rather than the sample. */
+  readonly myName = computed(() => {
+    const row = this.data.membership();
+    return (row?.name || row?.email || 'You').trim();
+  });
+
   /** True when a real coach sent something, so the sample is not drawn. */
   readonly live = computed(() => this.data.isClient() && this.contracts().length > 0);
   readonly hasCoach = computed(() => this.data.isClient());
