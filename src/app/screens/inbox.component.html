@@ -5,6 +5,13 @@
     <p class="dim">Your coach writes here between sessions. The AI answers in their voice.</p>
   </header>
 
+  @if (hasCoach() && !lines().length) {
+    <article class="card note">
+      <p class="b">Nothing from {{ coach.coachName() }} yet.</p>
+      <p class="sm dim">They write here between sessions. Your reply goes straight to them.</p>
+    </article>
+  }
+
   @for (line of lines(); track line.id) {
     @if (line.mine) {
       <article class="card note note--me">

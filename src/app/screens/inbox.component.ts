@@ -57,8 +57,16 @@ export class InboxComponent {
 
   readonly live = computed(() => this.data.isClient() && this.data.messages().length > 0);
 
+  /**
+   * True when there is a real coach on the account, so the thread is the real
+   * one even before anybody has written. The sample notes used to stand in
+   * until the first message arrived, which showed a real client two messages
+   * their coach had never sent.
+   */
+  readonly hasCoach = computed(() => this.data.isClient());
+
   readonly lines = computed<Line[]>(() => {
-    if (this.live()) {
+    if (this.hasCoach()) {
       const me = this.data.me();
       return this.data.messages().map((m) => ({
         id: m.id,

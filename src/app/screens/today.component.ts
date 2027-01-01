@@ -80,6 +80,18 @@ export class TodayComponent {
 
   /** The coach's question for today, or the app's own until they write one. */
   readonly question = computed(() => this.flow.question() || MORNING.text);
+  /**
+   * Whether that question is the coach's or the app's.
+   *
+   * The card used to sign every question with the coach's name, so a coach who
+   * had written none still appeared to have asked the sample one.
+   */
+  readonly questionFromCoach = computed(() => !!this.flow.question());
+  /**
+   * The daily levers are the sample three until there is somewhere to store a
+   * real one, so a real client is not shown them. A guest still sees the demo.
+   */
+  readonly showLevers = computed(() => !this.data.isClient());
   /** Today's answer, once it has been given — it survives a reload now. */
   readonly answered = computed(() => this.flow.todayCheckin());
   /** Days answered in a row, from the stored check-ins. */
