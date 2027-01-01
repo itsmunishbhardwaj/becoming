@@ -118,7 +118,7 @@
           <div class="row sp">
             <div class="lab">What they promised</div>
             @if (contracts().length) {
-              <span class="sm dim">{{ contracts().length }} signed</span>
+              <span class="sm dim">{{ signedCount() }} of {{ contracts().length }} signed</span>
             }
           </div>
           @if (!contracts().length) {

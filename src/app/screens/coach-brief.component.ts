@@ -104,6 +104,9 @@ export class CoachBriefComponent implements OnInit {
     if (row) await this.loadSession();
   }
 
+  /** How many of this client's contracts are fully signed. */
+  readonly signedCount = computed(() => this.contracts().filter((k) => !!k.coach_signed_at).length);
+
   async loadContracts(): Promise<void> {
     const coachId = this.data.activeTenant()?.id ?? null;
     const clientId = this.id();

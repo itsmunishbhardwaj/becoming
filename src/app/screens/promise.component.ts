@@ -41,6 +41,9 @@ export class PromiseComponent implements OnInit {
   readonly hasCoach = computed(() => this.data.isClient());
 
   async ngOnInit(): Promise<void> {
+    // The membership is what says there is a coach; without waiting for it the
+    // screen drew the sample for a moment and, on a cold load, kept it.
+    await this.data.ensureLoaded();
     if (!this.data.isClient()) {
       this.loading.set(false);
       return;
