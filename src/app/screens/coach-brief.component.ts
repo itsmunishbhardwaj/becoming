@@ -77,7 +77,9 @@ export class CoachBriefComponent implements OnInit {
     this.nextSession.set(s);
     if (s) {
       this.sessionAt.set(s.starts_at.slice(0, 16));
-      this.sessionNotes.set(s.notes);
+      // Only fill the box from the read. Writing the empty string back used to
+      // wipe what the coach had just typed and saved.
+      if (s.notes) this.sessionNotes.set(s.notes);
     }
   }
 
@@ -287,7 +289,8 @@ export class CoachBriefComponent implements OnInit {
   /** Write a piece of homework: it lands on this client's Homework screen. */
   async setHomework(): Promise<void> {
     const title = this.hwTitle().trim();
-    if (!title || this.hwBusy()) return;
+    const clientId = this.id();
+    if (!title || !clientId || this.hwBusy()) return;
     this.hwBusy.set(true);
     try {
       const due = this.hwDue().trim();
@@ -303,9 +306,10 @@ export class CoachBriefComponent implements OnInit {
         this.hwTitle.set('');
         this.hwBrief.set('');
         this.hwDue.set('');
-        await this.load();
-    await this.loadContracts();
-    await this.loadSession();
+        // Read the client's page back at once. `load()` also asks for the
+        // written brief, which takes several seconds, and waiting behind it
+        // meant the homework you had just set was not in the list yet.
+        this.page.set(await this.flow.clientPage(clientId));
       }
     } finally {
       this.hwBusy.set(false);
