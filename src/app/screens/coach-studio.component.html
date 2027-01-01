@@ -160,6 +160,33 @@
       </div>
 
       <div class="card mt">
+        <div class="lab">What you ask them in their journal</div>
+        <p class="sm dim">
+          One of these reaches every client in their journal, in the order you write them. With none here, the app
+          asks its own.
+        </p>
+        @for (p of journalPrompts(); track p.id) {
+          <div class="row sp">
+            <span class="sm">{{ p.text }}</span>
+            <button type="button" class="link sm dim" (click)="removeJournalPrompt(p.id)">Remove</button>
+          </div>
+        } @empty {
+          <p class="sm dim">No prompts of your own yet.</p>
+        }
+        <div class="row">
+          <input
+            class="input"
+            type="text"
+            [value]="draftJournal()"
+            (input)="draftJournal.set($any($event.target).value)"
+            placeholder="What did you avoid today, and why?"
+            aria-label="A prompt to ask in the journal" />
+          <button type="button" class="pill" (click)="addJournalPrompt()">Add</button>
+        </div>
+        @if (journalMsg()) { <p class="sm dim">{{ journalMsg() }}</p> }
+      </div>
+
+      <div class="card mt">
         <div class="lab learned-lab">What it has learned from you</div>
         @for (l of coach.learned(); track l.label; let i = $index) {
           <div class="row sp learned" [class.learned--first]="i === 0">

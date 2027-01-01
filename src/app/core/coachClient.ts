@@ -808,6 +808,31 @@ export async function saveSession(input: {
   });
 }
 
+// ── The coach's journal prompts (migrations 054 and 057) ──────────────────
+
+export interface JournalPromptRow {
+  id: string;
+  text: string;
+  weekday: number | null;
+  position: number;
+}
+
+/** What the coach has written for their clients' journal. */
+export async function journalPrompts(): Promise<JournalPromptRow[]> {
+  const rows = await rpc<JournalPromptRow[]>('coach_journal_prompts', {});
+  return rows ?? [];
+}
+
+/** Write one prompt; `weekday` pins it to a day, null puts it in the rotation. */
+export async function saveJournalPrompt(text: string, weekday: number | null = null) {
+  return rpc<JournalPromptRow>('coach_save_journal_prompt', { p_text: text, p_weekday: weekday });
+}
+
+export async function deleteJournalPrompt(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_delete_journal_prompt', { p_id: id });
+  return ok === true;
+}
+
 // ── The coach's journal prompt and signature exercise (migration 054) ──────
 
 export interface JournalPrompt {
