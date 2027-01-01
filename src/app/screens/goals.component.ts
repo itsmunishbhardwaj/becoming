@@ -50,6 +50,16 @@ export class GoalsComponent implements OnInit {
   readonly yearFrom     = `${YEAR}-01-01`;
   readonly currentMonth = this.todayISO.slice(0, 7);
 
+  /**
+   * Does this person have any goal at all?
+   *
+   * `enriched` is deliberately only the running list: ladder goals and goals
+   * planned for a later year are drawn elsewhere on the page. The empty state
+   * was keyed to `enriched`, so someone whose only goal sits on the ladder was
+   * told "No goals yet" directly above their goal.
+   */
+  readonly hasAnyGoal = computed(() => this.store.goals().length > 0);
+
   readonly enriched = computed<EnrichedGoal[]>(() => {
     const logs = this.rawLogs();
     // Ladder goals live in the ladder section, and goals written down for a
@@ -65,18 +75,19 @@ export class GoalsComponent implements OnInit {
     }));
   });
 
-  // Ladder rungs in game order, top-down. Only rungs with goals render.
-  readonly LADDER: { key: GoalLevel; label: string }[] = [
-    { key: 'vision',     label: 'Vision' },
-    { key: 'year',       label: '1-Year Goals' },
-    { key: 'month',      label: '1-Month Projects' },
-    { key: 'lever',      label: 'Daily Levers' },
-    { key: 'constraint', label: 'Constraints' },
-  ];
+  // Ladder rungs in game order, top-down, named in the coach's own words
+  // (Brand.words.rungs). Only rungs with goals render.
+  readonly LADDER = computed<{ key: GoalLevel; label: string }[]>(() => [
+    { key: 'vision',     label: this.coach.rungLabel('vision') },
+    { key: 'year',       label: this.coach.rungLabel('year') },
+    { key: 'month',      label: this.coach.rungLabel('month') },
+    { key: 'lever',      label: this.coach.rungLabel('lever') },
+    { key: 'constraint', label: this.coach.rungLabel('constraint') },
+  ]);
 
   readonly ladder = computed(() => {
     const goals = this.store.goals();
-    return this.LADDER
+    return this.LADDER()
       .map((rung) => ({
         ...rung,
         goals: goals

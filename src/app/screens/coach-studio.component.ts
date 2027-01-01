@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
+import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { HumanCoachCardComponent } from '../coach/human-coach-card.component';
@@ -29,7 +30,36 @@ interface DraftDetails {
 })
 export class CoachStudioComponent {
   readonly coach = inject(CoachService);
+  readonly flow = inject(CoachFlowService);
   readonly self = SELF;
+
+  /**
+   * The coach's own questions, the ones the app asks a client each morning.
+   *
+   * PRD §3C "Journal prompts", used here for the daily check-in: a short list in
+   * the coach's voice, one a day, in order. With none written the app asks its
+   * own question, so a new coach is never left with an empty morning.
+   */
+  readonly questions = this.flow.prompts;
+  readonly draftPrompt = signal('');
+  readonly promptAdded = signal(false);
+
+  constructor() {
+    void this.flow.ensureLoaded();
+  }
+
+  async addQuestion(): Promise<void> {
+    const text = this.draftPrompt().trim();
+    if (!text) return;
+    const ok = await this.flow.addPrompt(text);
+    if (!ok) return;
+    this.draftPrompt.set('');
+    this.promptAdded.set(true);
+  }
+
+  async removeQuestion(id: string): Promise<void> {
+    await this.flow.removePrompt(id);
+  }
 
   readonly details = signal<DraftDetails>(this.toDraft(this.coach.profile()));
   readonly justSaved = signal(false);

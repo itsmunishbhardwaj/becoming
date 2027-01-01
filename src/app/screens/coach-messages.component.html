@@ -20,8 +20,15 @@
       }
 
       <div class="lab saved-lab">Saved messages</div>
-      @for (s of saved; track s) {
-        <div class="saved">{{ s }}</div>
+      @for (t of savedList(); track t.id) {
+        <div class="saved row sp">
+          <button type="button" class="link saved-body" (click)="useTemplate(t.body)">{{ t.body }}</button>
+          @if (live() && t.id.indexOf('sample-') !== 0) {
+            <button type="button" class="link sm dim" (click)="removeTemplate(t.id)" aria-label="Remove saved message">×</button>
+          }
+        </div>
+      } @empty {
+        <p class="sm dim">Nothing saved yet. Write one and keep it for next time.</p>
       }
     </div>
 
@@ -72,13 +79,47 @@
           }
         </span>
         @if (live()) {
-          <button type="button" class="pill" [disabled]="!draft().trim() || sending()" (click)="send()">Send</button>
+          <span class="row">
+            <button type="button" class="chip" [disabled]="!draft().trim()" (click)="saveAsTemplate()">Keep this one</button>
+            <button type="button" class="pill" [disabled]="!draft().trim() || sending()" (click)="send()">Send</button>
+          </span>
         } @else {
           <button type="button" class="pill" (click)="schedule()">
             {{ scheduled() ? 'Scheduled' : 'Schedule' }}
           </button>
         }
       </div>
+
+      @if (live()) {
+        <div class="row sp sched">
+          <label class="row sm">
+            <span class="dim">Send later</span>
+            <input
+              class="input"
+              type="datetime-local"
+              [value]="sendAt()"
+              (input)="sendAt.set($any($event.target).value)"
+              aria-label="When to send this message" />
+          </label>
+          <button type="button" class="chip" [disabled]="!draft().trim() || !sendAt()" (click)="scheduleLater()">
+            Schedule
+          </button>
+        </div>
+        @if (scheduledMsg(); as note) {
+          <p class="sm dim">{{ note }}</p>
+        }
+        @if (pending().length) {
+          <div class="sched-list">
+            <div class="lab">Waiting to go</div>
+            @for (s of pending(); track s.id) {
+              <div class="row sp">
+                <span class="sm">{{ dueLabel(s.send_at) }} · {{ s.body }}</span>
+                <button type="button" class="link sm dim" (click)="cancel(s.id)">Cancel</button>
+              </div>
+            }
+          </div>
+        }
+      }
 
       @if (data.status(); as line) {
         <p class="sm dim mt">{{ line }}</p>

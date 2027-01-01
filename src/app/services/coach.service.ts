@@ -16,6 +16,8 @@ import {
   type Brand,
   type WidgetKey,
 } from '../core/brand';
+import { normaliseWords, roundCount, type Words } from '../core/words';
+import type { GoalLevel } from '../core/types';
 import {
   CAL_SOURCES,
   DEFAULT_COACH_NAME,
@@ -195,6 +197,23 @@ export class CoachService {
 
   readonly brand = signal<Brand>(CoachService.readStoredBrand());
 
+  /**
+   * What the coach claims about themselves: credentials on their page, and what
+   * their clients say. Both are the coach's own rows (the tenant's credentials
+   * column and coach_testimonials), empty until they fill them in, so a new
+   * coach's page does not arrive with invented qualifications and quotes.
+   */
+  readonly credentials = signal<string[]>([]);
+  readonly testimonials = signal<{ id: string; quote: string; who: string; position: number }[]>([]);
+
+  setCredentials(list: string[]): void {
+    this.credentials.set(list.map((c) => c.trim()).filter(Boolean).slice(0, 8));
+  }
+
+  setTestimonials(list: { id: string; quote: string; who: string; position: number }[]): void {
+    this.testimonials.set(list);
+  }
+
   readonly appName = computed(() => this.brand().appName.trim() || 'Becoming');
   readonly monogram = computed(() => {
     const mark = this.brand().monogram.trim();
@@ -208,6 +227,25 @@ export class CoachService {
 
   widgetOn(key: WidgetKey): boolean {
     return this.brand().widgets[key];
+  }
+
+  /** The coach's own vocabulary, with every field guaranteed to have a value. */
+  readonly words = computed<Words>(() => normaliseWords(this.brand().words));
+
+  /** What this coach calls a rung of the ladder. */
+  rungLabel(level: GoalLevel): string {
+    return this.words().rungs[level];
+  }
+
+  /** "3 Sprints" in the coach's word for a round. */
+  roundCount(n: number): string {
+    return roundCount(this.words(), n);
+  }
+
+  /** Save the coach's words. Anything blank falls back rather than blanking a screen. */
+  setWords(patch: Partial<Words>): void {
+    const next = normaliseWords({ ...this.words(), ...patch });
+    this.setBrand({ words: next });
   }
 
   setBrand(patch: Partial<Brand>): void {

@@ -1,3 +1,5 @@
+import { DEFAULT_WORDS, normaliseWords, type Words } from './words';
+
 // White-label coaching data — the "Becoming for Coaches" layer.
 //
 // Every coach is a tenant: their own app name, colour, font, domain, sender
@@ -48,6 +50,8 @@ export interface Brand {
   /** What a client types to join the program. */
   inviteCode: string;
   widgets: Record<WidgetKey, boolean>;
+  /** The coach's own words: their round, their rungs, their framework. */
+  words: Words;
 }
 
 export const BRAND_COLORS = ['#06344F', '#0A6FA8', '#2E6B4F', '#8A2F4B', '#5B4A9C'];
@@ -60,6 +64,7 @@ export const DEFAULT_BRAND: Brand = {
   domain: '',
   senderName: '',
   inviteCode: '',
+  words: DEFAULT_WORDS,
   widgets: {
     lessons: true,
     library: true,

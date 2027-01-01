@@ -1,8 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CoachService } from './coach.service';
 import * as api from '../core/coachApi';
+import * as flowApi from '../core/coachClient';
 import { COACH_CATS, type CoachCat, type Module } from '../core/coach';
 import type { Brand } from '../core/brand';
+import { normaliseWords } from '../core/words';
 
 export type CoachMode = 'sample' | 'coach' | 'client';
 
@@ -161,6 +163,7 @@ export class CoachDataService {
     // A coach previewing their own course watches it like a client does, so
     // their own progress and playhead come back too.
     await this.loadOwnProgress();
+    this.coach.setTestimonials(await flowApi.listTestimonials(tenant.id));
     this.clients.set(await api.listClients(tenant.id));
     this.threads.set(await api.listThreads(tenant.id));
     this.exam.set(await api.loadExam(tenant.id));
@@ -198,9 +201,11 @@ export class CoachDataService {
         senderName: brand.senderName,
         inviteCode: tenant.invite_code || brand.inviteCode,
         widgets: brand.widgets,
+        words: normaliseWords(brand.words),
       });
     }
     if (tenant.name) this.coach.setCoachName(tenant.name);
+    this.coach.setCredentials(tenant.credentials ?? []);
     if (tenant.program_name) this.coach.programName.set(tenant.program_name);
   }
 
@@ -217,7 +222,7 @@ export class CoachDataService {
         name: profile?.name ?? this.coach.coachName(),
         headline: profile?.title ?? '',
         bio: profile?.note ?? '',
-        credentials: [],
+        credentials: this.coach.credentials(),
         focus: profile?.focus ?? [],
         bookingUrl: profile?.bookingUrl ?? '',
         email: profile?.email ?? '',
@@ -245,6 +250,7 @@ export class CoachDataService {
     if (!tenant) return false;
     const row = await api.addClient(tenant.id, name, email);
     if (!row) return false;
+    this.coach.setTestimonials(await flowApi.listTestimonials(tenant.id));
     this.clients.set(await api.listClients(tenant.id));
     return true;
   }

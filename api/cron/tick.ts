@@ -43,5 +43,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     console.error('[tick] pushes failed', err);
   }
 
-  res.status(200).json({ ok: true, users: userIds.length, drained, pushes });
+  // Coach messages left for a later time (migration 048). pg_cron sends them
+  // every five minutes where it is available; this is the fallback for a
+  // database without it, and it is harmless when pg_cron already sent them
+  // because a row is claimed before it goes.
+  let scheduled = 0;
+  try {
+    const { data } = await sb.rpc('coach_send_due_all');
+    scheduled = typeof data === 'number' ? data : 0;
+  } catch (err) {
+    console.error('[tick] scheduled sends failed', err);
+  }
+
+  res.status(200).json({ ok: true, users: userIds.length, drained, pushes, scheduled });
 }

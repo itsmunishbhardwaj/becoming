@@ -6,7 +6,10 @@ import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRAND_COLORS, MORNING, WIDGETS, widgetCount } from '../core/brand';
 import { PROGRAM, SELF } from '../core/coach';
+import { DEFAULT_WORDS, RUNG_ORDER } from '../core/words';
+import type { GoalLevel } from '../core/types';
 import * as api from '../core/coachApi';
+import * as flowApi from '../core/coachClient';
 import { fileSizeLabel } from '../core/coachContent';
 import { normalizeCoach, type HumanCoach } from '../core/humanCoach';
 
@@ -24,6 +27,7 @@ const STEPS: Step[] = [
   { key: 'program',   label: 'Your program',   hint: 'Modules, lessons and order' },
   { key: 'widgets',   label: 'Widgets',        hint: 'What your clients get' },
   { key: 'invite',    label: 'Invite clients', hint: 'The code and the link' },
+  { key: 'money',     label: 'Payments and domain', hint: 'Your own Stripe, your own web address' },
 ];
 
 interface DraftDetails {
@@ -62,6 +66,98 @@ export class CoachSetupStudioComponent {
   readonly coach = inject(CoachService);
   readonly data = inject(CoachDataService);
   readonly steps = STEPS;
+
+  /**
+   * What the coach claims about themselves: credentials and client quotes.
+   * Both are their own rows, so a new coach's page has none of either until
+   * they add them (PRD 3C, Coach profile).
+   */
+  /**
+   * The coach's own payments (migration 050). Nothing here needs an S3L
+   * account: the coach pastes their own Stripe keys and takes the money
+   * themselves. The secret is write-only, so this screen can only ever say
+   * whether one is saved.
+   */
+  readonly payments = signal<flowApi.PaymentStatus | null>(null);
+  readonly payPub = signal('');
+  readonly paySecret = signal('');
+  readonly payPrice = signal('');
+  readonly payNote = signal<string | null>(null);
+
+  readonly credentialsText = computed(() => this.coach.credentials().join(', '));
+  readonly quoteDraft = signal('');
+  readonly whoDraft = signal('');
+  readonly quoteNote = signal<string | null>(null);
+
+  setCredentials(value: string): void {
+    this.coach.setCredentials(value.split(','));
+  }
+
+  async loadPayments(): Promise<void> {
+    if (!this.data.activeTenant()?.id) return;
+    const status = await flowApi.paymentStatus();
+    this.payments.set(status);
+    if (status) {
+      this.payPub.set(status.publishable_key);
+      this.payPrice.set(status.price_cents ? (status.price_cents / 100).toFixed(2) : '');
+    }
+  }
+
+  async savePayments(): Promise<void> {
+    if (!this.data.activeTenant()?.id) {
+      this.payNote.set('Save your setup first, then connect payments.');
+      return;
+    }
+    const cents = this.payPrice().trim() ? Math.round(Number(this.payPrice()) * 100) : null;
+    if (cents !== null && (!Number.isFinite(cents) || cents < 0)) {
+      this.payNote.set('That price did not read back as a number.');
+      return;
+    }
+    const status = await flowApi.savePayments({
+      publishable: this.payPub(),
+      secret: this.paySecret(),
+      priceCents: cents,
+      priceLabel: this.payPrice(),
+      currency: 'usd',
+    });
+    if (!status) {
+      this.payNote.set('That did not save.');
+      return;
+    }
+    this.payments.set(status);
+    this.paySecret.set('');
+    this.payNote.set('Saved. Payments go to your own Stripe account.');
+  }
+
+  async disconnectPayments(): Promise<void> {
+    const ok = await flowApi.disconnectPayments();
+    if (!ok) return;
+    this.payNote.set('Disconnected. Your price is kept for next time.');
+    await this.loadPayments();
+  }
+
+  async addQuote(): Promise<void> {
+    const quote = this.quoteDraft().trim();
+    if (!quote) return;
+    if (!this.data.activeTenant()?.id) {
+      this.quoteNote.set('Save your setup first, then add quotes.');
+      return;
+    }
+    const row = await flowApi.addTestimonial(quote, this.whoDraft().trim());
+    if (!row) {
+      this.quoteNote.set('That did not save.');
+      return;
+    }
+    this.coach.setTestimonials([...this.coach.testimonials(), row]);
+    this.quoteDraft.set('');
+    this.whoDraft.set('');
+    this.quoteNote.set(null);
+  }
+
+  async removeQuote(id: string): Promise<void> {
+    const ok = await flowApi.deleteTestimonial(id);
+    if (ok) this.coach.setTestimonials(this.coach.testimonials().filter((t) => t.id !== id));
+  }
   readonly colors = BRAND_COLORS;
   readonly widgetList = WIDGETS;
   readonly program = PROGRAM;
@@ -75,7 +171,7 @@ export class CoachSetupStudioComponent {
   constructor() {
     // A coach who already has a tenant sees their saved brand here, not the
     // sample one: the studio opens on what is actually in their account.
-    void this.data.ensureLoaded();
+    void this.data.ensureLoaded().then(() => this.loadPayments());
   }
 
   /** Write the studio to the coach's tenant: brand, profile, program, exam. */
@@ -121,6 +217,37 @@ export class CoachSetupStudioComponent {
   }
 
   // ── Brand ────────────────────────────────────────────────────────────────
+  /**
+   * The coach's own words (PRD 5: categories and rung names; Rounds: rename).
+   *
+   * These are written on blur rather than on every keystroke: the value shown is
+   * the normalised one, so saving as you type would fight the person clearing
+   * the field.
+   */
+  readonly rungs = RUNG_ORDER.map((key) => ({ key, fallback: DEFAULT_WORDS.rungs[key] }));
+  readonly wordsCategories = computed(() => this.coach.words().categories.join(', '));
+
+  setRound(value: string): void {
+    if (!value.trim()) return;
+    this.coach.setWords({ round: value });
+  }
+
+  setRoundPlural(value: string): void {
+    if (!value.trim()) return;
+    this.coach.setWords({ roundPlural: value });
+  }
+
+  setRung(key: GoalLevel, value: string): void {
+    if (!value.trim()) return;
+    this.coach.setWords({ rungs: { ...this.coach.words().rungs, [key]: value } });
+  }
+
+  setCategories(value: string): void {
+    const list = value.split(',').map((c) => c.trim()).filter(Boolean);
+    if (!list.length) return;
+    this.coach.setWords({ categories: list });
+  }
+
   setBrand(field: 'appName' | 'monogram' | 'domain' | 'senderName', value: string): void {
     this.coach.setBrand({ [field]: value });
     this.saved.set(false);

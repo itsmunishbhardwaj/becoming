@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
 import { CoachDataService } from '../services/coach-data.service';
 import { CoachFlowService } from '../services/coach-flow.service';
+import * as flowApi from '../core/coachClient';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { COACH_NOTES, MORNING, NEXT_SESSION, WIDGETS } from '../core/brand';
@@ -49,13 +50,51 @@ export class TodayComponent {
     return (row?.name || '').trim();
   });
   readonly morning = MORNING;
-  readonly session = NEXT_SESSION;
+  readonly sampleSession = NEXT_SESSION;
 
+  /**
+   * The next real session (migration 053). Until a coach schedules one, the
+   * sample line stands, so the card is never empty.
+   */
+  readonly nextSession = signal<import('../core/coachClient').SessionRow | null>(null);
+
+  readonly session = computed(() => {
+    const s = this.nextSession();
+    // No session booked is an honest empty state, not a made-up Thursday.
+    if (!s) return null;
+    const when = new Date(s.starts_at);
+    const days = Math.max(0, Math.ceil((when.getTime() - Date.now()) / 86_400_000));
+    return {
+      when: when.toLocaleString(undefined, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+      inDays: days,
+      label: days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days} days until your session`,
+      brief: s.notes || 'Your coach reads a one-page brief before you meet.',
+    };
+  });
+
+  /** The coach's question for today, or the app's own until they write one. */
+  readonly question = computed(() => this.flow.question() || MORNING.text);
+  /** Today's answer, once it has been given — it survives a reload now. */
+  readonly answered = computed(() => this.flow.todayCheckin());
+  /** Days answered in a row, from the stored check-ins. */
+  readonly streakDays = computed(() => this.flow.myStats().streak);
+  readonly saving = signal(false);
   readonly reply = signal<string | null>(null);
   readonly widgetsOn = computed(() => WIDGETS.filter((w) => this.coach.widgetOn(w.key)));
 
   constructor() {
-    void this.flow.ensureLoaded();
+    void this.flow.ensureLoaded().then(() => this.loadSession());
+  }
+
+  async loadSession(): Promise<void> {
+    if (!this.data.isClient()) return;
+    this.nextSession.set(await flowApi.myNextSession());
   }
 
   readonly live = computed(() => this.data.modules().length > 0);
@@ -155,8 +194,21 @@ export class TodayComponent {
 
   readonly leversDone = this.coach.commitmentsDone;
 
+  /** A tap on a quick reply is an answer: it is saved, not just shown. */
   pick(chip: string): void {
     this.reply.set(chip);
+    void this.save(chip);
+  }
+
+  /** A typed answer, saved the same way. */
+  async save(text: string): Promise<void> {
+    if (!text.trim() || this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.flow.saveCheckin(text, this.question());
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   /** The coach's own name, or Carter when there is no human coach yet. */

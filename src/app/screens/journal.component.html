@@ -23,6 +23,10 @@
         <div class="prompt-label">{{ promptLabel(activePrompt()) }}</div>
       }
 
+      @if (coachAsk(); as asked) {
+        <div class="prompt-label">{{ coach.coachName() }} asks: {{ asked.text }}</div>
+      }
+
       <textarea
         class="composer-textarea"
         [(ngModel)]="text"

@@ -6,7 +6,8 @@ import { CoachFlowService } from '../services/coach-flow.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { BRIEF, MODULES, PEOPLE, catColor, COACH_CATS } from '../core/coach';
 import * as api from '../core/coachApi';
-import type { ClientPage, HomeworkEntry } from '../core/coachClient';
+import type { ClientPage, ContractRow, HomeworkEntry } from '../core/coachClient';
+import * as flow from '../core/coachClient';
 
 /**
  * Client brief — one page before each session (PRD §3D, §3E admin screen 2).
@@ -46,11 +47,85 @@ export class CoachBriefComponent implements OnInit {
   readonly reply = signal('');
   readonly saving = signal(false);
 
+  /**
+   * The client's commitments and whether this coach has co-signed them
+   * (PRD 5, Contracts: coach co-signature). Read for one client only.
+   */
+  readonly contracts = signal<ContractRow[]>([]);
+  readonly signing = signal<string | null>(null);
+
+  /** The next session with this client, and what it is about (migration 053). */
+  readonly nextSession = signal<flow.SessionRow | null>(null);
+  readonly sessionAt = signal('');
+  readonly sessionNotes = signal('');
+  readonly sessionNote = signal<string | null>(null);
+
+  /** "Fri 2 Jan, 3:00 PM" for a session time. */
+  whenLabel(iso: string): string {
+    const at = new Date(iso);
+    if (Number.isNaN(at.getTime())) return '';
+    return at.toLocaleString(undefined, {
+      weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+    });
+  }
+
+  async loadSession(): Promise<void> {
+    const coachId = this.data.activeTenant()?.id ?? null;
+    const clientId = this.id();
+    if (!coachId || !clientId) return;
+    const s = await flow.nextSessionFor(coachId, clientId);
+    this.nextSession.set(s);
+    if (s) {
+      this.sessionAt.set(s.starts_at.slice(0, 16));
+      this.sessionNotes.set(s.notes);
+    }
+  }
+
+  async saveSession(): Promise<void> {
+    const clientId = this.id();
+    const at = this.sessionAt();
+    if (!clientId || !at) {
+      this.sessionNote.set('Pick a date and time first.');
+      return;
+    }
+    const when = new Date(at);
+    if (Number.isNaN(when.getTime())) {
+      this.sessionNote.set('That date did not read back as a date.');
+      return;
+    }
+    const row = await flow.saveSession({
+      clientId,
+      startsAt: when.toISOString(),
+      notes: this.sessionNotes(),
+    });
+    this.sessionNote.set(row ? 'Saved. It is on their Today screen.' : 'That did not save.');
+    if (row) await this.loadSession();
+  }
+
+  async loadContracts(): Promise<void> {
+    const coachId = this.data.activeTenant()?.id ?? null;
+    const clientId = this.id();
+    if (!coachId || !clientId) return;
+    this.contracts.set(await flow.clientContracts(coachId, clientId));
+  }
+
+  async coSign(contractId: string): Promise<void> {
+    this.signing.set(contractId);
+    try {
+      const ok = await flow.signContract(contractId);
+      if (ok) await this.loadContracts();
+    } finally {
+      this.signing.set(null);
+    }
+  }
+
   async ngOnInit(): Promise<void> {
     // The id arrives with the route, so the read happens here and once: the
     // constructor used to fire a second copy of the same ten-second request.
     await this.flow.ensureLoaded();
     await this.load();
+    await this.loadContracts();
+    await this.loadSession();
   }
 
   /** A real client is one the signed-in coach actually has. */
@@ -94,6 +169,8 @@ export class CoachBriefComponent implements OnInit {
   async retry(): Promise<void> {
     this.tried.set(false);
     await this.load();
+    await this.loadContracts();
+    await this.loadSession();
   }
 
   readonly person = computed(() => PEOPLE.find((p) => p.id === this.id()) ?? PEOPLE[2]);
@@ -227,6 +304,8 @@ export class CoachBriefComponent implements OnInit {
         this.hwBrief.set('');
         this.hwDue.set('');
         await this.load();
+    await this.loadContracts();
+    await this.loadSession();
       }
     } finally {
       this.hwBusy.set(false);

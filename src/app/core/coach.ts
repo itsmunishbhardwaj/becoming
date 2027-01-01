@@ -449,7 +449,9 @@ export const PROGRAM: ProgramModule[] = [
 ];
 
 export const PROGRAM_SWITCHES = [
-  { key: 'wins',         label: 'Wins feed',  on: true },
+  // Off by default: PRD §5 lists community as "off by default", and a coach
+  // who wants a group feed switches it on.
+  { key: 'wins',         label: 'Wins feed',  on: false },
   { key: 'quizzes',      label: 'Quizzes',    on: true },
   { key: 'practice',     label: 'Practice',   on: true },
   { key: 'certificates', label: 'Certificates', on: true },

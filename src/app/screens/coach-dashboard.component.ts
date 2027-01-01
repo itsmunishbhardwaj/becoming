@@ -52,12 +52,20 @@ export class CoachDashboardComponent {
   readonly unmarked = computed(() => this.people().filter((p) => p.awaiting_feedback > 0).length);
   readonly quiet = computed(() => this.people().filter((p) => p.quiet_days >= 3).length);
 
-  readonly stats = computed(() => [
-    { value: String(this.total()), label: 'clients on your program', tint: '#DCE6FB' },
-    { value: String(this.waiting()), label: 'have written to you', tint: '#DCEAE2' },
-    { value: String(this.unmarked()), label: 'homework to mark', tint: '#F8E5D3' },
-    { value: String(this.quiet()), label: 'quiet 3 days or more', tint: '#EDE7F8' },
-  ]);
+  /** The numbers a coach opens the page for (PRD §3E "Coach KPIs"). */
+  readonly kpis = this.flow.kpis;
+
+  readonly stats = computed(() => {
+    const k = this.kpis();
+    return [
+      { value: String(this.total()), label: 'clients on your program', tint: '#DCE6FB' },
+      { value: `${k.weeklyActive}%`, label: 'checked in this week', tint: '#DCEAE2' },
+      { value: `${k.checkinRate}%`, label: 'check-in rate, last 7 days', tint: '#F3E9D8' },
+      { value: String(k.quiet), label: 'quiet 3 days or more', tint: '#EDE7F8' },
+      { value: String(this.waiting()), label: 'have written to you', tint: '#E4EFF7' },
+      { value: String(this.unmarked()), label: 'homework to mark', tint: '#F8E5D3' },
+    ];
+  });
 
   readonly openInvites = computed(() => this.flow.invites().filter((i) => !i.accepted_at));
 

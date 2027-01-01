@@ -500,3 +500,357 @@ export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
+
+// ── The daily check-in (migration 047) ─────────────────────────────────────
+//
+// The coach writes the questions, the client answers one a day, and the coach's
+// home reads the days back. The question of the day is chosen in
+// src/app/core/checkin.ts; it is passed to the database so the rule lives once.
+
+export interface CheckinRow {
+  on_date: string;
+  question: string;
+  answer: string;
+  mood: number | null;
+}
+
+export interface CheckinPersonRow {
+  client_id: string;
+  name: string;
+  joined: string;
+  dates: string[];
+}
+
+export interface PromptRow {
+  id: string;
+  coach_id: string;
+  text: string;
+  position: number;
+  active: boolean;
+}
+
+/** Today's answer, if it has been given. */
+export async function myCheckin(onDate?: string): Promise<CheckinRow | null> {
+  return rpc<CheckinRow>('my_checkin', { p_on: onDate ?? null });
+}
+
+/** Save (or change) one day's answer. */
+export async function saveCheckin(
+  question: string,
+  answer: string,
+  mood: number | null = null,
+  onDate?: string,
+): Promise<CheckinRow | null> {
+  return rpc<CheckinRow>('coach_save_checkin', {
+    p_question: question,
+    p_answer: answer,
+    p_mood: mood,
+    p_on: onDate ?? null,
+  });
+}
+
+/** The days this client has answered, newest first. */
+export async function myCheckinDays(): Promise<string[]> {
+  const days = await rpc<string[]>('my_checkin_days', {});
+  return Array.isArray(days) ? days : [];
+}
+
+/** Every client's answered days, for the coach's numbers. */
+export async function coachCheckinDays(coachId: string): Promise<CheckinPersonRow[]> {
+  const rows = await rpc<CheckinPersonRow[]>('coach_checkin_days', { c: coachId });
+  return rows ?? [];
+}
+
+/** The coach's own questions, in their order. */
+export async function listPrompts(coachId: string): Promise<PromptRow[]> {
+  const { data, error } = await supabase
+    .from('coach_prompts')
+    .select('*')
+    .eq('coach_id', coachId)
+    .eq('active', true)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as PromptRow[];
+}
+
+/** A client reads the questions of the coach they belong to. */
+export async function promptsForClient(coachId: string): Promise<PromptRow[]> {
+  return listPrompts(coachId);
+}
+
+export async function addPrompt(coachId: string, text: string): Promise<PromptRow | null> {
+  const clean = text.trim();
+  if (!clean) return null;
+  const { data, error } = await supabase
+    .from('coach_prompts')
+    .insert({ coach_id: coachId, text: clean, position: Date.now() % 100000 })
+    .select('*')
+    .single();
+  if (error) return null;
+  return data as PromptRow;
+}
+
+export async function removePrompt(id: string): Promise<boolean> {
+  const { error } = await supabase.from('coach_prompts').update({ active: false }).eq('id', id);
+  return !error;
+}
+
+// ── Message templates and scheduled sends (migration 048) ──────────────────
+
+export interface TemplateRow {
+  id: string;
+  title: string;
+  body: string;
+  position: number;
+}
+
+export interface ScheduledRow {
+  id: string;
+  body: string;
+  audience: Audience;
+  send_at: string;
+  sent_at: string | null;
+  sent_count: number | null;
+}
+
+/** The coach's saved messages, in their order. */
+export async function listTemplates(coachId: string): Promise<TemplateRow[]> {
+  const { data, error } = await supabase
+    .from('coach_templates')
+    .select('*')
+    .eq('coach_id', coachId)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as TemplateRow[];
+}
+
+export async function saveTemplate(title: string, body: string): Promise<TemplateRow | null> {
+  return rpc<TemplateRow>('coach_save_template', { p_title: title, p_body: body });
+}
+
+export async function deleteTemplate(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_delete_template', { p_id: id });
+  return ok === true;
+}
+
+/** Leave a message for later; the audience works the same as sending now. */
+export async function scheduleMessage(
+  body: string,
+  audience: Audience,
+  sendAt: string,
+  ref: string | null = null,
+): Promise<ScheduledRow | null> {
+  return rpc<ScheduledRow>('coach_schedule', {
+    p_body: body,
+    p_audience: audience,
+    p_ref: ref,
+    p_send_at: sendAt,
+  });
+}
+
+export async function cancelScheduled(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_cancel_scheduled', { p_id: id });
+  return ok === true;
+}
+
+export async function scheduledList(coachId: string): Promise<ScheduledRow[]> {
+  const rows = await rpc<ScheduledRow[]>('coach_scheduled_list', { c: coachId });
+  return rows ?? [];
+}
+
+/** Send anything that has come due. Returns how many went. */
+export async function sendDue(): Promise<number> {
+  const n = await rpc<number>('coach_send_due', {});
+  return typeof n === 'number' ? n : 0;
+}
+
+// ── What clients say (migration 049) ───────────────────────────────────────
+
+export interface TestimonialRow {
+  id: string;
+  quote: string;
+  who: string;
+  position: number;
+}
+
+/** The coach's testimonials, in their order. Empty for a new coach. */
+export async function listTestimonials(coachId: string): Promise<TestimonialRow[]> {
+  const { data, error } = await supabase
+    .from('coach_testimonials')
+    .select('*')
+    .eq('coach_id', coachId)
+    .order('position');
+  if (error) return [];
+  return (data ?? []) as TestimonialRow[];
+}
+
+export async function addTestimonial(quote: string, who: string): Promise<TestimonialRow | null> {
+  return rpc<TestimonialRow>('coach_add_testimonial', { p_quote: quote, p_who: who });
+}
+
+export async function deleteTestimonial(id: string): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_delete_testimonial', { p_id: id });
+  return ok === true;
+}
+
+// ── The coach's own payments (migration 050) ───────────────────────────────
+//
+// The secret key is write-only: it goes up through coach_save_payments and
+// never comes back. The screen only ever learns whether one is set.
+
+export interface PaymentStatus {
+  publishable_key: string;
+  has_secret: boolean;
+  currency: string;
+  price_cents: number | null;
+  price_label: string;
+  connected_at: string | null;
+}
+
+export async function paymentStatus(): Promise<PaymentStatus | null> {
+  return rpc<PaymentStatus>('coach_payment_status', {});
+}
+
+export async function savePayments(input: {
+  publishable: string;
+  secret?: string;
+  priceCents?: number | null;
+  priceLabel?: string;
+  currency?: string;
+}): Promise<PaymentStatus | null> {
+  return rpc<PaymentStatus>('coach_save_payments', {
+    p_publishable: input.publishable,
+    p_secret: input.secret ?? null,
+    p_price_cents: input.priceCents ?? null,
+    p_price_label: input.priceLabel ?? '',
+    p_currency: input.currency ?? 'usd',
+  });
+}
+
+export async function disconnectPayments(): Promise<boolean> {
+  const ok = await rpc<boolean>('coach_disconnect_payments', {});
+
+  return ok === true;
+}
+
+// ── Contracts the coach co-signs (migration 052) ───────────────────────────
+
+export interface ContractRow {
+  id: string;
+  goal_id: string;
+  change: string;
+  terms: string;
+  signed_at: string | null;
+  coach_signed_at: string | null;
+  coach_signature: string | null;
+}
+
+/** One client's signed commitments, with whether the coach has co-signed. */
+export async function clientContracts(coachId: string, clientId: string): Promise<ContractRow[]> {
+  const rows = await rpc<ContractRow[]>('coach_client_contracts', { c: coachId, client: clientId });
+  return rows ?? [];
+}
+
+export async function signContract(contractId: string, signature: string | null = null) {
+  return rpc<{ contract_id: string; signed_at: string }>('coach_sign_contract', {
+    p_contract: contractId,
+    p_signature: signature,
+  });
+}
+
+export async function saveContractTemplate(title: string, body: string) {
+  return rpc<{ id: string; title: string; body: string }>('coach_save_contract_template', {
+    p_title: title,
+    p_body: body,
+  });
+}
+
+/** The coach's own contract text, for the client's promise screen. */
+export async function contractTemplate() {
+  return rpc<{ id: string; title: string; body: string }>('coach_contract_template', {});
+}
+
+// ── Sessions (migration 053) ───────────────────────────────────────────────
+
+export interface SessionRow {
+  id: string;
+  starts_at: string;
+  minutes: number;
+  notes: string;
+  actions: string[];
+  replay_url: string;
+}
+
+/** The client's own next session, with the coach's notes for it. */
+export async function myNextSession(): Promise<SessionRow | null> {
+  return rpc<SessionRow>('my_next_session', {});
+}
+
+export async function nextSessionFor(coachId: string, clientId: string): Promise<SessionRow | null> {
+  return rpc<SessionRow>('coach_next_session', { c: coachId, client: clientId });
+}
+
+export async function saveSession(input: {
+  clientId: string;
+  startsAt: string;
+  minutes?: number;
+  notes?: string;
+  actions?: string[];
+  replay?: string;
+}): Promise<{ id: string; starts_at: string } | null> {
+  return rpc('coach_save_session', {
+    p_client: input.clientId,
+    p_starts: input.startsAt,
+    p_minutes: input.minutes ?? 60,
+    p_notes: input.notes ?? '',
+    p_actions: input.actions ?? [],
+    p_replay: input.replay ?? '',
+  });
+}
+
+// ── The coach's journal prompt and signature exercise (migration 054) ──────
+
+export interface JournalPrompt {
+  id: string;
+  text: string;
+}
+
+/** Today's prompt from the client's coach, or null when they wrote none. */
+export async function myJournalPrompt(): Promise<JournalPrompt | null> {
+  return rpc<JournalPrompt>('my_journal_prompt', {});
+}
+
+export async function myResetExercise(): Promise<{ title: string; intro: string } | null> {
+  return rpc<{ title: string; intro: string }>('my_reset_exercise', {});
+}
+
+export async function saveResetExercise(title: string, intro: string) {
+  return rpc<{ title: string; intro: string }>('coach_save_reset_exercise', {
+    p_title: title,
+    p_intro: intro,
+  });
+}
+
+// ── The client's own profile (migration 055) ───────────────────────────────
+
+export interface ClientProfile {
+  role: string;
+  photo_url: string;
+  share_journal: boolean;
+  notify_email: boolean;
+  notify_whatsapp: boolean;
+}
+
+export async function myClientProfile(): Promise<ClientProfile | null> {
+  return rpc<ClientProfile>('my_client_profile', {});
+}
+
+export async function saveClientProfile(patch: Partial<ClientProfile>): Promise<ClientProfile | null> {
+  return rpc<ClientProfile>('save_client_profile', {
+    p_role: patch.role ?? null,
+    p_photo: patch.photo_url ?? null,
+    p_share_journal: patch.share_journal ?? null,
+    p_notify_email: patch.notify_email ?? null,
+    p_notify_whatsapp: patch.notify_whatsapp ?? null,
+  });
+}
