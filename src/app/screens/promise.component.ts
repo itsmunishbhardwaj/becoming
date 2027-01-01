@@ -35,6 +35,8 @@ export class PromiseComponent implements OnInit {
   readonly signing = signal<string | null>(null);
   readonly signName = signal('');
   readonly message = signal('');
+  /** The contract the message belongs to, so it is not printed on the others. */
+  readonly lastSigned = signal<string | null>(null);
 
   /** The client's own name, from their membership rather than the sample. */
   readonly myName = computed(() => {
@@ -80,6 +82,7 @@ export class PromiseComponent implements OnInit {
       }
       this.contracts.set(await flow.myContracts());
       this.signName.set('');
+      this.lastSigned.set(contractId);
       this.message.set('Signed. Your coach co-signs it next.');
     } finally {
       this.signing.set(null);

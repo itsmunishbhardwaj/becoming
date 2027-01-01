@@ -46,7 +46,7 @@
           </div>
         }
 
-        @if (message()) { <p class="sm dim mt">{{ message() }}</p> }
+        @if (message() && lastSigned() === k.id) { <p class="sm dim mt">{{ message() }}</p> }
       </article>
     }
   } @else {
