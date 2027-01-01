@@ -49,7 +49,7 @@ interface Knowledge {
 /**
  * Setup studio — the coach builds their program (PRD 5: "Coach setup studio").
  *
- * Seven steps, each one thing, with the client app drawn beside them so the
+ * Eight steps, each one thing, with the client app drawn beside them so the
  * coach sees the name, colour and icon land as they type. Everything is the
  * coach's own brand state on this device; the tenant schema is what turns it
  * into a real multi-tenant product.
