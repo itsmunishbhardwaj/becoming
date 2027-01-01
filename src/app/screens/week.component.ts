@@ -9,6 +9,7 @@ import { StoreService } from '../services/store.service';
 import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { SELF, type CoachingEvent } from '../core/coach';
 import { todayLocalISO, addDaysLocalISO } from '../core/date';
@@ -63,6 +64,7 @@ export class WeekComponent implements OnInit, AfterViewInit {
   private router  = inject(Router);
   private store   = inject(StoreService);
   readonly coach  = inject(CoachService);
+  private coachData = inject(CoachDataService);
   readonly self   = SELF;
   private destroy = inject(DestroyRef);
   readonly ui     = inject(CalUiService);
@@ -182,6 +184,7 @@ export class WeekComponent implements OnInit, AfterViewInit {
 
   async ngOnInit(): Promise<void> {
     if (!this.goalsLoaded()) await this.store.loadGoals();
+    void this.coachData.ensureLoaded();
     const timer = setInterval(() => this.nowMinutes.set(this.calcNowMinutes()), 60_000);
     this.destroy.onDestroy(() => clearInterval(timer));
 
@@ -327,8 +330,15 @@ export class WeekComponent implements OnInit, AfterViewInit {
   }
 
   // ── Coaching items in the grid ────────────────────────────────────────────
+  /**
+   * The sample week is demo material: a real account never sees a made-up
+   * practice session in its grid, only its own coach's items.
+   */
+  readonly showCoachSample = computed(() => this.coachData.ready() && !this.coachData.live());
+
   /** The coaching items that belong to a column's weekday. */
   coachEventsFor(iso: string): CoachingEvent[] {
+    if (!this.showCoachSample()) return [];
     const [y, m, d] = iso.split('-').map(Number);
     return this.coach.eventsForDow(new Date(y, m - 1, d).getDay());
   }

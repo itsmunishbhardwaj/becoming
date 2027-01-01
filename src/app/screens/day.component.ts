@@ -12,6 +12,7 @@ import { CalUiService } from '../cal/cal-ui.service';
 import { GcFrameComponent } from '../cal/gc-frame.component';
 import { RouterLink } from '@angular/router';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 import { CoachIconComponent } from '../coach/coach-icon.component';
 import { SELF, type CoachingEvent } from '../core/coach';
 import { DayPanelsComponent } from './day-panels.component';
@@ -57,6 +58,7 @@ export class DayComponent implements OnInit, AfterViewInit {
   private router  = inject(Router);
   private store   = inject(StoreService);
   readonly coach  = inject(CoachService);
+  private coachData = inject(CoachDataService);
   readonly self   = SELF;
   private planner = inject(PlannerService);
   private destroy = inject(DestroyRef);
@@ -204,6 +206,7 @@ export class DayComponent implements OnInit, AfterViewInit {
 
   async ngOnInit(): Promise<void> {
     if (!this.goalsLoaded()) await this.store.loadGoals();
+    void this.coachData.ensureLoaded();
 
     const timer = setInterval(() => this.nowMinutes.set(this.calcNowMinutes()), 60_000);
     this.destroy.onDestroy(() => clearInterval(timer));
@@ -614,6 +617,22 @@ export class DayComponent implements OnInit, AfterViewInit {
     await this.refreshLog();
   }
 
+  /** Remove a logged actual from the day, from the Logged panel. */
+  async removeActual(a: TimeEntry): Promise<void> {
+    try {
+      await this.planner.deleteActual(a.id);
+    } catch {
+      this.addError.set('That entry could not be removed. Try again.');
+    }
+    await this.refreshLog();
+  }
+
+  /** Remove a logged did entry from the day, from the Logged panel. */
+  async removeDid(d: DidEntry): Promise<void> {
+    await this.store.deleteDidEntry(d.id);
+    await this.refreshLog();
+  }
+
   slotTimeRange(slot: GoalSlot): string {
     const [h, m] = slot.goal.goalTime!.split(':').map(Number);
     const endTotal = h * 60 + m + (slot.event?.durationMin ?? 60);
@@ -691,9 +710,19 @@ export class DayComponent implements OnInit, AfterViewInit {
   readonly coachEvents = computed<CoachingEvent[]>(() => {
     const iso = this.date();
     if (!iso) return [];
+    if (!this.showCoachSample()) return [];
     const [y, m, d] = iso.split('-').map(Number);
     return this.coach.eventsForDow(new Date(y, m - 1, d).getDay());
   });
+
+  /**
+   * The sample week is demo material. A real account gets its own coach's
+   * items or nothing, never a made-up practice session with a named role.
+   */
+  readonly showCoachSample = computed(() => this.coachData.ready() && !this.coachData.live());
+
+  /** Nothing printed until the account is known, so no invented item flashes up. */
+  readonly coachStripReady = computed(() => this.coachData.ready());
 
   coachTime(e: CoachingEvent): string {
     const h = Math.floor(e.start);
