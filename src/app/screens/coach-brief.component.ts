@@ -109,6 +109,57 @@ export class CoachBriefComponent implements OnInit {
     this.contracts.set(await flow.clientContracts(coachId, clientId));
   }
 
+  // ── Writing and sending a contract (migration 056) ───────────────────────
+  readonly contractForm = signal(false);
+  readonly contractTitle = signal('');
+  readonly contractBody = signal('');
+  readonly contractMsg = signal('');
+  readonly contractBusy = signal(false);
+
+  /** Open the form, prefilled with the coach's own template if they have one. */
+  async openContractForm(): Promise<void> {
+    this.contractMsg.set('');
+    this.contractForm.set(true);
+    if (this.contractBody().trim()) return;
+    const t = await flow.contractTemplate();
+    if (t) {
+      this.contractTitle.set(t.title || '');
+      this.contractBody.set(t.body || '');
+    }
+  }
+
+  async saveTemplate(): Promise<void> {
+    const body = this.contractBody().trim();
+    if (!body || this.contractBusy()) return;
+    this.contractBusy.set(true);
+    try {
+      const saved = await flow.saveContractTemplate(this.contractTitle().trim(), body);
+      this.contractMsg.set(saved ? 'Saved as your template.' : 'That template did not save.');
+    } finally {
+      this.contractBusy.set(false);
+    }
+  }
+
+  /** Send it to this client: it lands on their promise screen to sign. */
+  async sendTheContract(): Promise<void> {
+    const clientId = this.id();
+    const body = this.contractBody().trim();
+    if (!clientId || !body || this.contractBusy()) return;
+    this.contractBusy.set(true);
+    try {
+      const sent = await flow.sendContract(clientId, this.contractTitle().trim(), body);
+      if (!sent) {
+        this.contractMsg.set('That did not send.');
+        return;
+      }
+      this.contractMsg.set('Sent. It is on their promise screen, waiting for their signature.');
+      this.contractForm.set(false);
+      await this.loadContracts();
+    } finally {
+      this.contractBusy.set(false);
+    }
+  }
+
   async coSign(contractId: string): Promise<void> {
     this.signing.set(contractId);
     try {

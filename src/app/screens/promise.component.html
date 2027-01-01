@@ -3,37 +3,84 @@
     <app-coach-icon name="left" [size]="18" />Goals
   </a>
 
-  <article class="card sheet">
-    <div class="lab">My promise</div>
-    <h1>{{ promise.text }}</h1>
+  @if (hasCoach()) {
+    <!-- The real thing: what the coach sent, and whether it is signed. -->
+    @if (!contracts().length) {
+      <article class="card sheet">
+        <div class="lab">My promise</div>
+        <h1>Nothing to sign yet</h1>
+        <p class="sm dim">
+          When {{ coach.coachName() }} sends you an agreement it appears here, with what you are
+          committing to. Signing it takes one line.
+        </p>
+      </article>
+    }
 
-    <div class="row steps">
-      @for (step of promise.steps; track step.label) {
-        <span class="step" [class.step--done]="step.done">
-          <span class="mark">
-            @if (step.done) {
-              <app-coach-icon name="check" [size]="22" />
-            }
-          </span>
-          <span class="sm">{{ step.label }}</span>
-        </span>
-      }
-    </div>
+    @for (k of contracts(); track k.id) {
+      <article class="card sheet">
+        <div class="lab">My promise</div>
+        <h1>{{ k.title || 'Our agreement' }}</h1>
+        <p class="sf msg">{{ k.body }}</p>
 
-    <div class="row signs">
-      @for (sign of promise.signatures; track sign.who) {
-        <div class="sign">
-          <span class="sf sign-name">{{ sign.who === 'coach' ? coach.coachName() : self.name }}</span>
-          <span class="sm dim">{{ sign.who === 'coach' ? coach.coachLabel() : sign.role }}</span>
+        <div class="row signs">
+          <div class="sign">
+            <span class="sf sign-name">{{ self.name }}</span>
+            <span class="sm dim">{{ k.signed_at ? 'Signed ' + signedOn(k.signed_at) : 'Waiting on you' }}</span>
+          </div>
+          <div class="sign">
+            <span class="sf sign-name">{{ coach.coachName() }}</span>
+            <span class="sm dim">{{ k.coach_signed_at ? 'Signed ' + signedOn(k.coach_signed_at) : 'Signs after you' }}</span>
+          </div>
         </div>
-      }
+
+        @if (!k.signed_at) {
+          <div class="mt">
+            <label class="lab" for="sign-name">Type your full name to sign</label>
+            <input id="sign-name" class="input" type="text" [ngModel]="signName()"
+                   (ngModelChange)="signName.set($event)" placeholder="Your name" />
+            <div class="row mt">
+              <button type="button" class="pill" [disabled]="!signName().trim() || signing() === k.id" (click)="sign(k.id)">
+                {{ signing() === k.id ? 'Signing…' : 'Sign it' }}
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (message()) { <p class="sm dim mt">{{ message() }}</p> }
+      </article>
+    }
+  } @else {
+    <!-- The demo, on a device with no coach. -->
+    <article class="card sheet">
+      <div class="lab">My promise</div>
+      <h1>{{ promise.text }}</h1>
+
+      <div class="row steps">
+        @for (step of promise.steps; track step.label) {
+          <span class="step" [class.step--done]="step.done">
+            <span class="mark">
+              @if (step.done) {
+                <app-coach-icon name="check" [size]="22" />
+              }
+            </span>
+            <span class="sm">{{ step.label }}</span>
+          </span>
+        }
+      </div>
+
+      <div class="row signs">
+        @for (sign of promise.signatures; track sign.who) {
+          <div class="sign">
+            <span class="sf sign-name">{{ sign.who === 'coach' ? coach.coachName() : self.name }}</span>
+            <span class="sm dim">{{ sign.who === 'coach' ? coach.coachLabel() : sign.role }}</span>
+          </div>
+        }
+      </div>
+    </article>
+
+    <div class="card card--brand row row--top mt note">
+      <app-coach-avatar [name]="coach.coachName()" [size]="40" />
+      <div>{{ promise.note }}</div>
     </div>
-  </article>
-
-  <div class="card card--brand row row--top mt note">
-    <app-coach-avatar [name]="coach.coachName()" [size]="40" />
-    <div>{{ promise.note }}</div>
-  </div>
-
-  <a class="pill w find" routerLink="/calendar">Find a date in my calendar</a>
+  }
 </div>
