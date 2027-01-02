@@ -11,6 +11,7 @@
   .morning { background: var(--brand-soft); border-color: transparent; }
   .morning .msg { font-size: 19px; margin: 10px 0 12px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips a.chip { text-decoration: none; color: inherit; }
   .said { border-left: 2px solid var(--brand); padding-left: 10px; margin-bottom: 10px; }
   .back-msg { background: #fff; border: 1px solid var(--paper-line); border-radius: 14px; padding: 11px 12px; }
 

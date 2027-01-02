@@ -1,7 +1,8 @@
 import { Component, Input, Output, EventEmitter, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { goalColor } from '../core/goalColor';
-import type { Goal, LogEvent, JournalEntry } from '../core/types';
+import type { Goal, LogEvent, JournalEntry, DidEntry } from '../core/types';
+import type { TimeEntry } from '../services/planner.service';
 
 /**
  * The day's Logged / Notes / Add / Journal panels. Used in the calendar
@@ -43,7 +44,7 @@ import type { Goal, LogEvent, JournalEntry } from '../core/types';
 
     .logged-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
       padding: 5px 6px;
       border-radius: 6px;
@@ -53,14 +54,17 @@ import type { Goal, LogEvent, JournalEntry } from '../core/types';
 
     .logged-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
+    .logged-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
     .logged-summary {
-      flex: 1;
       font-size: 12.5px;
       color: var(--paper-ink);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
+    .logged-time { font-size: 11px; color: var(--paper-faint); }
 
     .delete-btn {
       border: none;
@@ -161,7 +165,7 @@ import type { Goal, LogEvent, JournalEntry } from '../core/types';
 
     <div class="tab-content">
       @if (tab() === 'logged') {
-        @if (events.length === 0) {
+        @if (events.length === 0 && actuals.length === 0 && didEntries.length === 0) {
           <p class="tab-empty">Nothing logged yet.</p>
         }
         @for (evt of events; track $index) {
@@ -169,6 +173,26 @@ import type { Goal, LogEvent, JournalEntry } from '../core/types';
             <span class="logged-dot" [style.background]="colorOf(evt.goalId)"></span>
             <span class="logged-summary">{{ eventLabel(evt) }}</span>
             <button type="button" class="delete-btn" (click)="remove.emit(evt)" aria-label="Delete event">✕</button>
+          </div>
+        }
+        @for (d of didEntries; track d.id) {
+          <div class="logged-row">
+            <span class="logged-dot" [style.background]="d.goalId ? colorOf(d.goalId) : 'var(--paper-dim)'"></span>
+            <span class="logged-body">
+              <span class="logged-summary">{{ d.text }}</span>
+              @if (didTime(d)) { <span class="logged-time">{{ didTime(d) }}</span> }
+            </span>
+            <button type="button" class="delete-btn" (click)="removeDid.emit(d)" aria-label="Delete logged entry">✕</button>
+          </div>
+        }
+        @for (a of actuals; track a.id) {
+          <div class="logged-row">
+            <span class="logged-dot" [style.background]="'var(--paper-dim)'"></span>
+            <span class="logged-body">
+              <span class="logged-summary">{{ a.label }}</span>
+              @if (actualTime(a)) { <span class="logged-time">{{ actualTime(a) }}</span> }
+            </span>
+            <button type="button" class="delete-btn" (click)="removeActual.emit(a)" aria-label="Delete logged entry">✕</button>
           </div>
         }
       }
@@ -223,10 +247,14 @@ import type { Goal, LogEvent, JournalEntry } from '../core/types';
 export class DayPanelsComponent {
   @Input() goals: Goal[] = [];
   @Input() events: LogEvent[] = [];
+  @Input() actuals: TimeEntry[] = [];
+  @Input() didEntries: DidEntry[] = [];
   @Input() notes: Record<string, string> = {};
   @Input() journalEntries: JournalEntry[] = [];
 
   @Output() remove = new EventEmitter<LogEvent>();
+  @Output() removeActual = new EventEmitter<TimeEntry>();
+  @Output() removeDid = new EventEmitter<DidEntry>();
   @Output() add = new EventEmitter<Goal>();
   @Output() noteSave = new EventEmitter<{ goalId: string; value: string }>();
 
@@ -244,6 +272,30 @@ export class DayPanelsComponent {
     if (e.durationMin) parts.push(`${e.durationMin}m`);
     if (e.payload) parts.push(e.payload);
     return parts.join(' · ');
+  }
+
+  /** The time a logged actual ran, in the same clock the lane shows. */
+  actualTime(e: TimeEntry): string {
+    const start = this.hhmm(new Date(e.started_at));
+    return e.ended_at ? `${start} – ${this.hhmm(new Date(e.ended_at))}` : start;
+  }
+
+  /** The time a did entry ran, from its minutes past local midnight. */
+  didTime(d: DidEntry): string {
+    if (d.startMin == null) return '';
+    return d.endMin != null ? `${this.fmtMin(d.startMin)} – ${this.fmtMin(d.endMin)}` : this.fmtMin(d.startMin);
+  }
+
+  private hhmm(d: Date): string {
+    return this.fmtMin(d.getHours() * 60 + d.getMinutes());
+  }
+
+  private fmtMin(min: number): string {
+    const h = Math.floor(min / 60) % 24;
+    const m = Math.round(min % 60);
+    const suffix = h < 12 ? 'AM' : 'PM';
+    const hour = h % 12 === 0 ? 12 : h % 12;
+    return `${hour}:${String(m).padStart(2, '0')} ${suffix}`;
   }
 
   noteBlur(goalId: string, event: Event): void {

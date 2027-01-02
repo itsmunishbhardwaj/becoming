@@ -4,6 +4,38 @@
     <h1>Good morning{{ greetingName() ? ', ' + greetingName() : '' }}</h1>
   </header>
 
+  @if (isOwnDay()) {
+    <!-- His own account: no coach program behind it, so no program cards. -->
+    <section class="card morning">
+      <div class="row head">
+        <app-coach-avatar [name]="'Becoming'" [size]="34" />
+        <span class="b">Becoming</span>
+      </div>
+      <p class="sf msg">No coach's program on this account yet.</p>
+      <p class="sm dim">Your year and your day are here already. Start with the ladder, then plan today.</p>
+      <div class="chips">
+        <a class="chip" routerLink="/goals">Your 2027 goals</a>
+        <a class="chip" routerLink="/calendar">Today's calendar</a>
+        <a class="chip" routerLink="/journal">Journal</a>
+      </div>
+    </section>
+
+    <a class="card lesson" routerLink="/goals">
+      <div class="row sp">
+        <div class="lab">Your ladder</div>
+      </div>
+      <div class="sf title">Set what this year is for</div>
+      <p class="sm dim">A year goal, then the daily levers that move it.</p>
+    </a>
+
+    <a class="card" routerLink="/calendar">
+      <div class="row sp">
+        <div class="lab">Your day</div>
+      </div>
+      <div class="sf title">Plan it, then log what happened</div>
+      <p class="sm dim">Planned on the left, actual on the right.</p>
+    </a>
+  } @else {
   <section class="card morning">
     <div class="row head">
       <app-coach-avatar [name]="questionFromCoach() ? coach.coachName() : 'Becoming'" [size]="34" />
@@ -161,4 +193,5 @@
       <p class="sm dim">Ask {{ coach.coachName() }} directly, or book the next session.</p>
     </a>
   </div>
+  }
 </div>

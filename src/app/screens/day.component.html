@@ -9,9 +9,13 @@
       class="day-extra day-panels--sidebar"
       [goals]="activeGoals()"
       [events]="events()"
+      [actuals]="actuals()"
+      [didEntries]="didEntries()"
       [notes]="notes()"
       [journalEntries]="journalEntries()"
       (remove)="deleteEvent($event)"
+      (removeActual)="removeActual($event)"
+      (removeDid)="removeDid($event)"
       (add)="addDefaultEvent($event)"
       (noteSave)="saveNote($event.goalId, $event.value)">
     </app-day-panels>
@@ -52,16 +56,18 @@
           </span>
           <a class="day-coach-link" routerLink="/lesson">Today's lesson</a>
         </div>
-        <div class="row day-coach-chips">
-          @for (src of coach.sources(); track src.key) {
-            <button type="button" class="day-coach-chip"
-                    [class.day-coach-chip--off]="!src.shown"
-                    (click)="coach.toggleSource(src.key)"
-                    [attr.aria-pressed]="src.shown">
-              <i [style.background]="src.color"></i>{{ src.label }}
-            </button>
-          }
-        </div>
+        @if (showCoachSample()) {
+          <div class="row day-coach-chips">
+            @for (src of coach.sources(); track src.key) {
+              <button type="button" class="day-coach-chip"
+                      [class.day-coach-chip--off]="!src.shown"
+                      (click)="coach.toggleSource(src.key)"
+                      [attr.aria-pressed]="src.shown">
+                <i [style.background]="src.color"></i>{{ src.label }}
+              </button>
+            }
+          </div>
+        }
         @if (coachEvents().length > 0) {
           <div class="day-coach-list">
             @for (ce of coachEvents(); track ce.id) {
@@ -73,6 +79,10 @@
                 }
               </div>
             }
+          </div>
+        } @else if (coachStripReady()) {
+          <div class="day-coach-item">
+            <span class="sm dim">Nothing from {{ coach.coachLabel() }} for this day.</span>
           </div>
         }
       </section>
