@@ -278,71 +278,112 @@
 }
 
 // ── One thing at a time (the Ulysses contract) ───────────────────────────────
-// The focus sits above the list: one goal on a finish line, everything else
-// parked on purpose. Facts only — no countdown-to-failure.
+// The focus stands alone and the rest clear away in front of you. The list is
+// not gone — the toggle brings it back — it is just not standing there by
+// default. Facts only: nothing here counts what you owe.
 
-.focus-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 640px;
-  margin-bottom: var(--sp-4);
-  padding: 16px 18px;
-  background: var(--paper-card);
-  border: 1px solid var(--paper-line);
-  border-radius: 18px;
-  text-decoration: none;
-  color: inherit;
+.focus-stage { max-width: 640px; }
 
-  &:hover .focus-name { color: var(--paper-ink); }
-}
-
-.focus-kicker {
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--paper-faint);
-  font-weight: 500;
-}
-
-.focus-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.focus-name-row {
+.focus-hero {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 18px;
+  padding: 22px;
+  background: var(--paper-card);
+  border: 1px solid var(--paper-line);
+  border-radius: 20px;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--elev-2);
+  }
+}
+
+.focus-orb {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  flex: none;
+  animation: focus-breathe 6s ease-in-out infinite;
+}
+
+@keyframes focus-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.045); }
+}
+
+.focus-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   min-width: 0;
 }
 
-.focus-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex: none;
-}
-
-.focus-name {
+.focus-hero-name {
   font-family: var(--font-serif);
-  font-size: 20px;
-  color: var(--paper-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--paper-ink);
 }
 
-.focus-when {
+.focus-hero-meta {
   font-size: 12px;
+  letter-spacing: 0.04em;
   color: var(--paper-faint);
-  white-space: nowrap;
 }
 
-.focus-note {
+.rest-toggle {
+  margin-top: 12px;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  font: inherit;
   font-size: 13px;
   color: var(--paper-dim);
+  cursor: pointer;
+
+  &:hover { color: var(--paper-ink); }
+}
+
+// The parked goals: they sit there for a beat when the page opens, then clear
+// away. Collapsing to zero height is what makes them leave rather than shrink.
+.rest {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-8px);
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    max-height 520ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 320ms ease,
+    transform 420ms ease;
+
+  &--open {
+    max-height: 1600px;
+    margin-top: 18px;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+.rest-row {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  transition: opacity 260ms ease, transform 320ms ease;
+  transition-delay: calc(var(--i, 0) * 55ms);
+
+  .rest--open & {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-orb { animation: none; }
+  .rest, .rest-row { transition: none; }
+  .focus-hero { transition: none; }
 }

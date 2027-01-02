@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, effect } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StoreService } from '../services/store.service';
 import { CoachService } from '../services/coach.service';
@@ -9,6 +9,7 @@ import { getStreaks } from '../core/streaks';
 import { momentum } from '../core/adherence';
 import { generateInsights } from '../core/insights';
 import { todayLocalISO } from '../core/date';
+import { goalColor } from '../core/goalColor';
 import { deadlineLine, pickFocus } from '../core/focus';
 import { goalPlanYear, isPlanned, nextYearOf } from '../core/planYear';
 import type { GoalLevel, InsightQuestion } from '../core/types';
@@ -86,6 +87,62 @@ export class GoalsComponent implements OnInit {
     return deadlineLine(endDate, this.todayISO);
   }
 
+  /**
+   * One thing at a time, as something you see rather than a label you read.
+   *
+   * The focus stands alone and the rest clear away in front of you when the page
+   * opens. They are not gone: the toggle brings the list back, so the year's goals
+   * are still there to set, change and choose between. They are just not standing
+   * there by default.
+   */
+  readonly showAll = signal(false);
+  readonly restMounted = signal(true);
+  readonly restOpen = signal(true);
+  private clearedOnce = false;
+
+  constructor() {
+    effect(() => {
+      const one = this.focus().focus;
+      const parked = this.focus().parked.length;
+      if (this.clearedOnce || !this.loaded() || !one || parked === 0) return;
+      this.clearedOnce = true;
+      const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        this.restOpen.set(false);
+        this.restMounted.set(false);
+        return;
+      }
+      // Long enough to see what is there, then it goes. On a first visit the
+      // intro curtain is still up, so the clear-away waits for it to lift.
+      const hold = this.showIntro() ? 4000 : 900;
+      setTimeout(() => this.restOpen.set(false), hold);
+      setTimeout(() => this.restMounted.set(false), hold + 600);
+    });
+    if (this.showIntro()) {
+      sessionStorage.setItem('becoming.introSeen', '1');
+      setTimeout(() => this.showIntro.set(false), 3700);
+    }
+  }
+
+  toggleRest(): void {
+    const open = !this.showAll();
+    this.showAll.set(open);
+    if (open) {
+      this.restMounted.set(true);
+      // A frame later, so the transition has a start state to move from.
+      setTimeout(() => this.restOpen.set(true), 16);
+    } else {
+      this.restOpen.set(false);
+      setTimeout(() => this.restMounted.set(false), 560);
+    }
+  }
+
+  /** The focus orb, drawn in the goal's own colour (same gradient as a goal card). */
+  orbGradient(goal: EnrichedGoal): string {
+    const c = goalColor(goal);
+    return `radial-gradient(circle at 35% 30%, ${c}, ${c}99 80%)`;
+  }
+
   // Ladder rungs in game order, top-down, named in the coach's own words
   // (Brand.words.rungs). Only rungs with goals render.
   readonly LADDER = computed<{ key: GoalLevel; label: string }[]>(() => [
@@ -137,13 +194,6 @@ export class GoalsComponent implements OnInit {
       && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       && !sessionStorage.getItem('becoming.introSeen'),
   );
-
-  constructor() {
-    if (this.showIntro()) {
-      sessionStorage.setItem('becoming.introSeen', '1');
-      setTimeout(() => this.showIntro.set(false), 3700);
-    }
-  }
 
   async ngOnInit(): Promise<void> {
     if (!this.loaded()) await this.store.loadGoals();
