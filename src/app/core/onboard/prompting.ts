@@ -1,4 +1,5 @@
 import { getType } from '../goalTypes/index';
+import { defaultEndDate } from '../focus';
 import type { OnboardState, TurnId } from './turns';
 
 const HHMM_ANY = /(\d{1,2}:\d{2})/;
@@ -37,6 +38,8 @@ function extractDate(userText: string): string | null {
   const t = userText.toLowerCase();
   const y = new Date().getUTCFullYear();
   if (/end of year|by year end|dec(ember)?\s*31/i.test(t)) return `${y}-12-31`;
+  // No date of their own: three months out, the default (see core/focus.ts).
+  if (!t.trim() || /three months|3 months|default|no date|not sure/.test(t)) return defaultEndDate(today());
   return null;
 }
 
@@ -94,7 +97,7 @@ export function scriptedTurn({ state, turnId, userText }: { state: OnboardState;
     }
     case 'endDate': {
       const value = extractDate(userText);
-      return { extractedValue: value ?? undefined, assistant: value ? CANNED.endDate(value) : "Say a date like 2026-12-31 or 'end of year'." };
+      return { extractedValue: value ?? undefined, assistant: value ? CANNED.endDate(value) : "Say a date like 2027-04-02, or 'three months' and we take the default." };
     }
     case 'roundsPreview': {
       const t = getType(a['type'] as string);

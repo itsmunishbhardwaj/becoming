@@ -2,6 +2,7 @@ import { Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Goal } from '../core/types';
 import { goalColor } from '../core/goalColor';
+import { deadlineLine } from '../core/focus';
 
 export interface EnrichedGoal extends Goal {
   momentum?: number;
@@ -28,6 +29,9 @@ export class GoalCardComponent {
   get orbDelay() { return this.dormant ? '0s' : ORB_DELAYS[this.index % ORB_DELAYS.length]; }
   get metaLine(): string {
     const parts: string[] = [];
+    // The finish line first: it is what says when this goal lands (see focus.ts).
+    const left = deadlineLine(this.goal.endDate);
+    if (left) parts.push(left);
     const s = this.goal.streak ?? 0;
     if (s > 0) parts.push(`streak ${s}`);
     const t = this.goal.goalTime;
