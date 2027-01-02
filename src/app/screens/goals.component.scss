@@ -276,3 +276,73 @@
   font-weight: 500;
   text-decoration: none;
 }
+
+// ── One thing at a time (the Ulysses contract) ───────────────────────────────
+// The focus sits above the list: one goal on a finish line, everything else
+// parked on purpose. Facts only — no countdown-to-failure.
+
+.focus-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 640px;
+  margin-bottom: var(--sp-4);
+  padding: 16px 18px;
+  background: var(--paper-card);
+  border: 1px solid var(--paper-line);
+  border-radius: 18px;
+  text-decoration: none;
+  color: inherit;
+
+  &:hover .focus-name { color: var(--paper-ink); }
+}
+
+.focus-kicker {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+  font-weight: 500;
+}
+
+.focus-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.focus-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.focus-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.focus-name {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  color: var(--paper-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-when {
+  font-size: 12px;
+  color: var(--paper-faint);
+  white-space: nowrap;
+}
+
+.focus-note {
+  font-size: 13px;
+  color: var(--paper-dim);
+}

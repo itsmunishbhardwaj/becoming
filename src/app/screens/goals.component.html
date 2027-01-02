@@ -63,6 +63,25 @@
       </app-ui-card>
     } @else {
       <div class="section-label">Your goals</div>
+      @if (focus().focus; as one) {
+        <a class="focus-card" [routerLink]="['/goal', one.id]">
+          <span class="focus-kicker">One thing at a time</span>
+          <span class="focus-head">
+            <span class="focus-name-row">
+              <span class="focus-dot" [style.background]="one.color || 'var(--paper-ink)'"></span>
+              <span class="focus-name">{{ one.name }}</span>
+            </span>
+            <span class="focus-when">{{ deadline(one.endDate) || 'no finish line' }}</span>
+          </span>
+          <span class="focus-note">
+            @if (focus().parked.length === 0) {
+              This is the only thing running.
+            } @else {
+              {{ focus().parked.length }} other goal{{ focus().parked.length === 1 ? '' : 's' }} parked while this lands.
+            }
+          </span>
+        </a>
+      }
       <app-ui-card class="goals-card" [pad]="false">
         <div class="goals-list">
           @for (g of enriched(); track g.id; let i = $index) {

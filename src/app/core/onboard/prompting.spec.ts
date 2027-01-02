@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { runTurn, scriptedTurn } from './prompting';
 import { initialState, applyInput } from './turns';
+import { defaultEndDate } from '../focus';
+import { todayLocalISO } from '../date';
 import type { OnboardState, TurnId } from './turns';
 
 function stateAt(pairs: [TurnId, unknown][]): OnboardState {
@@ -37,6 +39,15 @@ describe('scriptedTurn — extraction', () => {
     const y = new Date().getUTCFullYear();
     expect(scriptedTurn({ state: s, turnId: 'endDate', userText: 'end of year' }).extractedValue)
       .toBe(`${y}-12-31`);
+  });
+
+  it('endDate: no date of their own takes the three-month default', () => {
+    const s = stateAt([]);
+    const threeMonthsOut = defaultEndDate(todayLocalISO());
+    for (const said of ['', 'three months', 'no date', 'not sure']) {
+      expect(scriptedTurn({ state: s, turnId: 'endDate', userText: said }).extractedValue)
+        .toBe(threeMonthsOut);
+    }
   });
 
   it('roundsPreview: computes deterministic rounds via goal-type heuristic', () => {

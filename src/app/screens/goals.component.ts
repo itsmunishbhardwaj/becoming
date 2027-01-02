@@ -9,6 +9,7 @@ import { getStreaks } from '../core/streaks';
 import { momentum } from '../core/adherence';
 import { generateInsights } from '../core/insights';
 import { todayLocalISO } from '../core/date';
+import { deadlineLine, pickFocus } from '../core/focus';
 import { goalPlanYear, isPlanned, nextYearOf } from '../core/planYear';
 import type { GoalLevel, InsightQuestion } from '../core/types';
 import type { Log } from '../core/types';
@@ -74,6 +75,16 @@ export class GoalsComponent implements OnInit {
       streak: getStreaks(g.id, logs, this.todayISO).current,
     }));
   });
+
+  // One thing at a time (the Ulysses contract): the running goal whose finish
+  // line comes first is the focus, and the rest are parked on purpose. Same rule
+  // the coach applies — see api/_lib/focus.ts.
+  readonly focus = computed(() => pickFocus(this.enriched()));
+
+  /** "25 days left", or '' when a goal has no date or its date has passed. */
+  deadline(endDate: string | null | undefined): string {
+    return deadlineLine(endDate, this.todayISO);
+  }
 
   // Ladder rungs in game order, top-down, named in the coach's own words
   // (Brand.words.rungs). Only rungs with goals render.

@@ -623,6 +623,46 @@ Identity shifts are data, not failures.
 
 ---
 
+# The Ulysses Contract
+
+The generation this is built for grew up with ten open tabs and nothing finished. Ten things to do at once, and by December none of them done.
+
+The problem is not effort. It is that every goal stays open, so no goal ever gets the whole of someone.
+
+Becoming removes the options. A Ulysses contract, in the old sense: you tie yourself to the mast before the sirens, so the decision cannot be quietly reversed later.
+
+Two rules carry it.
+
+## 1. One thing in focus
+
+One goal is in focus at a time: the running goal whose finish line comes first.
+
+Every other running goal is **parked** — not dormant, not failed, waiting its turn. The app says which one is the focus and how many are waiting, on the home screen and in every conversation with Coach Carter.
+
+Starting something new never steals the focus from the thing already running. A goal that has not landed yet does not get replaced by a fresher one.
+
+When someone wants to chase a second thing, the coach names the focus and asks what gives way. It never shames the parked ones.
+
+## 2. Every goal lands on a date
+
+A goal without a finish line is a wish.
+
+- **The user's own deadline wins.** An exam on the 27th, a trip, a review, a contract end — that date is used exactly and is not moved.
+- **No deadline: three months out.** A quarter is long enough to finish something real and short enough that the finish line stays in sight. This is the default, written when the goal is created, not a suggestion.
+- **A deadline they set themselves is helped, not interrogated.** The coach proposes a realistic date from what it knows — "three sessions a week from now puts you mid-February; six weeks is honest" — in a line or two of reasoning. One question at most, and only when their context genuinely cannot settle it. A heavy Socratic back-and-forth is exactly what this is not.
+
+Burning the boats means removing options, not adding pressure. When a goal gets hard, the first answer is not a new date. If they want to move it, they say so, and it moves.
+
+## What this is not
+
+- Not a countdown to failure. A passed date is stated plainly, once, and never as guilt.
+- Not a limit on goals. Write down as many as you want; only one is in focus.
+- Not a lock. The contract is on the app's behaviour — one focus, a date on everything — not a promise the user cannot change.
+
+Where it lives: `api/_lib/focus.ts` holds the rule and the words Coach Carter is given; the coach's `create_goal` writes the default date and `list_goals` reports the focus. `src/app/core/focus.ts` mirrors it for the screen.
+
+---
+
 # AI Chief of Staff
 
 The AI should act like a personal strategist.

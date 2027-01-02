@@ -5,16 +5,13 @@ import { StoreService } from '../services/store.service';
 import { CATS } from '../core/tokens';
 import { autoPickColor } from '../core/goalColor';
 import { todayLocalISO } from '../core/date';
+import { daysLeft, defaultEndDate } from '../core/focus';
 import { buildRounds } from '../core/goalTypes/simple';
 import type { Goal, GoalLevel } from '../core/types';
 import { ColorWheelComponent } from '../components/color-wheel.component';
 
 function slugify(s: string): string {
   return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'goal';
-}
-
-function endOfYearISO(): string {
-  return `${new Date().getFullYear()}-12-31`;
 }
 
 @Component({
@@ -35,7 +32,8 @@ export class QuickCreateComponent implements OnInit {
   cat = signal(Object.keys(CATS)[0]);
   colorMode = signal<string>('auto');
   wheelOpen = signal(false);
-  endDate = signal(endOfYearISO());
+  endDate = signal(defaultEndDate());
+  readonly todayISO = todayLocalISO();
   timeMode = signal<'none' | 'allday' | 'specific'>('none');
   goalTime = signal('');
   level = signal<GoalLevel | ''>('');
@@ -49,7 +47,14 @@ export class QuickCreateComponent implements OnInit {
     { value: 'constraint', label: 'Constraint' },
   ];
 
-  /** A rung hangs off the rung above it: year goals hang off visions, months off years, etc. */
+  /** Reads the finish line back in days, so the default is visible before saving. */
+  endDateHint(): string {
+    const left = daysLeft(this.endDate(), this.todayISO);
+    if (left === null || left < 0) return '';
+    if (left === 0) return 'Lands today.';
+    return `Lands in ${left} day${left === 1 ? '' : 's'}.`;
+  }
+
   parentOptions(): Goal[] {
     const order: GoalLevel[] = ['vision', 'year', 'month', 'lever'];
     const lvl = this.level();
@@ -92,7 +97,8 @@ export class QuickCreateComponent implements OnInit {
     this.saving.set(true);
     try {
       const startDate = todayLocalISO();
-      const end = this.endDate() || endOfYearISO();
+      // A goal always lands on a date: theirs if they kept one, three months out if not.
+      const end = this.endDate() || defaultEndDate(startDate);
       const rounds = buildRounds(null, null, startDate, end);
       const color =
         this.colorMode() === 'auto'
