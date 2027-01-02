@@ -1,6 +1,7 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { StoreService } from '../services/store.service';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 import { CoachAvatarComponent } from '../coach/coach-avatar.component';
 import { INSIGHT_NOTE, SINCE_LAST_SESSION, SELF } from '../core/coach';
 import { UiCardComponent } from '../ui/card.component';
@@ -76,6 +77,13 @@ const YEAR = new Date().getFullYear();
 export class InsightsComponent implements OnInit {
   private store = inject(StoreService);
   readonly coach = inject(CoachService);
+  private readonly coachData = inject(CoachDataService);
+  /**
+   * The coach's note and the "since your last session" block are the coaching
+   * layer's, so they belong to a client on a program or to the demo. A real
+   * account with no coach was being shown another person's session.
+   */
+  readonly coached = computed(() => this.coachData.demo() || this.coachData.isClient());
   readonly coachNote = INSIGHT_NOTE;
   readonly sinceLast = SINCE_LAST_SESSION;
   readonly self = SELF;

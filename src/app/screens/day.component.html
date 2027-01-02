@@ -48,6 +48,7 @@
       </div>
 
       <!-- Coaching layer: the coach's items for this day, beside the client's own -->
+      @if (showCoachStrip()) {
       <section class="day-coach">
         <div class="row sp day-coach-head">
           <span class="row day-coach-who">
@@ -86,6 +87,7 @@
           </div>
         }
       </section>
+      }
 
       <!-- Lane labels: the schedule area is split Planned | Actual -->
       <div class="tg-laneheads">

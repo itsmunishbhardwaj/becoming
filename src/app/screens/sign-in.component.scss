@@ -266,3 +266,25 @@
 }
 
 .join-form { display: flex; flex-direction: column; gap: 8px; }
+
+// ── The demo entry ───────────────────────────────────────────────────────────
+// The guest account is the demo: it opens on the sample client so the product
+// can be shown without a real person's data. It says so, in the open.
+
+.demo-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.demo-note {
+  margin: 0;
+  max-width: 300px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--paper-faint);
+}

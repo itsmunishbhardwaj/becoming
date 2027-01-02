@@ -1,9 +1,25 @@
 <div class="coach-layer inbox" [style.--coach-brand]="coach.brandColor()">
   <header class="top">
-    <div class="lab">With {{ coach.coachName() }}</div>
+    @if (hasCoach() || demo()) {
+      <div class="lab">With {{ coach.coachName() }}</div>
+    }
     <h1>Messages</h1>
-    <p class="dim">Your coach writes here between sessions. The AI answers in their voice.</p>
+    <p class="dim">
+      @if (hasCoach() || demo()) {
+        Your coach writes here between sessions. The AI answers in their voice.
+      } @else {
+        A coach's thread lives here. You are not on anyone's program yet, so there is nothing to read.
+      }
+    </p>
   </header>
+
+  @if (!hasCoach() && !demo()) {
+    <article class="card note">
+      <p class="b">No coach on this account.</p>
+      <p class="sm dim">Join a coach's program with their code, and their messages and homework appear here.</p>
+      <a class="sm dim link" routerLink="/coach-setup">Set up your own coach instead</a>
+    </article>
+  }
 
   @if (hasCoach() && !lines().length) {
     <article class="card note">
@@ -42,6 +58,7 @@
     <p class="sm dim after">{{ line }}</p>
   }
 
+  @if (hasCoach() || demo()) {
   <section class="card composer">
     <label class="lab" for="reply">Reply to {{ coach.coachName() }}</label>
     <textarea
@@ -56,4 +73,5 @@
       <button type="button" class="pill" [disabled]="!draft().trim() || sending()" (click)="send()">Send</button>
     </div>
   </section>
+  }
 </div>

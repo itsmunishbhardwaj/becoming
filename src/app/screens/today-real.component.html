@@ -1,0 +1,102 @@
+<div class="real-today">
+  <header class="top">
+    <div class="date">{{ date }}</div>
+    <h1>{{ greeting() }}{{ name() ? ', ' + name() : '' }}</h1>
+  </header>
+
+  @if (loading()) {
+    <section class="card">
+      <p class="sm dim">Loading your day…</p>
+    </section>
+  } @else if (empty()) {
+    <section class="card empty">
+      <div class="lab">Today</div>
+      <p class="sf msg">Nothing planned yet today.</p>
+      <p class="sm dim">Nothing is scheduled, nothing is on the list, and nothing is written. That is the honest state of the day.</p>
+      <div class="row actions">
+        <a class="pill" routerLink="/schedule">Plan the day</a>
+        <a class="pill pill--ghost" routerLink="/todo">Add a to-do</a>
+      </div>
+    </section>
+  } @else {
+    <section class="card">
+      <div class="row sp">
+        <div class="lab">Today's plan</div>
+        @if (blocks().length) {
+          <span class="sm dim">{{ doneBlocks() }} of {{ blocks().length }} done</span>
+        }
+      </div>
+      @if (blocks().length) {
+        @for (b of blocks(); track b.id) {
+          <div class="line" [class.line--done]="b.status === 'done'" [class.line--skipped]="b.status === 'skipped'">
+            <span class="when">{{ when(b.start_at) }}</span>
+            <span class="what">{{ b.title }}</span>
+            <span class="tag">{{ status(b) }}</span>
+          </div>
+        }
+      } @else {
+        <p class="sm dim nothing">Nothing scheduled for today.</p>
+        <a class="sm link" routerLink="/schedule">Plan the day</a>
+      }
+    </section>
+
+    <section class="card">
+      <div class="row sp">
+        <div class="lab">To-do</div>
+        @if (tasks().length) {
+          <span class="sm dim">{{ openTasks() }} open</span>
+        }
+      </div>
+      @if (tasks().length) {
+        @for (t of tasks(); track t.id) {
+          <div class="line" [class.line--done]="t.done">
+            <span class="tick" [class.tick--on]="t.done"></span>
+            <span class="what">{{ t.title }}</span>
+          </div>
+        }
+        <a class="sm link" routerLink="/todo">Open the list</a>
+      } @else {
+        <p class="sm dim nothing">Nothing on the list today.</p>
+        <a class="sm link" routerLink="/todo">Add a to-do</a>
+      }
+    </section>
+
+    @if (levers().length) {
+      <section class="card">
+        <div class="row sp">
+          <div class="lab">Today's levers</div>
+          <span class="sm dim">{{ levers().length }} set</span>
+        </div>
+        @for (g of levers(); track g.id) {
+          <div class="line" [class.line--done]="markedToday(g.id)">
+            <span class="tick" [class.tick--on]="markedToday(g.id)"></span>
+            <span class="what">{{ g.name }}</span>
+          </div>
+        }
+        <a class="sm link" routerLink="/goals">Mark them on Goals</a>
+      </section>
+    }
+
+    <section class="card">
+      <div class="row sp">
+        <div class="lab">Journal</div>
+        <span class="sm dim">{{ journal() ? 'Written today' : 'Not written today' }}</span>
+      </div>
+      @if (journal(); as entry) {
+        <p class="sm entry">{{ entry.text }}</p>
+        <a class="sm link" routerLink="/journal">Open the journal</a>
+      } @else {
+        <p class="sm dim nothing">Nothing written yet today.</p>
+        <a class="sm link" routerLink="/journal">Write a line</a>
+      }
+    </section>
+  }
+
+  <a class="card talk" routerLink="/coach-carter">
+    <div>
+      <div class="lab">Carter</div>
+      <div class="sf talk-title">Talk it through</div>
+      <div class="sm dim">Ask, plan, or say what happened. Carter writes to your own record.</div>
+    </div>
+  </a>
+</div>

@@ -218,3 +218,37 @@
   top: auto;
   bottom: calc(100% + 12px);
 }
+
+// ── Demo bar ────────────────────────────────────────────────────────────────
+// The sample data is the demo, so the demo is labelled wherever it opens.
+
+.demo-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--paper-ink);
+  background: var(--brand-soft);
+  border-bottom: 1px solid var(--paper-line);
+}
+
+.demo-bar--bottom {
+  position: static;
+  border-bottom: 0;
+  border-top: 1px solid var(--paper-line);
+}
+
+.demo-bar-link {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

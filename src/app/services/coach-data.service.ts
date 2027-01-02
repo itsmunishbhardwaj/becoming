@@ -1,12 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CoachService } from './coach.service';
+import { supabase } from '../core/supabase';
 import * as api from '../core/coachApi';
 import * as flowApi from '../core/coachClient';
 import { COACH_CATS, type CoachCat, type Module } from '../core/coach';
 import type { Brand } from '../core/brand';
 import { normaliseWords } from '../core/words';
 
-export type CoachMode = 'sample' | 'coach' | 'client';
+export type CoachMode = 'sample' | 'coach' | 'client' | 'plain';
 
 /**
  * The coaching layer against real data.
@@ -16,11 +17,16 @@ export type CoachMode = 'sample' | 'coach' | 'client';
  *               clients, threads and exam come from Supabase.
  *  - `client` — the signed-in person is on a coach's program: the coach's
  *               brand and program, their own progress, thread and scores.
- *  - `sample` — no tenant and no coach (a guest, or someone who has not set
- *               one up yet). Every screen keeps drawing its sample state.
+ *  - `plain`  — a real account with no tenant and no coach. It is its own
+ *               state: the coaching screens do not apply, and nothing on them
+ *               draws the sample.
+ *  - `sample` — the demo. Only a guest session (the "see the demo" entry on
+ *               the sign-in screen) or a signed-out preview gets here, and the
+ *               sample content exists for exactly this.
  *
- * Nothing here throws at a screen: a failed read leaves the sample state in
- * place, so the preview works with or without a session.
+ * The sample used to be the fallback for anyone without a coach, which meant a
+ * real account opened on "Good morning, Maya" and a program its owner had never
+ * bought. A real account never draws the sample now.
  */
 @Injectable({ providedIn: 'root' })
 export class CoachDataService {
@@ -59,7 +65,11 @@ export class CoachDataService {
 
   readonly isCoach = computed(() => this.mode() === 'coach');
   readonly isClient = computed(() => this.mode() === 'client');
-  readonly live = computed(() => this.mode() !== 'sample');
+  /** A real account with no coach on it: the coaching layer does not apply. */
+  readonly isPlain = computed(() => this.mode() === 'plain');
+  /** The sample is a demo, and only a demo. */
+  readonly demo = computed(() => this.mode() === 'sample');
+  readonly live = computed(() => this.isCoach() || this.isClient());
   readonly activeTenant = computed(() => this.tenant() ?? this.coachTenant());
 
   /** The coach's clients, ready for a list with names on it. */
@@ -146,10 +156,22 @@ export class CoachDataService {
         this.status.set('That invite code did not match a program.');
       }
 
-      this.mode.set('sample');
+      // No tenant and no coach. A guest is here to see the demo; a real
+      // account is not, so it gets its own screens with honest empty states.
+      this.mode.set((await this.guestSession()) ? 'sample' : 'plain');
     } finally {
       this.loading.set(false);
       this.ready.set(true);
+    }
+  }
+
+  /** True for an anonymous session: the "see the demo" guest sign-in. */
+  private async guestSession(): Promise<boolean> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      return session?.user?.is_anonymous === true;
+    } catch {
+      return false;
     }
   }
 

@@ -56,6 +56,8 @@ export class InboxComponent {
   }
 
   readonly live = computed(() => this.data.isClient() && this.data.messages().length > 0);
+  /** The sample notes belong to the demo, never to a real account. */
+  readonly demo = computed(() => this.data.demo());
 
   /**
    * True when there is a real coach on the account, so the thread is the real
@@ -75,6 +77,7 @@ export class InboxComponent {
         mine: m.sender_id === me,
       }));
     }
+    if (!this.demo()) return [];
     const lines: Line[] = this.local().map((n) => ({
       id: n.id,
       text: n.text,
@@ -88,6 +91,7 @@ export class InboxComponent {
 
   readonly unread = computed(() => {
     if (this.live()) return this.data.messages().filter((m) => !m.read_at && m.sender_id !== this.data.me()).length;
+    if (!this.demo()) return 0;
     return this.local().filter((n) => !n.read).length;
   });
 

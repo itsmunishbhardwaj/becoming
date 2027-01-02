@@ -58,8 +58,10 @@ export class DayComponent implements OnInit, AfterViewInit {
   private router  = inject(Router);
   private store   = inject(StoreService);
   readonly coach  = inject(CoachService);
-  private coachData = inject(CoachDataService);
+  private readonly coachData = inject(CoachDataService);
   readonly self   = SELF;
+  /** The coaching strip is a client's, or the demo's; not a plain account's. */
+  readonly showCoachStrip = computed(() => this.coachData.demo() || this.coachData.isClient());
   private planner = inject(PlannerService);
   private destroy = inject(DestroyRef);
   readonly ui     = inject(CalUiService);

@@ -71,9 +71,16 @@
       </button>
     }
 
-    <button class="guest-btn" type="button" (click)="onGuest()" [disabled]="loading()">
-      Continue as guest
-    </button>
+    <div class="demo-entry">
+      <button class="guest-btn" type="button" (click)="onGuest()" [disabled]="loading()">
+        See the demo
+      </button>
+      <p class="demo-note">
+        Opens a guest account on sample data: a made-up client called Maya, her coach and her
+        program, so you can look around. Nothing in it is yours, and nothing you do there is saved
+        to your account.
+      </p>
+    </div>
 
     <div class="join">
       @if (!joinOpen()) {

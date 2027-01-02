@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
+import { coachLayerGuard } from './core/coach-layer.guard';
 import { NavShellComponent }    from './shell/nav-shell.component';
 import { CalendarComponent }    from './screens/calendar.component';
 import { GoalsComponent }       from './screens/goals.component';
@@ -112,67 +113,84 @@ export const routes: Routes = [
       // client's side, and the rest hang off them.
       {
         path: 'today',
-        loadComponent: () => import('./screens/today.component').then((m) => m.TodayComponent),
+        loadComponent: () => import('./screens/today-page.component').then((m) => m.TodayPageComponent),
       },
+      // The coaching layer: a coach's client, or the demo. A real account with
+      // no coach is sent back to its own Today rather than shown the sample.
       {
         path: 'learn',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/learn.component').then((m) => m.LearnComponent),
       },
       {
         path: 'messages',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/inbox.component').then((m) => m.InboxComponent),
       },
       {
         path: 'profile',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/profile.component').then((m) => m.ProfileComponent),
       },
       {
         path: 'coach-profile',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/coach-profile.component').then((m) => m.CoachProfileComponent),
       },
       {
         path: 'homework',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/homework.component').then((m) => m.HomeworkComponent),
       },
       {
         path: 'homework/:id',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/homework.component').then((m) => m.HomeworkComponent),
       },
       {
         path: 'exam',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/mock-exam.component').then((m) => m.MockExamComponent),
       },
       // Coaching layer screens the client reaches from inside the app.
       {
         path: 'connect',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/connect-calendars.component').then((m) => m.ConnectCalendarsComponent),
       },
       {
         path: 'lesson',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),
       },
       {
         path: 'lesson/:id',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/lesson.component').then((m) => m.LessonComponent),
       },
       {
         path: 'quiz/:id',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/quiz.component').then((m) => m.QuizComponent),
       },
       {
         path: 'quiz',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/quiz.component').then((m) => m.QuizComponent),
       },
       {
         path: 'practice',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/practice.component').then((m) => m.PracticeComponent),
       },
       {
         path: 'wins',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/wins.component').then((m) => m.WinsComponent),
       },
       {
         path: 'promise',
+        canActivate: [coachLayerGuard],
         loadComponent: () => import('./screens/promise.component').then((m) => m.PromiseComponent),
       },
       {

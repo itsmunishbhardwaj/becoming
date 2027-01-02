@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
 import { CoachService } from '../services/coach.service';
+import { CoachDataService } from '../services/coach-data.service';
 
 interface NavTab {
   label: string;
@@ -35,6 +36,13 @@ export class NavShellComponent {
   readonly auth = inject(AuthService);
 
   readonly coach = inject(CoachService);
+  private readonly data = inject(CoachDataService);
+  /** The demo says it is the demo, on every screen it opens. */
+  readonly demo = computed(() => this.data.demo());
+
+  constructor() {
+    void this.data.ensureLoaded();
+  }
 
   /** The chat tab carries the coach's name: Carter until a human is named. */
   readonly tabs = computed<NavTab[]>(() => [

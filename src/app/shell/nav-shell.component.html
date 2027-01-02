@@ -32,10 +32,21 @@
       }
     </div>
   </nav>
+  @if (demo()) {
+    <div class="demo-bar" role="status">
+      Demo — sample data. This is a made-up client and coach, not a real account.
+      <a routerLink="/signin" class="demo-bar-link">Create your own</a>
+    </div>
+  }
   <main class="content content--top">
     <router-outlet />
   </main>
 } @else {
+  @if (demo()) {
+    <div class="demo-bar demo-bar--bottom" role="status">
+      Demo — sample data, not a real account.
+    </div>
+  }
   <main class="content content--bottom">
     <router-outlet />
   </main>
