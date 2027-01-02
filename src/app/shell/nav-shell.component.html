@@ -38,7 +38,7 @@
       <a routerLink="/signin" class="demo-bar-link">Create your own</a>
     </div>
   }
-  <main class="content content--top">
+  <main class="content content--top" [class.content--demo]="demo()">
     <router-outlet />
   </main>
 } @else {

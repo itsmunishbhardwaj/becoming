@@ -139,6 +139,11 @@
   padding-top: 48px;
 }
 
+// The demo bar sits under the fixed nav; keep the first screen clear of it.
+.content--demo {
+  padding-top: 81px;
+}
+
 // ── Bottom nav (mobile <768px) ──────────────────────────────────────────────
 
 .bottom-nav {
@@ -223,9 +228,14 @@
 // The sample data is the demo, so the demo is labelled wherever it opens.
 
 .demo-bar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
+  // The top nav is fixed at 48px, so a sticky bar at top:0 sat behind it and the
+  // demo was never actually labelled on screen. Fixed just under the nav, on a
+  // solid paper background, with the content padded to match.
+  position: fixed;
+  top: 48px;
+  left: 0;
+  right: 0;
+  z-index: 150;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -237,14 +247,12 @@
   line-height: 1.4;
   text-align: center;
   color: var(--paper-ink);
-  background: var(--brand-soft);
+  background: var(--paper-panel);
   border-bottom: 1px solid var(--paper-line);
 }
 
 .demo-bar--bottom {
   position: static;
-  border-bottom: 0;
-  border-top: 1px solid var(--paper-line);
 }
 
 .demo-bar-link {
