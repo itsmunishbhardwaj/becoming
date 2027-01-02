@@ -20,6 +20,7 @@ North star for every decision: **"Does this help the user understand who they ar
 - **Opens into Life, not a calendar.** Home = goals + momentum. Calendar is demoted.
 - **Seasons.** Goal states: active / drift / dormant / completed / retired. Dormant = intentional pause: no decay, no warnings, history preserved. Distinguish *drift* (unintentional — surface gently) from *dormancy* (intentional — respect silently). Never guilt the user.
 - **Questions over declarations.** AI states facts plainly ("12 days since last startup activity"); frames inferred patterns as questions. Confirmed → joins graph. Rejected → discarded.
+- **One thing in focus, every goal on a date** (the Ulysses contract — `docs/philosophy.md`). The running goal with the soonest finish line is the focus; the rest are parked, never shamed. A deadline the user gave wins; with none, a goal lands three months out. Rules and prompt in `api/_lib/focus.ts`.
 - **Zoom like Google Maps, not page-switching.** Life → years → months → weeks → days → activities → journal, smooth morph. (Currently routed pages — see roadmap; this is the hard part.)
 - **AI-first capture.** Natural language in → AI extracts activities/projects/goals/people/duration. No form-filling.
 

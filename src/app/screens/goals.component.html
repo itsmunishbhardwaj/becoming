@@ -62,14 +62,57 @@
         </app-ui-empty-state>
       </app-ui-card>
     } @else {
-      <div class="section-label">Your goals</div>
-      <app-ui-card class="goals-card" [pad]="false">
-        <div class="goals-list">
-          @for (g of enriched(); track g.id; let i = $index) {
-            <app-goal-card [goal]="g" [index]="i" />
+      @if (focus().focus; as one) {
+        <!-- One thing at a time: the focus is the only goal standing. Everything
+             else is parked and clears away, on purpose, every time the page opens. -->
+        <div class="focus-stage">
+          <div class="section-label">One thing at a time</div>
+          <a class="focus-hero" [routerLink]="['/goal', one.id]">
+            <span class="focus-orb" [style.background]="orbGradient(one)"></span>
+            <span class="focus-hero-body">
+              <span class="focus-hero-name">{{ one.name }}</span>
+              <span class="focus-hero-meta">{{ deadline(one.endDate) || 'no finish line yet' }}</span>
+            </span>
+          </a>
+          @if (focus().parked.length > 0) {
+            <button
+              type="button"
+              class="rest-toggle"
+              [attr.aria-expanded]="showAll()"
+              (click)="toggleRest()">
+              @if (showAll()) {
+                Back to the one thing
+              } @else {
+                Show the other {{ focus().parked.length }} goal{{ focus().parked.length === 1 ? '' : 's' }}
+              }
+            </button>
           }
         </div>
-      </app-ui-card>
+
+        @if (restMounted() && focus().parked.length > 0) {
+          <div class="rest" [class.rest--open]="restOpen()">
+            <div class="section-label">Parked until this lands</div>
+            <app-ui-card class="goals-card" [pad]="false">
+              <div class="goals-list">
+                @for (g of focus().parked; track g.id; let i = $index) {
+                  <div class="rest-row" [style.--i]="i">
+                    <app-goal-card [goal]="g" [index]="i" />
+                  </div>
+                }
+              </div>
+            </app-ui-card>
+          </div>
+        }
+      } @else {
+        <div class="section-label">Your goals</div>
+        <app-ui-card class="goals-card" [pad]="false">
+          <div class="goals-list">
+            @for (g of enriched(); track g.id; let i = $index) {
+              <app-goal-card [goal]="g" [index]="i" />
+            }
+          </div>
+        </app-ui-card>
+      }
       <div class="new-goal-row">
         <a routerLink="/create" class="btn-link">
           <app-ui-button variant="ghost">+ Begin something new</app-ui-button>

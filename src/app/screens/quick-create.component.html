@@ -90,9 +90,9 @@
       </div>
     }
 
-    <!-- End date -->
+    <!-- Finish line — a date they gave wins; otherwise three months out -->
     <div class="field">
-      <label class="field-label" for="goal-end">End date</label>
+      <label class="field-label" for="goal-end">Finish line <span class="field-hint">(three months out by default)</span></label>
       <input
         id="goal-end"
         class="field-input"
@@ -101,6 +101,9 @@
         (ngModelChange)="endDate.set($event)"
         name="goalEnd"
       />
+      @if (endDateHint()) {
+        <div class="field-hint-block">{{ endDateHint() }}</div>
+      }
     </div>
 
     <!-- Time of day (optional) -->

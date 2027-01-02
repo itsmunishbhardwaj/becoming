@@ -9,6 +9,7 @@ import { recallItems } from './memory/recall.js';
 import { classifyItem, validateReady, refineItem, getOpenSession, upsertSession, closeSession } from './memory/refine.js';
 import type { MindItem } from './memory/types.js';
 import { PLAN_TOOLS, PLAN_TOOL_NAMES, PLAN_PROMPT, executePlanTool } from './planner/tools.js';
+import { FOCUS_PROMPT, daysLeft, focusLine, focusSummary, pickFocus, resolveDeadline } from './focus.js';
 import { coachTenantForUser } from './coachContext.js';
 import { citationOf, searchCoachKnowledge } from './knowledge.js';
 
@@ -26,6 +27,15 @@ export const GOAL_CATS = ['ai', 'career', 'health', 'relationships', 'reading', 
 export const GOAL_LEVELS = ['vision', 'year', 'month', 'lever', 'constraint'];
 export const GOAL_STATES = ['active', 'drift', 'dormant', 'completed', 'retired'];
 
+/** The goal fields the focus rule reads; the same shape focus.ts works on. */
+type FocusRow = {
+  id: string;
+  name?: string | null;
+  state?: string | null;
+  end_date?: string | null;
+  created_at?: string | null;
+};
+
 const SYSTEM_PROMPT = `You are Coach Carter — the Becoming assistant.
 
 Becoming is a goal and habit tracking app. You are the user's daily accountability partner.
@@ -37,6 +47,7 @@ Your personality:
 - Ask one focused question when something is ambiguous. Never multiple.
 - State facts plainly: "That's 4 gym sessions this week." not "Great job!"
 - Never guilt. Never streaks-as-weapons. Count up, never count down.
+${FOCUS_PROMPT}
 
 **When a new user messages you for the first time (no existing goals):**
 1. Call list_goals first. If the result is empty:
@@ -142,12 +153,12 @@ const TOOLS: ChatCompletionTool[] = [
   },
   {
     type: 'function', function: {
-      name: 'create_goal', description: 'Create a new goal for the user.',
+      name: 'create_goal', description: 'Create a new goal for the user. Every goal lands on a date: pass the deadline the user already has, or omit end_date and it lands three months out.',
       parameters: { type: 'object', required: ['name', 'cat'], properties: {
         name: { type: 'string', description: 'Short goal name.' },
         ambition: { type: 'string', description: "Why this matters, in the user's own words." },
         cat: { type: 'string', enum: ['ai', 'career', 'health', 'relationships', 'reading', 'creativity', 'finance', 'other'], description: "Use 'career' for work/job goals, 'creativity' for creative goals, 'reading' for learning/books." },
-        end_date: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+        end_date: { type: 'string', description: "ISO date YYYY-MM-DD. Their own deadline when they have one (an exam, a trip, a review); omit for the three-month default." },
         goal_time: { type: 'string', description: 'Daily time for this goal, HH:MM 24h. Empty string clears it on update_goal.' },
         level: { type: 'string', enum: GOAL_LEVELS, description: 'The rung this goal sits on: vision, year, month, lever or constraint. Omit for a plain goal.' },
         parent_goal_id: { type: 'string', description: 'The goal id of the rung directly above it: a month project hangs off a year goal, a lever off a month project, a constraint off a lever.' },
@@ -488,10 +499,20 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
   }
 
   if (name === 'list_goals') {
-    const { data, error } = await sb.from('goals').select('id,name,cat,state,goal_time,ambition,end_date').eq('user_id', userId).in('state', ['active', 'drift']).order('created_at');
+    const { data, error } = await sb.from('goals').select('id,name,cat,state,goal_time,ambition,end_date,created_at').eq('user_id', userId).in('state', ['active', 'drift']).order('created_at');
     if (error) throw error;
     if (!data?.length) return 'No active goals found.';
-    return JSON.stringify(data);
+    // The focus goes out with every listing, so the coach never answers about a
+    // goal without knowing which one is actually in focus.
+    const { focus } = pickFocus(data as FocusRow[]);
+    return JSON.stringify({
+      focus: focus ? focusLine(focus, today) : null,
+      goals: data.map((g) => ({
+        ...g,
+        days_left: daysLeft(g['end_date'] as string | null, today),
+        is_focus: focus?.id === g['id'],
+      })),
+    });
   }
 
   if (name === 'create_goal') {
@@ -500,7 +521,11 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
     const cat = (input['cat'] as string) ?? 'other';
     if (!GOAL_CATS.includes(cat)) return `Error: cat must be one of ${GOAL_CATS.join(', ')}.`;
     const ambition = (input['ambition'] as string) ?? goalName;
-    const endDate = (input['end_date'] as string) ?? `${new Date().getFullYear()}-12-31`;
+    // The Ulysses contract's first rule: a date they gave wins, and with no date
+    // the goal lands three months out. It is written here, not left to the model.
+    const deadline = resolveDeadline(input['end_date'], today);
+    const endDate = deadline.endDate;
+    const { data: running } = await sb.from('goals').select('id,name,state,end_date,created_at').eq('user_id', userId).in('state', ['active', 'drift']);
     const id = goalSlug(goalName);
     const goalTimeRaw = input['goal_time'];
     if (goalTimeRaw !== undefined && goalTimeRaw !== '' && !HHMM_RE.test(String(goalTimeRaw))) return 'Error: goal_time must be HH:MM (24h).';
@@ -529,7 +554,14 @@ async function executeToolInner(name: string, input: Record<string, unknown>, us
       parent_goal_id: parentGoalId ?? null,
     });
     if (error) throw error;
-    return `Goal created: "${goalName}" (id: ${id}).`;
+    const deadlineNote = deadline.source === 'user'
+      ? `Deadline: ${endDate}, the date they gave.`
+      : `Deadline: ${endDate} — three months out, the default. Say it in one line and let them change it.`;
+    const focus = focusSummary(
+      [...((running ?? []) as FocusRow[]), { id, name: goalName, state: 'active', end_date: endDate, created_at: today }],
+      today,
+    );
+    return `Goal created: "${goalName}" (id: ${id}). ${deadlineNote} ${focus}`;
   }
 
   if (name === 'update_goal') {
