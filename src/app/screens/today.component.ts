@@ -70,8 +70,11 @@ export class TodayComponent {
     return this.isDemo() ? this.self.name : '';
   });
 
-  /** Sample content is for a guest looking at the demo, never for a signed-in account. */
-  readonly isDemo = computed(() => this.data.ready() && !this.data.me());
+  /**
+   * Sample content is for the demo, and only for the demo: the guest session the
+   * "See the demo" entry opens. A real account never draws it.
+   */
+  readonly isDemo = computed(() => this.data.ready() && this.data.demo());
 
   /** A real coach program behind this account: the only case that draws the program cards. */
   readonly hasProgram = computed(() => this.data.isClient() && this.data.modules().length > 0);
@@ -80,7 +83,9 @@ export class TodayComponent {
    * A signed-in account with no program behind it — his own account. The coach
    * program, the sample lesson and the Week 6 of 12 strip do not belong here.
    */
-  readonly isOwnDay = computed(() => this.data.ready() && !!this.data.me() && !this.hasProgram());
+  readonly isOwnDay = computed(
+    () => this.data.ready() && !this.isDemo() && !!this.data.me() && !this.hasProgram(),
+  );
   readonly morning = MORNING;
   readonly sampleSession = NEXT_SESSION;
 
