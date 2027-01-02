@@ -1,13 +1,19 @@
 import { getType } from '../goalTypes/index';
 import { defaultEndDate } from '../focus';
+import { todayLocalISO } from '../date';
 import type { OnboardState, TurnId } from './turns';
 
 const HHMM_ANY = /(\d{1,2}:\d{2})/;
 const EVERY_N = /every\s+(\d+)?\s*days?/i;
 const ISO = /(\d{4}-\d{2}-\d{2})/;
 
+/**
+ * Today in the reader's own timezone, the same day the rest of the app calls
+ * today. The UTC date is a day behind between midnight and 05:30 IST, which put
+ * a three-month default (and the first round) on the wrong day.
+ */
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayLocalISO();
 }
 
 function extractType(userText: string, ambition: string): string {
