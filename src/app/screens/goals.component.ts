@@ -116,7 +116,7 @@ export class GoalsComponent implements OnInit {
       // intro curtain is still up, so the clear-away waits for it to lift.
       const hold = this.showIntro() ? 4000 : 900;
       setTimeout(() => this.restOpen.set(false), hold);
-      setTimeout(() => this.restMounted.set(false), hold + 600);
+      setTimeout(() => this.restMounted.set(false), hold + 720);
     });
     if (this.showIntro()) {
       sessionStorage.setItem('becoming.introSeen', '1');
@@ -133,7 +133,7 @@ export class GoalsComponent implements OnInit {
       setTimeout(() => this.restOpen.set(true), 16);
     } else {
       this.restOpen.set(false);
-      setTimeout(() => this.restMounted.set(false), 560);
+      setTimeout(() => this.restMounted.set(false), 660);
     }
   }
 
