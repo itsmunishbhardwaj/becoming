@@ -97,8 +97,9 @@ export class TodayComponent {
 
   readonly session = computed(() => {
     const s = this.nextSession();
-    // No session booked is an honest empty state, not a made-up Thursday.
-    if (!s) return null;
+    // No session booked is an honest empty state, not a made-up Thursday — except
+    // in the demo, which draws the sample session so the card is part of the day.
+    if (!s) return this.isDemo() ? this.sampleSession : null;
     const when = new Date(s.starts_at);
     const days = Math.max(0, Math.ceil((when.getTime() - Date.now()) / 86_400_000));
     return {
